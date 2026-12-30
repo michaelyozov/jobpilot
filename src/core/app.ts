@@ -16,6 +16,7 @@ import { ALERT_QUERY, alertSite, readAlert } from '../email/alerts.ts';
 import { classify, matchApplication, nextStage, replyQueries } from '../email/replies.ts';
 import { checkLogin, type OpenMailbox, type Secrets } from '../email/mailbox.ts';
 import { htmlToText } from './text.ts';
+import { plain } from './plain.ts';
 import { renderPdf } from '../resume/render.ts';
 import { resumeText } from '../resume/extract.ts';
 import { readsBack, screen, type Screening } from '../resume/screening.ts';
@@ -28,7 +29,11 @@ export const DEFAULTS: Settings = {
   scoreModel: 'haiku', tailorModel: 'opus', autoTailorScore: 70, dailyTailorLimit: 15,
 };
 /** The profile is saved with the resume so later profile edits don't change what was sent. */
-export interface SavedResume { draft: Draft; profile: Profile; reverted: Issue[]; trimmed: number; screening: Screening; at: number }
+export interface SavedResume { draft: Draft; profile: Profile; reverted: Issue[]; trimmed: number; screening: Screening; at: number; /** Claude's wording for lines where the user chose their own, so it can come back. */ mine?: Record<string, string> }
+export type Decision = 'skip' | 'keep' | 'unkeep' | 'applied' | 'restore' | 'checked';
+/** The user's own state for one job, saved before an action so it can be undone. */
+interface Before { undo: number; jobId: number; job: Record<string, any>; rows: Record<string, Record<string, any>[]> }
+const TRACKED = ['applications', 'stage_events', 'reminders', 'suggestions'];
 
 export function checkSettings(v: any): Settings {
   const strings = (x: unknown, name: string) => { if (!Array.isArray(x) || x.length > 200 || x.some((y) => typeof y !== 'string' || y.length > 100)) throw new Error(`Invalid ${name}`); return [...new Set(x.map((y: string) => y.trim()).filter(Boolean))]; };
@@ -47,6 +52,8 @@ export function checkSettings(v: any): Settings {
   };
 }
 
+/** Names a resume line by the facts behind it, so it survives reordering. */
+export const lineKey = (sources: string[]): string => sources.join('+');
 export interface EmailStatus { address: string; at: number | null; jobs: number; updates: number; error: string | null }
 const DAY = 86_400_000;
 const sameJob = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -62,7 +69,7 @@ export class App {
     this.tracker = new Tracker(this.store); this.#mail = o.mail; this.#secrets = o.secrets; this.#notify = o.notify ?? (() => {});
     this.#forms = o.forms ?? new FormBrowser(join(o.dir, 'browser'));
     this.worker = new Worker(this.store, { estimate: () => this.#estimate(), describe: describeHandler(this.store, o.http), score: (t) => this.#score(t.jobId!), tailor: (t) => this.#tailor(t.jobId!) },
-      (t, error) => { if (t.jobId) this.store.setStatus(t.jobId, t.kind === 'describe' ? 'needs_description' : 'failed', error); });
+      (t, error) => { if (t.jobId) this.#failed(t.jobId, t.kind, plain(error)); });
   }
 
   get settings(): Settings { const s = this.store.get<Settings>('settings'); return s ? { ...DEFAULTS, ...s, search: { ...DEFAULTS.search, ...s.search } } : DEFAULTS; }
@@ -185,6 +192,73 @@ export class App {
   pdfPath(id: number): string { return join(this.#dir, 'resumes', `${id}.pdf`); }
   pdf(id: number): Buffer | null { return existsSync(this.pdfPath(id)) ? readFileSync(this.pdfPath(id)) : null; }
 
+  #failed(id: number, kind: string, why: string): void {
+    // Late news never overrides what the user decided.
+    if (['skipped', 'applied', 'filtered', 'closed'].includes(this.store.job(id)!.status)) return;
+    const r = this.record(id);
+    if (kind === 'describe') this.store.setStatus(id, 'needs_description', why);
+    else if (kind === 'tailor' && (r.resume || r.assessment)) this.store.setStatus(id, r.resume ? 'tailored' : 'scored', `The resume wasn’t made. ${why}`);
+    else this.store.setStatus(id, 'failed', why);
+  }
+
+  #before: Before[] = []; #undos = 0;
+  /** Do something the user can take back. If it fails, nothing changes. Returns the number to undo it with. */
+  act(jobId: number, fn: () => void, columns = 'status,status_reason,applied_at,kept,checked_at'): number {
+    const db = this.store.db, job = db.prepare(`SELECT ${columns} FROM jobs WHERE id=?`).get(jobId) as Record<string, any>;
+    const rows = Object.fromEntries(TRACKED.map((t) => [t, db.prepare(`SELECT * FROM ${t} WHERE job_id=?`).all(jobId) as Record<string, any>[]]));
+    fn();
+    this.#before.push({ undo: ++this.#undos, jobId, job, rows }); if (this.#before.length > 20) this.#before.shift();
+    return this.#undos;
+  }
+  undo(n: number): void {
+    const i = this.#before.findIndex((b) => b.undo === n); if (i < 0) throw new Error('This can’t be undone any more');
+    const [b] = this.#before.splice(i, 1) as [Before], { db } = this.store;
+    this.store.tx(() => {
+      db.prepare(`UPDATE jobs SET ${Object.keys(b.job).map((k) => `${k}=?`).join(',')} WHERE id=?`).run(...Object.values(b.job), b.jobId);
+      for (const t of TRACKED) {
+        db.prepare(`DELETE FROM ${t} WHERE job_id=?`).run(b.jobId);
+        for (const r of b.rows[t]!) db.prepare(`INSERT INTO ${t} (${Object.keys(r).join(',')}) VALUES (${Object.keys(r).map(() => '?').join(',')})`).run(...Object.values(r));
+      }
+    });
+    this.#resume(b.jobId);
+  }
+  /** Background work skips jobs the user has put aside, so a job that comes back may need its work queued again. */
+  #resume(id: number): void {
+    const j = this.store.job(id)!, r = this.record(id);
+    if (['described', 'scored'].includes(j.status) && r.resume) this.store.setStatus(id, 'tailored');
+    else if (j.status === 'described' && r.assessment) this.store.setStatus(id, 'scored');
+    else if (j.status === 'described') this.store.enqueue('score', 'model', id, true);
+    else if (j.status === 'discovered') this.restart(id);
+  }
+  decide(id: number, d: Decision): number {
+    const set = (column: 'kept' | 'checked_at', v: number | null) => { this.store.db.prepare(`UPDATE jobs SET ${column}=? WHERE id=?`).run(v, id); }, status = this.store.job(id)!.status;
+    return this.act(id, () => {
+      if (d === 'skip') { if (status === 'applied') throw new Error('You already applied to this job'); this.store.setStatus(id, 'skipped'); }
+      else if (d === 'applied') this.tracker.apply(id);
+      else if (d === 'restore') { this.tracker.remove(id); this.restart(id); }
+      else if (d === 'checked') { const at = this.record(id).resume?.at; if (!at) throw new Error('This job has no resume yet'); set('checked_at', at); }
+      else set('kept', d === 'keep' ? 1 : 0);
+    });
+  }
+  /** Save a description the user copied, then rate the job. */
+  describe(id: number, text: string): number {
+    return this.act(id, () => {
+      this.store.setDescription(id, text); this.store.setStatus(id, 'described'); this.store.enqueue('score', 'model', id, true);
+    }, 'status,status_reason,applied_at,kept,checked_at,description,closes_at,score,assessment');
+  }
+
+  /** Switch one resume line between Claude's wording and the user's own. Both were checked, so either is safe. */
+  async useOwn(id: number, line: string, own: boolean): Promise<void> {
+    const r = this.record(id).resume; if (!r) throw new Error('This job has no resume yet');
+    const mine = { ...r.mine }, facts = new Map([...r.profile.projects, ...r.profile.experience].flatMap((e) => e.bullets.map((b) => [b.id, b.text] as const)));
+    const swap = (now: string, original: string) => { if (own) { if (now !== original) mine[line] = now; return original; } const back = mine[line] ?? now; delete mine[line]; return back; };
+    const bullet = [...r.draft.projects, ...r.draft.experience].flatMap((e) => e.bullets).find((b) => lineKey(b.sources) === line);
+    if (line === 'summary') r.draft.summary = swap(r.draft.summary, r.profile.summary);
+    else if (bullet) bullet.text = swap(bullet.text, bullet.sources.map((s) => facts.get(s) ?? '').join(' ').trim());
+    else throw new Error('That line is no longer on the resume');
+    await this.#save(id, r.draft, r.profile, r.reverted, r.trimmed, mine);
+  }
+
   /** Skip results for jobs the user has since skipped, applied to or filtered. */
   #active(id: number, from: string[]): boolean { return from.includes(this.store.job(id)!.status); }
 
@@ -220,10 +294,13 @@ export class App {
     if (['skipped', 'applied', 'filtered', 'closed'].includes(j.status)) return;
     const keywords = this.record(id).assessment?.keywords ?? [];
     const { draft, reverted } = await tailor(this.model, this.settings.tailorModel, j, p, keywords);
-    const { pdf, trimmed } = await renderPdf(draft, p);
+    await this.#save(id, draft, p, reverted);
+    if (!['skipped', 'applied', 'filtered', 'closed'].includes(this.store.job(id)!.status)) this.store.setStatus(id, 'tailored');
+  }
+  async #save(id: number, draft: Draft, p: Profile, reverted: Issue[], already = 0, mine: Record<string, string> = {}): Promise<void> {
+    const { pdf, trimmed } = await renderPdf(draft, p), keywords = this.record(id).assessment?.keywords ?? [];
     const screening: Screening = { ...screen(keywords, draft, p, profileText(p)), readable: readsBack(await resumeText(new Uint8Array(pdf)), draft, p) };
     writeFileSync(this.pdfPath(id), pdf, { mode: 0o600 });
-    this.store.db.prepare('UPDATE jobs SET resume=? WHERE id=?').run(JSON.stringify({ draft, profile: p, reverted, trimmed, screening, at: this.store.now() } satisfies SavedResume), id);
-    if (!['skipped', 'applied', 'filtered', 'closed'].includes(this.store.job(id)!.status)) this.store.setStatus(id, 'tailored');
+    this.store.db.prepare('UPDATE jobs SET resume=? WHERE id=?').run(JSON.stringify({ draft, profile: p, reverted, trimmed: already + trimmed, screening, at: this.store.now(), mine } satisfies SavedResume), id);
   }
 }

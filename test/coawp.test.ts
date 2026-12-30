@@ -36,7 +36,7 @@ test('a broken list does not stop the other sources', async () => {
 
   const r = await scan(store, {} as HttpClient, [broken, fine], { ...DEFAULTS.search });
 
-  assert.deepEqual([r.added, r.errors], [1, ['coawp: The list changed format']]);
+  assert.deepEqual([r.added, r.errors], [1, ['Couldn’t read the coawp.com job list. The list changed format. Jobs you already have are fine.']]);
 });
 
 test('work term length hides only a job that clearly states another length', () => {

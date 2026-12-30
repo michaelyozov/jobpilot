@@ -3,9 +3,12 @@ import type { Store, Task } from './db.ts';
 import { BlockedAddress, HttpError, HumanOnly, providerFor } from './http.ts';
 import { lengthsIn } from './lengths.ts';
 import { jobKey, matchListing, postingId } from './matching.ts';
+import { plain } from './plain.ts';
 import { detailAdapterFor } from '../sources/index.ts';
 
 export interface ScanResult { seen: number; matched: number; added: number; errors: string[] }
+
+const LISTS: Record<string, string> = { simplify: 'SimplifyJobs', coawp: 'coawp.com' };
 
 export async function scan(store: Store, http: HttpClient, sources: ListingSource[], config: SearchConfig): Promise<ScanResult> {
   // Links to the same posting differ between sources, so match on the platform's own ID first.
@@ -18,7 +21,7 @@ export async function scan(store: Store, http: HttpClient, sources: ListingSourc
         out.seen++;
         if (matchListing(l.lengths?.length ? l : { ...l, lengths: lengthsIn(l.title) }, config).ok) found.push(l);
       }
-    } catch (e) { out.errors.push(`${s.id}: ${e instanceof Error ? e.message : e}`); }
+    } catch (e) { out.errors.push(`Couldn’t read the ${LISTS[s.id] ?? s.id} job list. ${plain(e instanceof Error ? e.message : String(e))} Jobs you already have are fine.`); }
     // Saved even after a failure, so a source that breaks halfway keeps what it already gave us.
     out.matched += found.length;
     store.tx(() => {
@@ -40,22 +43,26 @@ export async function scan(store: Store, http: HttpClient, sources: ListingSourc
 export function describeHandler(store: Store, http: HttpClient) {
   return async (t: Task): Promise<void> => {
     const job = store.job(t.jobId!)!;
+    if (job.status !== 'discovered') return;
     const url = new URL(job.url);
-    const stop = (s: JobStatus, why: string) => store.setStatus(job.id, s, why);
+    // The user may have skipped or applied while the page was loading. Their choice stands.
+    const waiting = (id: number) => store.job(id)!.status === 'discovered';
+    const stop = (s: JobStatus, why: string) => { if (waiting(job.id)) store.setStatus(job.id, s, why); };
     try {
       const d = await detailAdapterFor(url).fetch(url, http);
       store.setDescription(job.id, d.description.slice(0, 40_000));
+      if (!waiting(job.id)) return;
       store.setStatus(job.id, 'described');
-      store.enqueue('score', 'model', job.id);
+      store.enqueue('score', 'model', job.id, true);
     } catch (e) {
       if (e instanceof HumanOnly) {
         // One refusal speaks for the whole platform, so don't ask again for each remaining job.
-        for (const id of [job.id, ...store.drainLane(t.lane)]) store.setStatus(id, 'needs_description', e.message);
+        for (const id of [job.id, ...store.drainLane(t.lane)]) if (waiting(id)) store.setStatus(id, 'needs_description', e.message);
         return;
       }
       if (e instanceof HttpError && (e.status === 404 || e.status === 410)) return stop('closed', 'Posting is no longer available');
       if (e instanceof HttpError && e.status < 500 || e instanceof BlockedAddress || (e instanceof Error && /^(No readable|Ashby returned|Workday returned)/.test(e.message)))
-        return stop('needs_description', (e as Error).message);
+        return stop('needs_description', plain((e as Error).message));
       throw e;
     }
   };

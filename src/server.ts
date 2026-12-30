@@ -2,11 +2,12 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
-import type { App } from './core/app.ts';
+import type { App, Decision } from './core/app.ts';
 import { autostartAvailable, autostartOn, setAutostart } from './core/autostart.ts';
 import { locationFit } from './core/matching.ts';
+import { plain } from './core/plain.ts';
 import { isStage } from './core/tracker.ts';
-import type { JobStatus } from './core/types.ts';
+import { nextStep } from './core/steps.ts';
 import { normalizeProfile } from './resume/profile.ts';
 import { resumeText } from './resume/extract.ts';
 import { importResume } from './resume/tailor.ts';
@@ -33,12 +34,14 @@ export function createApi(app: App, token = randomBytes(24).toString('base64url'
     if (id && !job) throw new Bad('Job not found', 404);
     const work = (kind: string) => app.store.db.prepare(`SELECT state, error FROM tasks WHERE key=? AND state IN ('pending','running')`).get(`${kind}:${id}`) !== undefined;
     switch (route) {
-      case 'GET /api/state': return send(res, { profile: app.profile ?? null, settings: app.settings, scanning: app.scanning, lastScan: app.store.get('lastScan') ?? null, pending: app.store.pending(), email: app.email, checkingEmail: app.checkingEmail, answers: app.answers, autostart: autostartAvailable ? autostartOn() : null });
-      case 'PUT /api/profile': app.store.set('profile', normalizeProfile(await json(req))); return send(res, app.profile);
-      case 'POST /api/import': return send(res, await importResume(app.model, app.settings.tailorModel, await resumeText(new Uint8Array(await body(req)))));
+      case 'GET /api/state': return send(res, { profile: app.profile ?? null, settings: app.settings, scanning: app.scanning, lastScan: app.store.get('lastScan') ?? null, pending: app.store.pending(), email: app.email, checkingEmail: app.checkingEmail, answers: app.answers, version: app.store.version(), draft: app.store.get('draft') ?? null, autostart: autostartAvailable ? autostartOn() : null });
+      case 'PUT /api/profile': app.store.set('profile', normalizeProfile(await json(req))); app.store.set('draft', null); return send(res, app.profile);
+      // An imported resume waits here until the user says it is right. Nothing uses it before that.
+      case 'PUT /api/draft': { const b = await json(req); app.store.set('draft', b.profile ? { profile: normalizeProfile(b.profile), unverified: (Array.isArray(b.unverified) ? b.unverified : []).filter((x: unknown) => typeof x === 'string').slice(0, 200) } : null); return send(res, app.store.get('draft')); }
+      case 'POST /api/import': { const draft = await importResume(app.model, app.settings.tailorModel, await resumeText(new Uint8Array(await body(req)))); app.store.set('draft', draft); return send(res, draft); }
       case 'PUT /api/settings': app.saveSettings(await json(req)); return send(res, app.settings);
       case 'POST /api/scan': app.scan().catch(() => {}); return send(res, { ok: true }, 202);
-      case 'GET /api/jobs': { const { search } = app.settings; return send(res, app.store.jobs().map(({ description: _, ...j }) => ({ ...j, placeUnclear: locationFit(j.locations, search) === 'unknown', ...(({ score, estimate, appliedAt }) => ({ score, estimate, appliedAt }))(app.record(j.id)) }))); }
+      case 'GET /api/jobs': { const { search } = app.settings; return send(res, app.store.rows().map((j) => ({ ...j, placeUnclear: locationFit(j.locations, search) === 'unknown', step: nextStep({ ...j, filled: app.fills.has(j.id) }) }))); }
       case 'GET /api/jobs/:id': return send(res, { ...job, ...app.record(id), tailoring: work('tailor'), fill: app.fills.get(id) ?? null });
       case 'GET /api/jobs/:id/resume.pdf': {
         const pdf = app.pdf(id); if (!pdf) throw new Bad('No resume yet', 404);
@@ -51,13 +54,15 @@ export function createApi(app: App, token = randomBytes(24).toString('base64url'
       case 'POST /api/jobs/:id/tailor': if (!job!.description) throw new Bad('Add the job description first'); app.store.enqueue('tailor', 'tailor', id, true); return send(res, { ok: true }, 202);
       case 'POST /api/jobs/:id/description': {
         const t = (await json(req)).text; if (typeof t !== 'string' || t.trim().length < 50) throw new Bad('Paste the full job description');
-        app.store.setDescription(id, t.trim().slice(0, 40_000)); app.store.setStatus(id, 'described'); app.store.enqueue('score', 'model', id, true); return send(res, { ok: true });
+        return send(res, { undo: app.describe(id, t.trim().slice(0, 40_000)) });
       }
       case 'POST /api/jobs/:id/status': {
-        const s = (await json(req)).status as JobStatus | 'restore';
-        if (s === 'restore') { app.tracker.remove(id); app.restart(id); } else if (s === 'applied') app.tracker.apply(id); else if (s === 'skipped') app.store.setStatus(id, s); else throw new Bad('Invalid status');
-        return send(res, { ok: true });
+        const s = (await json(req)).status, d = (s === 'skipped' ? 'skip' : s) as Decision;
+        if (!['skip', 'keep', 'unkeep', 'applied', 'restore', 'checked'].includes(d)) throw new Bad('Invalid status');
+        return send(res, { undo: app.decide(id, d) });
       }
+      case 'POST /api/jobs/:id/line': { const b = await json(req); if (typeof b.line !== 'string') throw new Bad('Choose a line'); await app.useOwn(id, b.line, b.own === true); return send(res, { ok: true }); }
+      case 'POST /api/undo/:id': app.undo(other); return send(res, { ok: true });
       case 'GET /api/applications': return send(res, { applications: app.tracker.applications(), reminders: app.tracker.reminders(), suggestions: app.tracker.suggestions() });
       case 'POST /api/applications': {
         const b = await json(req), t = (v: unknown) => typeof v === 'string' ? v.trim().slice(0, 300) : '';
@@ -67,17 +72,17 @@ export function createApi(app: App, token = randomBytes(24).toString('base64url'
         return send(res, { id: app.tracker.add(t(b.company), t(b.title), url) }, 201);
       }
       case 'PUT /api/applications/:id': {
-        const b = await json(req);
-        if (b.stage !== undefined) { if (!isStage(b.stage)) throw new Bad('Invalid stage'); app.tracker.setStage(other, b.stage); }
+        const b = await json(req); let undo: number | undefined;
+        if (b.stage !== undefined) { if (!isStage(b.stage)) throw new Bad('Invalid stage'); if (!app.store.job(other)) throw new Bad('Application not found', 404); undo = app.act(other, () => app.tracker.setStage(other, b.stage)); }
         if (typeof b.notes === 'string') app.tracker.setNotes(other, b.notes);
-        return send(res, { ok: true });
+        return send(res, { undo });
       }
       case 'POST /api/applications/:id/reminders': {
         const b = await json(req); if (typeof b.text !== 'string' || !b.text.trim() || !Number.isFinite(b.dueAt)) throw new Bad('Enter a reminder and a date');
         app.tracker.remind(other, b.text.trim(), b.dueAt); return send(res, { ok: true }, 201);
       }
-      case 'POST /api/reminders/:id/done': app.tracker.finishReminder(other); return send(res, { ok: true });
-      case 'POST /api/suggestions/:id': app.tracker.resolve(other, (await json(req)).accept === true); return send(res, { ok: true });
+      case 'POST /api/reminders/:id/done': { const r = app.tracker.reminders().find((x) => x.id === other); if (!r) throw new Bad('Reminder not found', 404); return send(res, { undo: app.act(r.jobId, () => app.tracker.finishReminder(other)) }); }
+      case 'POST /api/suggestions/:id': { const { accept } = await json(req), s = app.tracker.suggestions().find((x) => x.id === other); if (!s) throw new Bad('Suggestion not found', 404); return send(res, { undo: app.act(s.jobId, () => app.tracker.resolve(other, accept === true)) }); }
       case 'PUT /api/email': { const b = await json(req); await app.connectEmail(b.address, b.password); app.checkEmail(); return send(res, app.email); }
       case 'DELETE /api/email': await app.disconnectEmail(); return send(res, { ok: true });
       case 'POST /api/email/check': app.checkEmail(); return send(res, { ok: true }, 202);
@@ -108,7 +113,7 @@ export function createApi(app: App, token = randomBytes(24).toString('base64url'
         await api(req, res, path);
       } else await page(res, path);
     } catch (e) {
-      if (!res.headersSent) send(res, { error: e instanceof Error ? e.message : 'Something went wrong' }, e instanceof Bad ? e.status : 400); else res.end();
+      if (!res.headersSent) send(res, { error: e instanceof Error ? plain(e.message) : 'Something went wrong' }, e instanceof Bad ? e.status : 400); else res.end();
     }
   });
   return { server, token };

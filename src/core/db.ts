@@ -1,5 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import type { Job, JobStatus, Listing } from './types.ts';
+import { existsSync } from 'node:fs';
+import { closesIn } from './closes.ts';
 import { lengthsIn } from './lengths.ts';
 import { jobKey } from './matching.ts';
 
@@ -30,10 +32,18 @@ const MIGRATIONS = [`
   ALTER TABLE jobs ADD COLUMN estimate INTEGER;
 `, `
   ALTER TABLE jobs ADD COLUMN lengths TEXT NOT NULL DEFAULT '[]';
+`, `
+  ALTER TABLE jobs ADD COLUMN kept INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE jobs ADD COLUMN checked_at INTEGER;
+  ALTER TABLE jobs ADD COLUMN closes_at INTEGER;
+  CREATE TABLE logos (domain TEXT PRIMARY KEY, found INTEGER NOT NULL, checked_at INTEGER NOT NULL) STRICT;
 `];
+/** What the list needs, without descriptions or whole resumes. */
+export interface Row { id: number; company: string; title: string; url: string; source: string; locations: string[]; kind: Job['kind']; lengths: number[]; postedAt: number | null; status: JobStatus; statusReason: string | null;
+  score: number | null; estimate: number | null; appliedAt: number | null; kept: boolean; checkedAt: number | null; closesAt: number | null; described: boolean; resumeAt: number | null; working: 'describe' | 'score' | 'tailor' | null }
 
 export interface Task { id: number; kind: string; lane: string; jobId: number | null; attempts: number }
-type Row = Record<string, any>;
+type Raw = Record<string, any>;
 
 export class Store {
   db: DatabaseSync;
@@ -42,8 +52,12 @@ export class Store {
     this.now = now;
     this.db = new DatabaseSync(path);
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
-    const v = (this.db.prepare('PRAGMA user_version').get() as Row).user_version as number;
+    const v = (this.db.prepare('PRAGMA user_version').get() as Raw).user_version as number;
+    // A copy from before the upgrade, in case anything about it goes wrong.
+    const copy = `${path}.before-v${MIGRATIONS.length}`;
+    if (v > 0 && v < MIGRATIONS.length && path !== ':memory:' && !existsSync(copy)) this.db.prepare('VACUUM INTO ?').run(copy);
     for (let i = v; i < MIGRATIONS.length; i++) this.tx(() => { this.db.exec(MIGRATIONS[i]!); this.db.exec(`PRAGMA user_version = ${i + 1}`); });
+    if (v < 5) for (const j of this.jobs()) if (j.description) this.setDescription(j.id, j.description);
   }
 
   tx<T>(fn: () => T): T {
@@ -56,7 +70,7 @@ export class Store {
     const t = this.now(), lengths = l.lengths?.length ? l.lengths : lengthsIn(l.title);
     // Another source may know less about the same job, so an empty list never replaces a known one.
     const keep = (fresh: unknown[], saved: string) => fresh.length ? JSON.stringify(fresh) : saved;
-    const old = this.db.prepare('SELECT id, locations, terms, degrees, lengths FROM jobs WHERE key = ?').get(key) as Row | undefined;
+    const old = this.db.prepare('SELECT id, locations, terms, degrees, lengths FROM jobs WHERE key = ?').get(key) as Raw | undefined;
     if (old) {
       this.db.prepare(`UPDATE jobs SET title=?, locations=?, terms=?, degrees=?, lengths=?, category=coalesce(category,?), last_seen=?,
         description=coalesce(description,?) WHERE id=?`)
@@ -66,22 +80,32 @@ export class Store {
     const r = this.db.prepare(`INSERT INTO jobs (key,source,company,title,url,locations,kind,terms,degrees,lengths,category,posted_at,description,status,first_seen,last_seen)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'discovered',?,?)`)
       .run(key, l.source, l.company, l.title, l.url, JSON.stringify(l.locations), l.kind, JSON.stringify(l.terms), JSON.stringify(l.degrees), JSON.stringify(lengths), l.category, l.postedAt, l.description ?? null, t, t);
-    return { id: Number(r.lastInsertRowid), isNew: true };
+    const id = Number(r.lastInsertRowid); if (l.description) this.setDescription(id, l.description);
+    return { id, isNew: true };
   }
 
   job(id: number): Job | undefined {
-    const r = this.db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as Row | undefined;
+    const r = this.db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as Raw | undefined;
     return r && toJob(r);
   }
   jobs(): Job[] {
-    return (this.db.prepare('SELECT * FROM jobs ORDER BY coalesce(score, estimate) DESC NULLS LAST, posted_at DESC').all() as Row[]).map(toJob);
+    return (this.db.prepare('SELECT * FROM jobs ORDER BY coalesce(score, estimate) DESC NULLS LAST, posted_at DESC').all() as Raw[]).map(toJob);
   }
   setStatus(id: number, status: JobStatus, reason: string | null = null): void {
     const t = this.now();
     this.db.prepare(`UPDATE jobs SET status=?, status_reason=?, applied_at=CASE WHEN ?='applied' THEN ? ELSE applied_at END WHERE id=?`).run(status, reason, status, t, id);
     this.db.prepare('INSERT INTO events (job_id,status,at) VALUES (?,?,?)').run(id, status, t);
   }
-  setDescription(id: number, text: string): void { this.db.prepare('UPDATE jobs SET description=? WHERE id=?').run(text, id); }
+  setDescription(id: number, text: string): void { this.db.prepare('UPDATE jobs SET description=?, closes_at=? WHERE id=?').run(text, closesIn(text), id); }
+  /** Goes up with every saved change, so the screen only asks for the list when something is different. */
+  version(): number { return (this.db.prepare('SELECT total_changes() AS n').get() as Raw).n; }
+  rows(): Row[] {
+    const busy = new Map((this.db.prepare(`SELECT job_id, kind FROM tasks WHERE state IN ('pending','running') AND job_id IS NOT NULL`).all() as Raw[]).map((t) => [t.job_id, t.kind]));
+    return (this.db.prepare(`SELECT id,company,title,url,source,locations,kind,lengths,posted_at,status,status_reason,score,estimate,applied_at,kept,checked_at,closes_at,description IS NOT NULL AS described,
+      CASE WHEN resume IS NULL THEN NULL ELSE json_extract(resume,'$.at') END AS resume_at FROM jobs WHERE status<>'filtered' ORDER BY coalesce(score, estimate) DESC NULLS LAST, posted_at DESC, id`).all() as Raw[]).map((r) => ({
+      id: r.id, company: r.company, title: r.title, url: r.url, source: r.source, locations: JSON.parse(r.locations), kind: r.kind, lengths: JSON.parse(r.lengths), postedAt: r.posted_at, status: r.status, statusReason: r.status_reason,
+      score: r.score, estimate: r.estimate, appliedAt: r.applied_at, kept: !!r.kept, checkedAt: r.checked_at, closesAt: r.closes_at, described: !!r.described, resumeAt: r.resume_at, working: busy.get(r.id) ?? null }));
+  }
 
   /** Queue work once per key. `again` re-queues finished or failed work. */
   enqueue(kind: string, lane: string, jobId: number | null, again = false): void {
@@ -93,7 +117,7 @@ export class Store {
   claim(busyLanes: string[]): Task | undefined {
     const r = this.db.prepare(`UPDATE tasks SET state='running', attempts=attempts+1 WHERE id = (
       SELECT id FROM tasks WHERE state='pending' AND run_at<=? AND lane NOT IN (SELECT value FROM json_each(?)) ORDER BY run_at, id LIMIT 1) RETURNING *`)
-      .get(this.now(), JSON.stringify(busyLanes)) as Row | undefined;
+      .get(this.now(), JSON.stringify(busyLanes)) as Raw | undefined;
     return r && { id: r.id, kind: r.kind, lane: r.lane, jobId: r.job_id, attempts: r.attempts };
   }
   finish(id: number): void { this.db.prepare(`UPDATE tasks SET state='done', error=NULL WHERE id=?`).run(id); }
@@ -106,7 +130,7 @@ export class Store {
   }
   /** Give up on everything still waiting in a lane, and return the jobs affected. */
   drainLane(lane: string): number[] {
-    return (this.db.prepare(`UPDATE tasks SET state='done' WHERE lane=? AND state='pending' RETURNING job_id`).all(lane) as Row[]).map((r) => r.job_id);
+    return (this.db.prepare(`UPDATE tasks SET state='done' WHERE lane=? AND state='pending' RETURNING job_id`).all(lane) as Raw[]).map((r) => r.job_id);
   }
   /** After a crash, work marked running was not finished. */
   recover(): void { this.db.exec(`UPDATE tasks SET state='pending' WHERE state='running'`); }
@@ -115,7 +139,7 @@ export class Store {
   }
 
   get<T>(key: string): T | undefined {
-    const r = this.db.prepare('SELECT value FROM settings WHERE key=?').get(key) as Row | undefined;
+    const r = this.db.prepare('SELECT value FROM settings WHERE key=?').get(key) as Raw | undefined;
     return r && JSON.parse(r.value);
   }
   set(key: string, value: unknown): void {
@@ -124,7 +148,7 @@ export class Store {
   close(): void { this.db.close(); }
 }
 
-function toJob(r: Row): Job {
+function toJob(r: Raw): Job {
   return { id: r.id, key: r.key, source: r.source, company: r.company, title: r.title, url: r.url, locations: JSON.parse(r.locations),
     kind: r.kind, terms: JSON.parse(r.terms), degrees: JSON.parse(r.degrees), lengths: JSON.parse(r.lengths), category: r.category, postedAt: r.posted_at,
     description: r.description ?? undefined, status: r.status, statusReason: r.status_reason };

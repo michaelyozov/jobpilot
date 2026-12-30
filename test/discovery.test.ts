@@ -153,7 +153,7 @@ test('a source that breaks halfway keeps the jobs it already gave', async () => 
   const r = await scan(s, {} as HttpClient, [src], config);
 
   assert.equal(s.jobs().length, 1);
-  assert.deepEqual(r.errors, ['fake: connection lost']);
+  assert.deepEqual(r.errors, ['Couldn’t read the fake job list. connection lost. Jobs you already have are fine.']);
 });
 
 test('job type: real titles, with unsure as its own answer', () => {

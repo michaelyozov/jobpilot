@@ -1,5 +1,6 @@
 import type { BoardRef, HttpClient, JobKind, Listing, ListingSource } from '../../core/types.ts';
 import { decodeEntities, htmlToText } from '../../core/text.ts';
+import { plain } from '../../core/plain.ts';
 import type { AshbyBoard } from '../details/ashby.ts';
 import { leverText, type LeverPosting } from '../details/lever.ts';
 
@@ -18,6 +19,7 @@ export function kindFromTitle(title: string): JobKind {
 }
 const base = (title: string) => ({ title, kind: kindFromTitle(title), terms: [], degrees: [], category: null });
 
+const SITE: Record<BoardRef['provider'], string> = { greenhouse: 'Greenhouse', lever: 'Lever', ashby: 'Ashby' };
 /** Every opening at companies the user follows. A board that fails is reported and the rest carry on. */
 export const boards: ListingSource = {
   id: 'boards',
@@ -26,7 +28,7 @@ export const boards: ListingSource = {
       try {
         yield* await readBoard(http, ref);
       } catch (e) {
-        const problem = `${ref.provider} board "${ref.board}": ${e instanceof Error ? e.message : e}`;
+        const problem = `Couldn’t read the job page for “${ref.board}” on ${SITE[ref.provider]}. ${plain(e instanceof Error ? e.message : String(e))} Check the link under Me, More choices.`;
         if (!report) throw new Error(problem);
         report(problem);
       }
