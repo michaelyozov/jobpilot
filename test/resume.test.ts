@@ -102,3 +102,10 @@ test('PDF is one page with selectable text, even when the content is too long', 
   assert.match(await resumeText(new Uint8Array(pdf)), /Sam Lee[\s\S]*Example University/);
   assert.doesNotMatch(resumeHtml({ ...good(), summary: '<img src=x>' }, p), /<img/);
 });
+
+test('every job stays on the resume even when the draft leaves its points empty', () => {
+  const d = good(); d.experience[1]!.bullets = [];
+
+  assert.ok(validateDraft(d, profile).some((i) => i.where === 'experience.e2'));
+  assert.deepEqual(repair(d, profile).experience[1], { id: 'e2', bullets: [{ text: 'Led a small crew and completed 40 jobs.', sources: ['f5'] }] });
+});

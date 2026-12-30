@@ -46,7 +46,7 @@ Rules:
   const missing = screen(usable, draft, p, words).unused.filter((k) => k.required).map((k) => k.term);
   if (issues.length || missing.length) {
     const first = draft, firstIssues = issues;
-    prompt += `\n\nYour previous draft:\n${JSON.stringify(draft)}\n\nChange only what is needed to fix these:\n${[...issues.map((i) => `- ${i.where}: unsupported claim, ${i.problem}`), ...missing.map((m) => `- The profile supports "${m.replace(/[<>]/g, '')}" but the draft leaves it out. Include it if it fits truthfully.`)].join('\n')}`;
+    prompt += `\n\nYour previous draft:\n${JSON.stringify(draft)}\n\nChange only what is needed to fix these:\n${[...issues.map((i) => `- ${i.where}: ${i.problem}`), ...missing.map((m) => `- The profile supports "${m.replace(/[<>]/g, '')}" but the draft leaves it out. Include it if it fits truthfully.`)].join('\n')}`;
     draft = await model.generate<Draft>({ model: name, system, prompt, schema: draftSchema });
     issues = validateDraft(draft, p);
     // A second pass for keywords must never cost accuracy.

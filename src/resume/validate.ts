@@ -76,6 +76,8 @@ export function validateDraft(d: Draft, p: Profile): Issue[] {
         unsupported(b.text, `${entryText(src)}\n${cited.map((f) => f.text).join('\n')}`).forEach((x) => add(where, x));
       });
     }
+    // Projects may be left out. A job may not: a gap in work history misleads the employer.
+    if (section === 'experience') for (const e of p.experience) if (!d.experience.some((t) => t.id === e.id && t.bullets.length) && e.bullets.length) add(`experience.${e.id}`, 'this job is missing, and every job must stay on the resume');
   }
   return issues;
 }
@@ -89,13 +91,14 @@ export function repair(d: Draft, p: Profile): Draft {
   for (const w of wanted) { const g = groups.get(w.group) ?? []; if (!g.includes(w.item)) g.push(w.item); groups.set(w.group, g); }
   const fix = (section: 'projects' | 'experience'): TailoredEntry[] => p[section].flatMap((src) => {
     const t = d[section].find((e) => e.id === src.id);
-    if (!t) return [];
+    const original = () => section === 'experience' ? [{ id: src.id, bullets: src.bullets.map((f) => ({ text: f.text, sources: [f.id] })) }] : [];
+    if (!t) return original();
     const used = new Set<string>();
     const bullets = t.bullets.flatMap((b, i) => {
       if (!bad.has(`${src.id}.${i}`)) { b.sources.forEach((x) => used.add(x)); return [b]; }
       return src.bullets.filter((f) => b.sources.includes(f.id) && !used.has(f.id)).map((f) => { used.add(f.id); return { text: f.text, sources: [f.id] }; });
     });
-    return bullets.length ? [{ id: src.id, bullets }] : [];
+    return bullets.length ? [{ id: src.id, bullets }] : original();
   });
   return { summary: bad.has('summary') ? p.summary : d.summary, projects: fix('projects'), experience: fix('experience'),
     skills: groups.size ? [...groups].map(([group, items]) => ({ group, items })) : p.skills };

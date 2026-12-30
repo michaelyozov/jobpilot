@@ -84,7 +84,7 @@ test('invented claims are caught even when they contain no listed word', { todo:
   assert.deepEqual(unsupported('Tested and built Python software for BLE sensors.', fact), [], 'honest rewording still passes');
 });
 
-test('a job the model leaves out is noticed and kept on the resume', { todo: 'bug 5' }, () => {
+test('a job the model leaves out is noticed and kept on the resume', () => {
   const p = normalizeProfile({ contact: { name: 'Sam Lee', email: '', phone: '', location: '', links: [] }, summary: 'Student.', education: [], skills: [{ group: 'Languages', items: ['Java'] }], projects: [],
     experience: [{ title: 'Intern', org: 'X', dates: '2026', note: '', bullets: ['Built Java apps.'] }, { title: 'Crew Chief', org: 'Y', dates: '2025', note: '', bullets: ['Led a crew.'] }] });
   const draft: Draft = { summary: 'Student.', skills: p.skills, projects: [], experience: [{ id: 'e1', bullets: [{ text: 'Built Java apps.', sources: ['f1'] }] }] };
