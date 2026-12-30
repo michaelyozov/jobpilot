@@ -50,5 +50,5 @@ export interface HttpClient {
   json<T = unknown>(url: string): Promise<T>;
 }
 
-export interface ListingSource { id: string; list(http: HttpClient, config: SearchConfig): AsyncIterable<Listing> }
+export interface ListingSource { id: string; list(http: HttpClient, config: SearchConfig, report?: (problem: string) => void): AsyncIterable<Listing> }
 export interface DetailAdapter { id: string; matches(url: URL): boolean; fetch(url: URL, http: HttpClient): Promise<JobDetail> }

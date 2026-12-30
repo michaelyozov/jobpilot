@@ -13,7 +13,7 @@ import { normalizeProfile, type Draft } from '../src/resume/profile.ts';
 import { repair, unsupported, validateDraft } from '../src/resume/validate.ts';
 import type { HttpClient } from '../src/core/types.ts';
 
-test('one broken company board does not lose the other boards', { todo: 'bug 2' }, async () => {
+test('one broken company board does not lose the other boards', async () => {
   const http = {
     json: async (url: string) => {
       if (url.includes('typo')) throw new Error('HTTP 404');

@@ -9,20 +9,24 @@ export interface ScanResult { seen: number; matched: number; added: number; erro
 export async function scan(store: Store, http: HttpClient, sources: ListingSource[], config: SearchConfig): Promise<ScanResult> {
   const out: ScanResult = { seen: 0, matched: 0, added: 0, errors: [] };
   for (const s of sources) {
+    const found: Listing[] = [];
     try {
-      const found: Listing[] = [];
-      for await (const l of s.list(http, config)) { out.seen++; if (matchListing(l, config).ok) found.push(l); }
-      out.matched += found.length;
-      store.tx(() => {
-        for (const l of found) {
-          const { id, isNew } = store.upsertJob(l);
-          if (!isNew) continue;
-          out.added++;
-          if (l.description) { store.setStatus(id, 'described'); store.enqueue('score', 'model', id); }
-          else store.enqueue('describe', `web:${providerFor(l.url)}`, id);
-        }
-      });
+      for await (const l of s.list(http, config, (problem) => out.errors.push(problem))) {
+        out.seen++;
+        if (matchListing(l, config).ok) found.push(l);
+      }
     } catch (e) { out.errors.push(`${s.id}: ${e instanceof Error ? e.message : e}`); }
+    // Saved even after a failure, so a source that breaks halfway keeps what it already gave us.
+    out.matched += found.length;
+    store.tx(() => {
+      for (const l of found) {
+        const { id, isNew } = store.upsertJob(l);
+        if (!isNew) continue;
+        out.added++;
+        if (l.description) { store.setStatus(id, 'described'); store.enqueue('score', 'model', id); }
+        else store.enqueue('describe', `web:${providerFor(l.url)}`, id);
+      }
+    });
   }
   store.set('lastScan', { at: store.now(), ...out });
   return out;

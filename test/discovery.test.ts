@@ -144,3 +144,13 @@ test('missing postings close; unreadable ones ask for a description', async () =
   await h({ id: 1, kind: 'describe', lane: '', jobId: a, attempts: 1 }); await h({ id: 2, kind: 'describe', lane: '', jobId: b, attempts: 1 });
   assert.deepEqual([s.job(a)!.status, s.job(b)!.status], ['closed', 'needs_description']);
 });
+
+test('a source that breaks halfway keeps the jobs it already gave', async () => {
+  const s = new Store(':memory:');
+  const src = { id: 'fake', async *list() { yield listing(); throw new Error('connection lost'); } };
+
+  const r = await scan(s, {} as HttpClient, [src], config);
+
+  assert.equal(s.jobs().length, 1);
+  assert.deepEqual(r.errors, ['fake: connection lost']);
+});
