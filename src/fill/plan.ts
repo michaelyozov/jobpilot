@@ -12,7 +12,7 @@ export type Step = { field: Field; do: 'fill'; value: string } | { field: Field;
 export const questionKey = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\(?\b(required|optional)\b\)?|[*✱]/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /** Personal, legal or consent questions. These are always the user's to answer, even if an answer was saved. */
-const PRIVATE = /\b(gender|sex|sexual|pronouns?|race|racial|ethnic\w*|hispanic|latin[oax]|veteran|disab\w+|indigenous|aboriginal|visible minority|lgbt\w*|transgender|religio\w+|marital|date of birth|birth ?date|age|social (security|insurance)|passport|criminal|convict\w*|felony|consent|certify|acknowledge|i agree|agree to|terms|privacy|signature|attest\w*|accommodation)\b/i;
+const PRIVATE = /\b(gender|sex|sexual|pronouns?|race|racial|ethnic\w*|hispanic|latin[oax]|veteran|disab\w+|indigenous|aboriginal|visible minority|lgbt\w*|transgender|religio\w+|marital|date of birth|birth ?date|age|social (security|insurance)|passport|criminal|convict\w*|felony|consent|certify|acknowledge|i agree|agree to|terms (?:and|&) conditions|terms of (?:use|service|employment)|identify as|self[- ]?identif\w*|privacy|signature|attest\w*|accommodation)\b/i;
 export const isPrivate = (label: string) => PRIVATE.test(label);
 
 const COUNTRIES = ['Canada', 'United States', 'United Kingdom', 'Australia', 'India', 'Germany', 'France', 'Ireland', 'Netherlands', 'Singapore', 'Japan', 'Israel', 'Poland', 'Spain', 'Mexico', 'Brazil'];

@@ -47,7 +47,7 @@ test('a question about needing a visa is never answered Yes for someone who does
   assert.equal(workPermission('Are you legally authorized to work in Canada?', a, []), 'Yes');
 });
 
-test('work term questions are not treated as legal questions', { todo: 'bug 7' }, () => {
+test('work term questions are not treated as legal questions', () => {
   assert.ok(!isPrivate('Which work terms are you available for?'));
   assert.ok(isPrivate('I agree to the terms and conditions'));
   assert.ok(isPrivate('Do you identify as Black?'));
