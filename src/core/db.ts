@@ -1,0 +1,120 @@
+import { DatabaseSync } from 'node:sqlite';
+import type { Job, JobStatus, Listing } from './types.ts';
+import { jobKey } from './matching.ts';
+
+const MIGRATIONS = [`
+  CREATE TABLE jobs (
+    id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, source TEXT NOT NULL, company TEXT NOT NULL, title TEXT NOT NULL,
+    url TEXT NOT NULL, locations TEXT NOT NULL, kind TEXT NOT NULL, terms TEXT NOT NULL, degrees TEXT NOT NULL,
+    category TEXT, posted_at INTEGER, description TEXT, status TEXT NOT NULL, status_reason TEXT,
+    score INTEGER, assessment TEXT, resume TEXT, first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL, applied_at INTEGER
+  ) STRICT;
+  CREATE INDEX jobs_status ON jobs(status, score DESC);
+  CREATE TABLE tasks (
+    id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, lane TEXT NOT NULL, job_id INTEGER REFERENCES jobs(id),
+    state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','running','done','failed')),
+    attempts INTEGER NOT NULL DEFAULT 0, run_at INTEGER NOT NULL, error TEXT
+  ) STRICT;
+  CREATE INDEX tasks_due ON tasks(state, lane, run_at);
+  CREATE TABLE events (id INTEGER PRIMARY KEY, job_id INTEGER NOT NULL REFERENCES jobs(id), status TEXT NOT NULL, at INTEGER NOT NULL) STRICT;
+  CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
+`, `
+  CREATE TABLE applications (job_id INTEGER PRIMARY KEY REFERENCES jobs(id), stage TEXT NOT NULL, applied_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, notes TEXT NOT NULL) STRICT;
+  CREATE TABLE stage_events (id INTEGER PRIMARY KEY, job_id INTEGER NOT NULL REFERENCES jobs(id), stage TEXT NOT NULL, at INTEGER NOT NULL, source TEXT NOT NULL) STRICT;
+  CREATE TABLE reminders (id INTEGER PRIMARY KEY, job_id INTEGER NOT NULL REFERENCES jobs(id), text TEXT NOT NULL, due_at INTEGER NOT NULL, auto INTEGER NOT NULL, notified_at INTEGER, done_at INTEGER) STRICT;
+  CREATE TABLE suggestions (id INTEGER PRIMARY KEY, job_id INTEGER NOT NULL REFERENCES jobs(id), stage TEXT NOT NULL, summary TEXT NOT NULL, sender TEXT NOT NULL, subject TEXT NOT NULL, at INTEGER NOT NULL, sure INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'new') STRICT;
+  CREATE TABLE emails (id TEXT PRIMARY KEY, seen_at INTEGER NOT NULL) STRICT;
+  INSERT INTO applications SELECT id, 'applied', coalesce(applied_at, last_seen), coalesce(applied_at, last_seen), '' FROM jobs WHERE status='applied';
+`];
+
+export interface Task { id: number; kind: string; lane: string; jobId: number | null; attempts: number }
+type Row = Record<string, any>;
+
+export class Store {
+  db: DatabaseSync;
+  now: () => number;
+  constructor(path: string, now: () => number = Date.now) {
+    this.now = now;
+    this.db = new DatabaseSync(path);
+    this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+    const v = (this.db.prepare('PRAGMA user_version').get() as Row).user_version as number;
+    for (let i = v; i < MIGRATIONS.length; i++) this.tx(() => { this.db.exec(MIGRATIONS[i]!); this.db.exec(`PRAGMA user_version = ${i + 1}`); });
+  }
+
+  tx<T>(fn: () => T): T {
+    this.db.exec('BEGIN IMMEDIATE');
+    try { const r = fn(); this.db.exec('COMMIT'); return r; } catch (e) { this.db.exec('ROLLBACK'); throw e; }
+  }
+
+  /** Insert a posting, or refresh one already seen. Never resets progress on it. */
+  upsertJob(l: Listing, key = jobKey(l.url)): { id: number; isNew: boolean } {
+    const t = this.now();
+    const old = this.db.prepare('SELECT id FROM jobs WHERE key = ?').get(key) as Row | undefined;
+    if (old) {
+      this.db.prepare(`UPDATE jobs SET title=?, locations=?, terms=?, degrees=?, category=coalesce(?,category), last_seen=?,
+        description=coalesce(description,?) WHERE id=?`)
+        .run(l.title, JSON.stringify(l.locations), JSON.stringify(l.terms), JSON.stringify(l.degrees), l.category, t, l.description ?? null, old.id);
+      return { id: old.id, isNew: false };
+    }
+    const r = this.db.prepare(`INSERT INTO jobs (key,source,company,title,url,locations,kind,terms,degrees,category,posted_at,description,status,first_seen,last_seen)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'discovered',?,?)`)
+      .run(key, l.source, l.company, l.title, l.url, JSON.stringify(l.locations), l.kind, JSON.stringify(l.terms), JSON.stringify(l.degrees), l.category, l.postedAt, l.description ?? null, t, t);
+    return { id: Number(r.lastInsertRowid), isNew: true };
+  }
+
+  job(id: number): Job | undefined {
+    const r = this.db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as Row | undefined;
+    return r && toJob(r);
+  }
+  jobs(): Job[] {
+    return (this.db.prepare('SELECT * FROM jobs ORDER BY score DESC NULLS LAST, posted_at DESC').all() as Row[]).map(toJob);
+  }
+  setStatus(id: number, status: JobStatus, reason: string | null = null): void {
+    const t = this.now();
+    this.db.prepare(`UPDATE jobs SET status=?, status_reason=?, applied_at=CASE WHEN ?='applied' THEN ? ELSE applied_at END WHERE id=?`).run(status, reason, status, t, id);
+    this.db.prepare('INSERT INTO events (job_id,status,at) VALUES (?,?,?)').run(id, status, t);
+  }
+  setDescription(id: number, text: string): void { this.db.prepare('UPDATE jobs SET description=? WHERE id=?').run(text, id); }
+
+  /** Queue work once per key. `again` re-queues finished or failed work. */
+  enqueue(kind: string, lane: string, jobId: number | null, again = false): void {
+    const key = `${kind}:${jobId ?? ''}`;
+    this.db.prepare(`INSERT INTO tasks (key,kind,lane,job_id,run_at) VALUES (?,?,?,?,?) ON CONFLICT(key) DO UPDATE
+      SET state='pending', attempts=0, run_at=excluded.run_at, error=NULL WHERE ? AND state IN ('done','failed')`)
+      .run(key, kind, lane, jobId, this.now(), again ? 1 : 0);
+  }
+  claim(busyLanes: string[]): Task | undefined {
+    const r = this.db.prepare(`UPDATE tasks SET state='running', attempts=attempts+1 WHERE id = (
+      SELECT id FROM tasks WHERE state='pending' AND run_at<=? AND lane NOT IN (SELECT value FROM json_each(?)) ORDER BY run_at, id LIMIT 1) RETURNING *`)
+      .get(this.now(), JSON.stringify(busyLanes)) as Row | undefined;
+    return r && { id: r.id, kind: r.kind, lane: r.lane, jobId: r.job_id, attempts: r.attempts };
+  }
+  finish(id: number): void { this.db.prepare(`UPDATE tasks SET state='done', error=NULL WHERE id=?`).run(id); }
+  fail(id: number, error: string): void { this.db.prepare(`UPDATE tasks SET state='failed', error=? WHERE id=?`).run(error, id); }
+  retry(id: number, at: number, error: string): void { this.db.prepare(`UPDATE tasks SET state='pending', run_at=?, error=? WHERE id=?`).run(Math.ceil(at), error, id); }
+  /** A whole lane waits together. The attempt is refunded: a rate limit is not a failure. */
+  postpone(t: Task, until: number): void {
+    this.db.prepare(`UPDATE tasks SET state='pending', attempts=attempts-1 WHERE id=?`).run(t.id);
+    this.db.prepare(`UPDATE tasks SET run_at=max(run_at,?) WHERE lane=? AND state='pending'`).run(Math.ceil(until), t.lane);
+  }
+  /** After a crash, work marked running was not finished. */
+  recover(): void { this.db.exec(`UPDATE tasks SET state='pending' WHERE state='running'`); }
+  pending(): { kind: string; count: number; nextAt: number }[] {
+    return this.db.prepare(`SELECT kind, count(*) AS count, min(run_at) AS nextAt FROM tasks WHERE state IN ('pending','running') GROUP BY kind`).all() as any;
+  }
+
+  get<T>(key: string): T | undefined {
+    const r = this.db.prepare('SELECT value FROM settings WHERE key=?').get(key) as Row | undefined;
+    return r && JSON.parse(r.value);
+  }
+  set(key: string, value: unknown): void {
+    this.db.prepare('INSERT INTO settings VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(key, JSON.stringify(value));
+  }
+  close(): void { this.db.close(); }
+}
+
+function toJob(r: Row): Job {
+  return { id: r.id, key: r.key, source: r.source, company: r.company, title: r.title, url: r.url, locations: JSON.parse(r.locations),
+    kind: r.kind, terms: JSON.parse(r.terms), degrees: JSON.parse(r.degrees), category: r.category, postedAt: r.posted_at,
+    description: r.description ?? undefined, status: r.status, statusReason: r.status_reason };
+}

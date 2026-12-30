@@ -1,0 +1,48 @@
+import type { HttpClient, JobStatus, Listing, ListingSource, SearchConfig } from './types.ts';
+import type { Store, Task } from './db.ts';
+import { BlockedAddress, HttpError, providerFor } from './http.ts';
+import { matchListing } from './matching.ts';
+import { detailAdapterFor } from '../sources/index.ts';
+
+export interface ScanResult { seen: number; matched: number; added: number; errors: string[] }
+
+export async function scan(store: Store, http: HttpClient, sources: ListingSource[], config: SearchConfig): Promise<ScanResult> {
+  const out: ScanResult = { seen: 0, matched: 0, added: 0, errors: [] };
+  for (const s of sources) {
+    try {
+      const found: Listing[] = [];
+      for await (const l of s.list(http, config)) { out.seen++; if (matchListing(l, config).ok) found.push(l); }
+      out.matched += found.length;
+      store.tx(() => {
+        for (const l of found) {
+          const { id, isNew } = store.upsertJob(l);
+          if (!isNew) continue;
+          out.added++;
+          if (l.description) { store.setStatus(id, 'described'); store.enqueue('score', 'model', id); }
+          else store.enqueue('describe', `web:${providerFor(l.url)}`, id);
+        }
+      });
+    } catch (e) { out.errors.push(`${s.id}: ${e instanceof Error ? e.message : e}`); }
+  }
+  store.set('lastScan', { at: store.now(), ...out });
+  return out;
+}
+
+export function describeHandler(store: Store, http: HttpClient) {
+  return async (t: Task): Promise<void> => {
+    const job = store.job(t.jobId!)!;
+    const url = new URL(job.url);
+    const stop = (s: JobStatus, why: string) => store.setStatus(job.id, s, why);
+    try {
+      const d = await detailAdapterFor(url).fetch(url, http);
+      store.setDescription(job.id, d.description.slice(0, 40_000));
+      store.setStatus(job.id, 'described');
+      store.enqueue('score', 'model', job.id);
+    } catch (e) {
+      if (e instanceof HttpError && (e.status === 404 || e.status === 410)) return stop('closed', 'Posting is no longer available');
+      if (e instanceof HttpError && e.status < 500 || e instanceof BlockedAddress || (e instanceof Error && /^(No readable|Ashby returned|Workday returned)/.test(e.message)))
+        return stop('needs_description', (e as Error).message);
+      throw e;
+    }
+  };
+}
