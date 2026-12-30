@@ -13,7 +13,7 @@ import { resumeText } from './resume/extract.ts';
 import { importResume } from './resume/tailor.ts';
 
 const DIST = join(import.meta.dirname, '../web/dist');
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 const MAX_BODY = 10 * 1024 * 1024;
 class Bad extends Error { status: number; constructor(m: string, status = 400) { super(m); this.status = status; } }
 
@@ -41,8 +41,8 @@ export function createApi(app: App, token = randomBytes(24).toString('base64url'
       case 'POST /api/import': { const draft = await importResume(app.model, app.settings.tailorModel, await resumeText(new Uint8Array(await body(req)))); app.store.set('draft', draft); return send(res, draft); }
       case 'PUT /api/settings': app.saveSettings(await json(req)); return send(res, app.settings);
       case 'POST /api/scan': app.scan().catch(() => {}); return send(res, { ok: true }, 202);
-      case 'GET /api/jobs': { const { search } = app.settings; return send(res, app.store.rows().map((j) => ({ ...j, placeUnclear: locationFit(j.locations, search) === 'unknown', step: nextStep({ ...j, filled: app.fills.has(j.id) }) }))); }
-      case 'GET /api/jobs/:id': return send(res, { ...job, ...app.record(id), tailoring: work('tailor'), fill: app.fills.get(id) ?? null });
+      case 'GET /api/jobs': { const { search } = app.settings; const rows = app.store.rows(), logos = app.logos.links(rows); return send(res, rows.map((j, i) => ({ ...j, logo: logos[i], placeUnclear: locationFit(j.locations, search) === 'unknown', step: nextStep({ ...j, filled: app.fills.has(j.id) }) }))); }
+      case 'GET /api/jobs/:id': return send(res, { ...job, ...app.record(id), logo: app.logos.links([job!])[0], tailoring: work('tailor'), fill: app.fills.get(id) ?? null });
       case 'GET /api/jobs/:id/resume.pdf': {
         const pdf = app.pdf(id); if (!pdf) throw new Bad('No resume yet', 404);
         res.writeHead(200, { 'content-type': 'application/pdf' }); res.end(pdf); return;
@@ -63,7 +63,7 @@ export function createApi(app: App, token = randomBytes(24).toString('base64url'
       }
       case 'POST /api/jobs/:id/line': { const b = await json(req); if (typeof b.line !== 'string') throw new Bad('Choose a line'); await app.useOwn(id, b.line, b.own === true); return send(res, { ok: true }); }
       case 'POST /api/undo/:id': app.undo(other); return send(res, { ok: true });
-      case 'GET /api/applications': return send(res, { applications: app.tracker.applications(), reminders: app.tracker.reminders(), suggestions: app.tracker.suggestions() });
+      case 'GET /api/applications': return send(res, { applications: ((a) => { const logos = app.logos.links(a); return a.map((x, i) => ({ ...x, logo: logos[i] })); })(app.tracker.applications()), reminders: app.tracker.reminders(), suggestions: app.tracker.suggestions() });
       case 'POST /api/applications': {
         const b = await json(req), t = (v: unknown) => typeof v === 'string' ? v.trim().slice(0, 300) : '';
         if (!t(b.company) || !t(b.title)) throw new Bad('Enter a company and job title');
@@ -111,6 +111,11 @@ export function createApi(app: App, token = randomBytes(24).toString('base64url'
         const given = Buffer.from(String(req.headers['x-token'] ?? '')), want = Buffer.from(token);
         if (given.length !== want.length || !timingSafeEqual(given, want)) throw new Bad('Reload the page', 401);
         await api(req, res, path);
+      } else if (path.startsWith('/logos/')) {
+        // An image can't send the token. The browser itself says which site is asking, and other sites are refused,
+        // so none of them can find out which companies are in the list.
+        const file = req.headers['sec-fetch-site'] === 'same-origin' ? app.logos.path(path.slice(7)) : null; if (!file) throw new Bad('Not found', 404);
+        res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'private, max-age=86400', 'cross-origin-resource-policy': 'same-origin' }); res.end(await readFile(file));
       } else await page(res, path);
     } catch (e) {
       if (!res.headersSent) send(res, { error: e instanceof Error ? plain(e.message) : 'Something went wrong' }, e instanceof Bad ? e.status : 400); else res.end();

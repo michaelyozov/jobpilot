@@ -12,6 +12,7 @@ import { FormBrowser, sameQuestion, type FillInput, type FillResult } from '../f
 import { formName, isPrivate, NO_ANSWERS, type Answers } from '../fill/plan.ts';
 import { assess, estimate, tailor } from '../resume/tailor.ts';
 import { Tracker } from './tracker.ts';
+import { Logos, type LogoHttp } from '../logos/logos.ts';
 import { ALERT_QUERY, alertSite, readAlert } from '../email/alerts.ts';
 import { classify, matchApplication, nextStage, replyQueries } from '../email/replies.ts';
 import { checkLogin, type OpenMailbox, type Secrets } from '../email/mailbox.ts';
@@ -59,7 +60,7 @@ const DAY = 86_400_000;
 const sameJob = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 export class App {
-  tracker: Tracker; store: Store; fills = new Map<number, FillResult>(); #forms: { fill(id: number, i: FillInput): Promise<FillResult> }; worker: Worker; model: Model;
+  tracker: Tracker; store: Store; logos: Logos; fills = new Map<number, FillResult>(); #forms: { fill(id: number, i: FillInput): Promise<FillResult> }; worker: Worker; model: Model;
   #http; #sources; #dir; #scanning: Promise<ScanResult> | null = null; #mail; #secrets; #checking: Promise<EmailStatus> | null = null; #notify;
 
   constructor(o: { dir: string; http: HttpClient; sources: ListingSource[]; model: Model; dbPath?: string; mail?: OpenMailbox; secrets?: Secrets; notify?: (text: string) => void; forms?: { fill(id: number, i: FillInput): Promise<FillResult> } }) {
@@ -67,8 +68,9 @@ export class App {
     this.#dir = o.dir; this.#http = o.http; this.#sources = o.sources; this.model = o.model;
     this.store = new Store(o.dbPath ?? join(o.dir, 'jobpilot.db'));
     this.tracker = new Tracker(this.store); this.#mail = o.mail; this.#secrets = o.secrets; this.#notify = o.notify ?? (() => {});
+    this.logos = new Logos(this.store, o.http as HttpClient & LogoHttp, join(o.dir, 'logos'));
     this.#forms = o.forms ?? new FormBrowser(join(o.dir, 'browser'));
-    this.worker = new Worker(this.store, { estimate: () => this.#estimate(), describe: describeHandler(this.store, o.http), score: (t) => this.#score(t.jobId!), tailor: (t) => this.#tailor(t.jobId!) },
+    this.worker = new Worker(this.store, { logos: () => this.logos.collect(), estimate: () => this.#estimate(), describe: describeHandler(this.store, o.http), score: (t) => this.#score(t.jobId!), tailor: (t) => this.#tailor(t.jobId!) },
       (t, error) => { if (t.jobId) this.#failed(t.jobId, t.kind, plain(error)); });
   }
 
@@ -170,6 +172,7 @@ export class App {
   tick(): void {
     const now = this.store.now(), e = this.email, last = this.store.get<{ at: number }>('lastScan');
     if (this.profile && this.store.db.prepare(`SELECT 1 FROM jobs WHERE status='needs_description' AND estimate IS NULL LIMIT 1`).get()) this.store.enqueue('estimate', 'model', null, true);
+    if (this.logos.due().length) this.store.enqueue('logos', 'logos', null, true);
     if (this.profile) this.pickForTailoring();
     for (const r of this.tracker.takeDue()) this.#notify(`${r.company}: ${r.text}`);
     if (e && !this.checkingEmail && now - (e.at ?? 0) > 30 * 60_000) void this.checkEmail();

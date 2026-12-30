@@ -67,11 +67,12 @@ export interface PoliteOptions {
   checkAddress?: (url: URL) => Promise<void>;
 }
 
+interface Got { body: Buffer; url: string }
 interface Lane { tail: Promise<unknown>; nextAt: number; cooldownUntil: number; strikes: number; interval: number }
 
 export class PoliteHttp implements HttpClient {
   #lanes = new Map<string, Lane>();
-  #cache = new Map<string, { at: number; body: string }>();
+  #cache = new Map<string, { at: number; got: Got }>();
   #fetch; #now; #sleep; #random; #check;
 
   constructor(o: PoliteOptions = {}) {
@@ -86,19 +87,23 @@ export class PoliteHttp implements HttpClient {
     return JSON.parse(await this.text(url, { accept: 'application/json' })) as T;
   }
 
-  text(url: string, init: { accept?: string } = {}): Promise<string> {
+  async text(url: string, init: { accept?: string } = {}): Promise<string> { return (await this.#queue(url, init.accept ?? 'text/html', MAX_BYTES)).body.toString('utf8'); }
+  /** Raw bytes with a size limit, and the address they finally came from. */
+  bytes(url: string, max: number): Promise<Got> { return this.#queue(url, '*/*', max); }
+
+  #queue(url: string, accept: string, max: number): Promise<Got> {
     const provider = providerFor(url);
     let lane = this.#lanes.get(provider);
     if (!lane) this.#lanes.set(provider, lane = { tail: Promise.resolve(), nextAt: 0, cooldownUntil: 0, strikes: 0, interval: MIN_INTERVAL[provider] ?? DEFAULT_INTERVAL });
-    const run = lane.tail.then(() => this.#request(provider, lane, url, init.accept ?? 'text/html'));
+    const run = lane.tail.then(() => this.#request(provider, lane, url, accept, max));
     lane.tail = run.catch(() => {});
     return run;
   }
 
-  async #request(provider: string, lane: Lane, url: string, accept: string): Promise<string> {
+  async #request(provider: string, lane: Lane, url: string, accept: string, max: number): Promise<Got> {
     const cacheKey = `${accept} ${url}`;
     const hit = this.#cache.get(cacheKey);
-    if (hit && this.#now() - hit.at < CACHE_TTL) return hit.body;
+    if (hit && this.#now() - hit.at < CACHE_TTL) return hit.got;
     if (lane.cooldownUntil > this.#now()) throw new RetryLater(provider, lane.cooldownUntil);
     const wait = lane.nextAt - this.#now();
     if (wait > 0) await this.#sleep(wait);
@@ -128,12 +133,12 @@ export class PoliteHttp implements HttpClient {
           throw new RetryLater(provider, lane.cooldownUntil);
         }
         if (!res.ok) { await res.body?.cancel(); throw new HttpError(res.status, url); }
-        const body = await readLimited(res);
+        const got = { body: await readLimited(res, max), url: current.href };
         lane.strikes = 0;
         lane.interval = Math.max(lane.interval * 0.98, MIN_INTERVAL[provider] ?? DEFAULT_INTERVAL);
-        this.#cache.set(cacheKey, { at: this.#now(), body });
+        this.#cache.set(cacheKey, { at: this.#now(), got });
         if (this.#cache.size > 50) this.#cache.delete(this.#cache.keys().next().value!);
-        return body;
+        return got;
       }
       throw new Error(`Too many redirects from ${new URL(url).hostname}`);
     } finally {
@@ -153,14 +158,13 @@ function retryAfter(value: string | null, now: number): number {
   return Number.isFinite(ms) ? Math.max(0, ms) : 0;
 }
 
-async function readLimited(res: Response): Promise<string> {
-  if (!res.body) return '';
-  const decoder = new TextDecoder();
-  let size = 0, out = '';
+async function readLimited(res: Response, max: number): Promise<Buffer> {
+  const out: Uint8Array[] = []; let size = 0;
+  if (!res.body) return Buffer.alloc(0);
   for await (const chunk of res.body) {
     size += chunk.byteLength;
-    if (size > MAX_BYTES) throw new Error('Response too large');
-    out += decoder.decode(chunk, { stream: true });
+    if (size > max) throw new Error('Response too large');
+    out.push(chunk);
   }
-  return out + decoder.decode();
+  return Buffer.concat(out);
 }
