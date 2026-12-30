@@ -5,8 +5,16 @@ import { leverText, type LeverPosting } from '../details/lever.ts';
 
 interface GreenhouseBoard { jobs: { title: string; absolute_url: string; location?: { name: string }; content?: string; updated_at?: string }[] }
 
+/** Jobs about students or interns, such as "Student Success Manager" or "Intern Program Manager". */
+const ABOUT_STUDENTS = /\b(students?|interns?|internships?|co-?ops?|campus)\s+(?:[\w&]+\s+){0,2}(manager|coordinator|recruiter|director|advis[eo]r|lead|specialist|officer|counsell?or|ambassador|teacher|support)\b/i;
+const STUDENT_JOB = /\b(interns?|internships?|co-?op|students?|stage|stagiaire|pey|practicum|work[- ]term)\b/i;
+const MAYBE = /\b(summer|fall|winter|spring|campus|early (career|talent)|trainee|apprentice|20\d\d)\b/i;
+
+/** Unsure is its own answer: the job is kept, and its description settles it later. */
 export function kindFromTitle(title: string): JobKind {
-  return /\b(intern|internship|co-?op|student)\b/i.test(title) ? 'internship' : 'full_time';
+  if (ABOUT_STUDENTS.test(title)) return 'unknown';
+  if (STUDENT_JOB.test(title)) return 'internship';
+  return MAYBE.test(title) ? 'unknown' : 'full_time';
 }
 const base = (title: string) => ({ title, kind: kindFromTitle(title), terms: [], degrees: [], category: null });
 

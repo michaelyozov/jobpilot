@@ -5,6 +5,7 @@ import { hasWord, jobKey, locationMatches, matchListing } from '../src/core/matc
 import { Store } from '../src/core/db.ts';
 import { Worker, Permanent } from '../src/core/worker.ts';
 import { scan, describeHandler } from '../src/core/discovery.ts';
+import { kindFromTitle } from '../src/sources/listings/boards.ts';
 import { workdayApiUrl } from '../src/sources/details/workday.ts';
 import { greenhouseRef } from '../src/sources/details/greenhouse.ts';
 import { parseJobPosting, parseMicrodata } from '../src/sources/details/jsonld.ts';
@@ -153,4 +154,11 @@ test('a source that breaks halfway keeps the jobs it already gave', async () => 
 
   assert.equal(s.jobs().length, 1);
   assert.deepEqual(r.errors, ['fake: connection lost']);
+});
+
+test('job type: real titles, with unsure as its own answer', () => {
+  const cases = { internship: ['Software Engineer Intern', 'Associate Product Manager Intern', 'Intern, Product Manager', 'Student Developer', 'Data Analyst (Co-op)', 'Developer, 16-month PEY', 'Stage - Développement logiciel'],
+    unknown: ['Student Recruiter', 'Co-op Program Coordinator', 'Campus Hire, Technology', 'Technology Analyst, Summer 2027'], full_time: ['Software Developer', 'Internal Tools Engineer', 'Account Executive'] };
+
+  for (const [kind, titles] of Object.entries(cases)) for (const title of titles) assert.equal(kindFromTitle(title), kind, title);
 });

@@ -1,6 +1,7 @@
 import type { Listing } from '../core/types.ts';
 import type { Model } from '../core/model.ts';
 import { decodeEntities, htmlToText } from '../core/text.ts';
+import { kindFromTitle } from '../sources/listings/boards.ts';
 import { list, obj } from '../resume/profile.ts';
 
 export const ALERT_QUERY = 'from:(linkedin.com OR indeed.com OR glassdoor.com) (job OR jobs) newer_than:14d';
@@ -40,6 +41,6 @@ export async function readAlert(model: Model, name: string, site: string, html: 
   return jobs.slice(0, 60).filter((j) => flat(j.title) && flat(j.company) && words.includes(` ${flat(j.title)} `) && words.includes(` ${flat(j.company)} `) && links[j.link]).map((j) => {
     const clean = jobLink(links[j.link]!);
     return { key: clean ? undefined : `alert:${flat(j.company)}|${flat(j.title)}`, listing: { source: site, company: j.company.trim(), title: j.title.trim(), url: clean ?? links[j.link]!, locations: j.location.trim() ? [j.location.trim()] : [],
-      kind: /\b(intern|internship|co-?op|student)\b/i.test(j.title) ? 'internship' as const : 'unknown' as const, terms: [], degrees: [], category: null, postedAt: at } };
+      kind: kindFromTitle(j.title) === 'internship' ? 'internship' as const : 'unknown' as const, terms: [], degrees: [], category: null, postedAt: at } };
   });
 }

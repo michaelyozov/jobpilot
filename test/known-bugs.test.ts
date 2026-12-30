@@ -53,7 +53,7 @@ test('work term questions are not treated as legal questions', { todo: 'bug 7' }
   assert.ok(isPrivate('Do you identify as Black?'));
 });
 
-test('job type is read from the role, not from any matching word', { todo: 'bug 6' }, () => {
+test('job type is read from the role, not from any matching word', () => {
   assert.notEqual(kindFromTitle('Student Success Manager'), 'internship');
   assert.notEqual(kindFromTitle('Intern Program Manager'), 'internship');
   assert.equal(kindFromTitle('Software Developer, PEY'), 'internship');
