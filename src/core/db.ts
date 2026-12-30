@@ -25,6 +25,8 @@ const MIGRATIONS = [`
   CREATE TABLE suggestions (id INTEGER PRIMARY KEY, job_id INTEGER NOT NULL REFERENCES jobs(id), stage TEXT NOT NULL, summary TEXT NOT NULL, sender TEXT NOT NULL, subject TEXT NOT NULL, at INTEGER NOT NULL, sure INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'new') STRICT;
   CREATE TABLE emails (id TEXT PRIMARY KEY, seen_at INTEGER NOT NULL) STRICT;
   INSERT INTO applications SELECT id, 'applied', coalesce(applied_at, last_seen), coalesce(applied_at, last_seen), '' FROM jobs WHERE status='applied';
+`, `
+  ALTER TABLE jobs ADD COLUMN estimate INTEGER;
 `];
 
 export interface Task { id: number; kind: string; lane: string; jobId: number | null; attempts: number }
@@ -67,7 +69,7 @@ export class Store {
     return r && toJob(r);
   }
   jobs(): Job[] {
-    return (this.db.prepare('SELECT * FROM jobs ORDER BY score DESC NULLS LAST, posted_at DESC').all() as Row[]).map(toJob);
+    return (this.db.prepare('SELECT * FROM jobs ORDER BY coalesce(score, estimate) DESC NULLS LAST, posted_at DESC').all() as Row[]).map(toJob);
   }
   setStatus(id: number, status: JobStatus, reason: string | null = null): void {
     const t = this.now();
@@ -80,7 +82,7 @@ export class Store {
   enqueue(kind: string, lane: string, jobId: number | null, again = false): void {
     const key = `${kind}:${jobId ?? ''}`;
     this.db.prepare(`INSERT INTO tasks (key,kind,lane,job_id,run_at) VALUES (?,?,?,?,?) ON CONFLICT(key) DO UPDATE
-      SET state='pending', attempts=0, run_at=excluded.run_at, error=NULL WHERE ? AND state IN ('done','failed')`)
+      SET state='pending', lane=excluded.lane, attempts=0, run_at=excluded.run_at, error=NULL WHERE ? AND state IN ('done','failed')`)
       .run(key, kind, lane, jobId, this.now(), again ? 1 : 0);
   }
   claim(busyLanes: string[]): Task | undefined {

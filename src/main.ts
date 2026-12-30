@@ -14,7 +14,8 @@ const app = new App({ mail: openGmail, secrets: keychain, notify, dir: process.e
 const { server } = createApi(app);
 const stop = new AbortController();
 
-server.on('error', (e: NodeJS.ErrnoException) => { console.error(e.code === 'EADDRINUSE' ? `Port ${port} is busy. JobPilot may already be running at http://localhost:${port}` : e.message); process.exit(1); });
+server.on('error', (e: NodeJS.ErrnoException) => { if (e.code === 'EADDRINUSE' && process.platform === 'darwin' && !process.env.NO_OPEN) spawn('open', [`http://localhost:${port}`]);
+  console.error(e.code === 'EADDRINUSE' ? `Port ${port} is busy. JobPilot may already be running at http://localhost:${port}` : e.message); process.exit(1); });
 server.listen(port, '127.0.0.1', () => {
   const url = `http://localhost:${port}`;
   console.log(`JobPilot is running at ${url} (Ctrl+C to stop)`);

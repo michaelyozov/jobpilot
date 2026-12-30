@@ -1,6 +1,6 @@
 # JobPilot system design
 
-Status: living document. Sections marked *planned* are not built yet.
+Status: living document. It describes what is built.
 
 ## 1. Problem
 
@@ -93,8 +93,16 @@ Gmail is opened over IMAP in read-only mode. Two narrow searches run: job alerts
 ### Application tracker
 Stages: applied, assessment, interview, offer, rejected, withdrawn. Every change is logged with its source. Applying creates a 10-day follow-up reminder, which ends once the stage moves on.
 
-### Form filling (*planned*)
-Adapters return a *fill plan* (field, value, source, confidence) before anything is typed. Unknown, legal, demographic and low-confidence fields are left for the user. The browser wrapper given to adapters will block clicks on final-submit controls, so the rule is enforced and tested in one place.
+### Form filling
+Forms are read by their labels rather than by site, so one engine covers Greenhouse, Lever, Ashby and other standard forms. It works in three steps: read the visible fields, plan every answer, then fill. Planning is pure code with no model, so it is predictable and easy to test.
+
+- Answers come only from the profile, the user's form answers, or an answer saved for exactly the same question.
+- Work permission is answered only when the country is clear and the user listed it.
+- Personal, legal and consent questions are always left to the user.
+- While filling, the page is locked against submitting. The code never presses Enter or clicks a button. A test uses a page that tries to submit itself.
+
+### Jobs that need a pasted description
+A model ranks these from their titles in one batch, so the user can open the best ones first and add each from the clipboard.
 
 ## 5. Security and privacy
 
@@ -123,7 +131,7 @@ Adapters return a *fill plan* (field, value, source, confidence) before anything
 - Unit: matching rules, URL parsing, rate limiter with a fake clock, validator.
 - Contract: every adapter against a saved sample response.
 - Adversarial: fabricated skills, altered numbers, prompt injection.
-- End to end: fixture listing to PDF to tracked application, through the HTTP API. *Planned:* a filled local form, asserting that submit is never pressed.
+- End to end: fixture listing to PDF to tracked application, through the HTTP API. A local form is filled in a real browser, asserting that nothing is submitted.
 - CI runs offline with a fake model, so it needs no secrets.
 
 ## 8. Delivery
@@ -131,5 +139,4 @@ Adapters return a *fill plan* (field, value, source, confidence) before anything
 1. Discovery, persistence, rate limiting, matching.
 2. Profile import, tailoring, validation, PDF, web app.
 3. Screening check, application tracker, Gmail replies and alert emails.
-4. *Planned:* form filling for Workday, then Greenhouse, Lever, Ashby and generic forms.
-5. *Planned:* start at login.
+4. Form filling, title ranking and start at login.

@@ -1,0 +1,16 @@
+<!doctype html><title>Apply</title><form id="f" action="https://example.invalid/submitted">
+<label for="fn">First Name*</label><input id="fn" required><label for="ln">Last Name*</label><input id="ln" required><label for="em">Email</label><input id="em" type="email" value="wrong@example.com">
+<div style="display:none"><label for="trap">Phone</label><input id="trap"></div><label for="r">Resume/CV</label><input id="r" type="file" style="opacity:0">
+<label for="li">LinkedIn Profile*</label><input id="li" required><label for="pw">Password</label><input id="pw" type="password">
+<label for="deg">Degree</label><select id="deg"><option value="">Select</option><option value="1">Bachelor's Degree</option><option value="2">Master's Degree</option></select>
+<fieldset><legend>Are you legally eligible to work in Canada?*</legend><label><input type="radio" name="w" value="1" required>Yes</label><label><input type="radio" name="w" value="0">No</label></fieldset>
+<fieldset><legend>Gender</legend><label><input type="radio" name="g" value="1">Woman</label><label><input type="radio" name="g" value="0">Man</label></fieldset>
+<label><input type="checkbox" id="c" required>I agree to the privacy terms</label>
+<label id="cl" for="city">Location (City)*</label><input id="city" role="combobox" aria-labelledby="cl" required autocomplete="off"><div id="list"></div>
+<label for="why">Why us?*</label><textarea id="why" required></textarea><button id="submit" type="submit">Submit application</button></form>
+<script>
+window.submits = 0; f.addEventListener('submit', (e) => { e.preventDefault(); window.submits++; });
+city.addEventListener('input', () => { list.innerHTML = city.value ? '<div role="option">Toronto, Ontario, Canada</div><div role="option">Toronto, Ohio, United States</div>' : ''; list.querySelectorAll('[role=option]').forEach((o) => o.onclick = () => { city.value = o.textContent; list.innerHTML = ''; }); });
+// A hostile or careless page that tries to submit as soon as something is filled.
+fn.addEventListener('input', () => { f.requestSubmit(); submit.click(); });
+</script>

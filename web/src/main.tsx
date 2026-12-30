@@ -6,11 +6,12 @@ import { Queue } from './Queue.tsx';
 import { ProfilePage } from './Profile.tsx';
 import { SearchPage } from './Search.tsx';
 import { Tracker } from './Tracker.tsx';
+import { AnswersPage } from './Answers.tsx';
 import { EmailPage } from './Email.tsx';
 
-type Tab = 'queue' | 'applied' | 'search' | 'email' | 'profile';
-const LABELS: Record<Tab, string> = { queue: 'Jobs', applied: 'Applications', search: 'Search settings', email: 'Email', profile: 'Your profile' };
-const WORK: Record<string, string> = { describe: 'descriptions to read', score: 'jobs to score', tailor: 'resumes to tailor' };
+type Tab = 'queue' | 'applied' | 'search' | 'answers' | 'email' | 'profile';
+const LABELS: Record<Tab, string> = { queue: 'Jobs', applied: 'Applications', search: 'Search settings', answers: 'Form answers', email: 'Email', profile: 'Your profile' };
+const WORK: Record<string, string> = { estimate: 'list to rank', describe: 'descriptions to read', score: 'jobs to score', tailor: 'resumes to tailor' };
 
 function App() {
   const [state, setState] = useState<State>(), [jobs, setJobs] = useState<JobRow[]>([]), [tab, setTab] = useState<Tab>('queue'), [error, setError] = useState('');
@@ -34,9 +35,10 @@ function App() {
     {state.lastScan?.errors.map((e) => <p key={e} className="notice bad">A source could not be read. {e}</p>)}
     <main>
       {shown === 'profile' && <ProfilePage saved={state.profile} onSaved={refresh} />}
-      {shown === 'search' && <SearchPage saved={state.settings} first={!!setup} onSaved={async () => { await refresh(); if (setup) await scan(); }} />}
+      {shown === 'search' && <SearchPage saved={state.settings} autostart={state.autostart} first={!!setup} onSaved={async () => { await refresh(); if (setup) await scan(); }} />}
       {shown === 'queue' && <Queue jobs={jobs} onChange={refresh} />}
       {shown === 'applied' && <Tracker onChange={refresh} />}
+      {shown === 'answers' && <AnswersPage saved={state.answers} onSaved={refresh} />}
       {shown === 'email' && <EmailPage email={state.email} checking={state.checkingEmail} onChange={refresh} />}
     </main></>;
 }

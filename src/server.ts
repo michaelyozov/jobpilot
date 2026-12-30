@@ -3,6 +3,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import type { App } from './core/app.ts';
+import { autostartAvailable, autostartOn, setAutostart } from './core/autostart.ts';
 import { isStage } from './core/tracker.ts';
 import type { JobStatus } from './core/types.ts';
 import { normalizeProfile } from './resume/profile.ts';
@@ -31,17 +32,21 @@ export function createApi(app: App, token = randomBytes(24).toString('base64url'
     if (id && !job) throw new Bad('Job not found', 404);
     const work = (kind: string) => app.store.db.prepare(`SELECT state, error FROM tasks WHERE key=? AND state IN ('pending','running')`).get(`${kind}:${id}`) !== undefined;
     switch (route) {
-      case 'GET /api/state': return send(res, { profile: app.profile ?? null, settings: app.settings, scanning: app.scanning, lastScan: app.store.get('lastScan') ?? null, pending: app.store.pending(), email: app.email, checkingEmail: app.checkingEmail });
+      case 'GET /api/state': return send(res, { profile: app.profile ?? null, settings: app.settings, scanning: app.scanning, lastScan: app.store.get('lastScan') ?? null, pending: app.store.pending(), email: app.email, checkingEmail: app.checkingEmail, answers: app.answers, autostart: autostartAvailable ? autostartOn() : null });
       case 'PUT /api/profile': app.store.set('profile', normalizeProfile(await json(req))); return send(res, app.profile);
       case 'POST /api/import': return send(res, await importResume(app.model, app.settings.tailorModel, await resumeText(new Uint8Array(await body(req)))));
       case 'PUT /api/settings': app.saveSettings(await json(req)); return send(res, app.settings);
       case 'POST /api/scan': app.scan().catch(() => {}); return send(res, { ok: true }, 202);
-      case 'GET /api/jobs': return send(res, app.store.jobs().map(({ description: _, ...j }) => ({ ...j, score: app.record(j.id).score, appliedAt: app.record(j.id).appliedAt })));
-      case 'GET /api/jobs/:id': return send(res, { ...job, ...app.record(id), tailoring: work('tailor') });
+      case 'GET /api/jobs': return send(res, app.store.jobs().map(({ description: _, ...j }) => ({ ...j, ...(({ score, estimate, appliedAt }) => ({ score, estimate, appliedAt }))(app.record(j.id)) })));
+      case 'GET /api/jobs/:id': return send(res, { ...job, ...app.record(id), tailoring: work('tailor'), fill: app.fills.get(id) ?? null });
       case 'GET /api/jobs/:id/resume.pdf': {
         const pdf = app.pdf(id); if (!pdf) throw new Bad('No resume yet', 404);
         res.writeHead(200, { 'content-type': 'application/pdf' }); res.end(pdf); return;
       }
+      case 'POST /api/jobs/:id/fill': return send(res, await app.fill(id));
+      case 'PUT /api/answers': app.saveAnswers(await json(req)); return send(res, app.answers);
+      case 'POST /api/answers/saved': { const b = await json(req); if (typeof b.question !== 'string' || typeof b.answer !== 'string' || !b.answer.trim()) throw new Bad('Enter an answer'); app.remember(b.question, b.answer); return send(res, { ok: true }); }
+      case 'PUT /api/autostart': setAutostart((await json(req)).on === true); return send(res, { ok: true });
       case 'POST /api/jobs/:id/tailor': if (!job!.description) throw new Bad('Add the job description first'); app.store.enqueue('tailor', 'tailor', id, true); return send(res, { ok: true }, 202);
       case 'POST /api/jobs/:id/description': {
         const t = (await json(req)).text; if (typeof t !== 'string' || t.trim().length < 50) throw new Bad('Paste the full job description');

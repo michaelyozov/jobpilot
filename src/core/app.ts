@@ -7,7 +7,9 @@ import { describeHandler, scan, type ScanResult } from './discovery.ts';
 import { matchListing } from './matching.ts';
 import { providerFor } from './http.ts';
 import type { Model } from './model.ts';
-import { assess, tailor } from '../resume/tailor.ts';
+import { FormBrowser, sameQuestion, type FillInput, type FillResult } from '../fill/filler.ts';
+import { formName, isPrivate, NO_ANSWERS, type Answers } from '../fill/plan.ts';
+import { assess, estimate, tailor } from '../resume/tailor.ts';
 import { Tracker } from './tracker.ts';
 import { ALERT_QUERY, alertSite, readAlert } from '../email/alerts.ts';
 import { classify, matchApplication, nextStage, replyQueries } from '../email/replies.ts';
@@ -49,15 +51,16 @@ const DAY = 86_400_000;
 const sameJob = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 export class App {
-  tracker: Tracker; store: Store; worker: Worker; model: Model;
+  tracker: Tracker; store: Store; fills = new Map<number, FillResult>(); #forms: { fill(id: number, i: FillInput): Promise<FillResult> }; worker: Worker; model: Model;
   #http; #sources; #dir; #scanning: Promise<ScanResult> | null = null; #mail; #secrets; #checking: Promise<EmailStatus> | null = null; #notify;
 
-  constructor(o: { dir: string; http: HttpClient; sources: ListingSource[]; model: Model; dbPath?: string; mail?: OpenMailbox; secrets?: Secrets; notify?: (text: string) => void }) {
+  constructor(o: { dir: string; http: HttpClient; sources: ListingSource[]; model: Model; dbPath?: string; mail?: OpenMailbox; secrets?: Secrets; notify?: (text: string) => void; forms?: { fill(id: number, i: FillInput): Promise<FillResult> } }) {
     mkdirSync(join(o.dir, 'resumes'), { recursive: true, mode: 0o700 });
     this.#dir = o.dir; this.#http = o.http; this.#sources = o.sources; this.model = o.model;
     this.store = new Store(o.dbPath ?? join(o.dir, 'jobpilot.db'));
     this.tracker = new Tracker(this.store); this.#mail = o.mail; this.#secrets = o.secrets; this.#notify = o.notify ?? (() => {});
-    this.worker = new Worker(this.store, { describe: describeHandler(this.store, o.http), score: (t) => this.#score(t.jobId!), tailor: (t) => this.#tailor(t.jobId!) },
+    this.#forms = o.forms ?? new FormBrowser(join(o.dir, 'browser'));
+    this.worker = new Worker(this.store, { estimate: () => this.#estimate(), describe: describeHandler(this.store, o.http), score: (t) => this.#score(t.jobId!), tailor: (t) => this.#tailor(t.jobId!) },
       (t, error) => { if (t.jobId) this.store.setStatus(t.jobId, t.kind === 'describe' ? 'needs_description' : 'failed', error); });
   }
 
@@ -127,9 +130,38 @@ export class App {
     } finally { await box.close(); }
   }
 
+  get answers(): Answers { return { ...NO_ANSWERS, ...this.store.get<Answers>('answers') }; }
+  saveAnswers(v: any): void {
+    const s = (x: unknown) => typeof x === 'string' ? x.trim().slice(0, 3000) : '';
+    this.store.set('answers', { country: s(v?.country), workCountries: Array.isArray(v?.workCountries) ? v.workCountries.map(s).filter(Boolean).slice(0, 20) : [], degreeLevel: s(v?.degreeLevel), startDate: s(v?.startDate), salary: s(v?.salary),
+      relocate: v?.relocate === 'Yes' || v?.relocate === 'No' ? v.relocate : '', saved: (Array.isArray(v?.saved) ? v.saved : []).map((x: any) => ({ question: s(x?.question), answer: s(x?.answer) })).filter((x: { question: string; answer: string }) => x.question && x.answer).slice(0, 300) } satisfies Answers);
+  }
+  remember(question: string, answer: string): void {
+    if (isPrivate(question)) throw new Error('Personal and legal answers are not saved');
+    const a = this.answers; this.saveAnswers({ ...a, saved: [...a.saved.filter((x) => !sameQuestion(x.question, question)), { question, answer }] });
+  }
+  /** Fill the form for a job in a visible browser window. The user checks it and submits. */
+  async fill(id: number): Promise<FillResult> {
+    const j = this.store.job(id)!, { resume } = this.record(id), pdf = this.pdf(id);
+    if (!resume || !pdf || !this.profile) throw new Error('Tailor a resume for this job first');
+    if (!/^https:/.test(j.url)) throw new Error('This job has no application link');
+    const r = await this.#forms.fill(id, { url: j.url, profile: this.profile, answers: this.answers, locations: j.locations, resume: { name: `${formName(this.profile.contact.name).replace(/[^\p{L}\p{N}]+/gu, '_')}_Resume.pdf`, buffer: pdf } });
+    this.fills.set(id, r); return r;
+  }
+
+  async #estimate(): Promise<void> {
+    const p = this.profile; if (!p) return;
+    const rows = this.store.db.prepare(`SELECT id FROM jobs WHERE status='needs_description' AND estimate IS NULL ORDER BY id LIMIT 60`).all() as { id: number }[];
+    if (!rows.length) return;
+    const got = await estimate(this.model, this.settings.scoreModel, rows.map((r) => this.store.job(r.id)!), p), save = this.store.db.prepare('UPDATE jobs SET estimate=? WHERE id=?');
+    // A job the model left out gets a middling value, so it isn't asked about forever.
+    for (const r of rows) save.run(got.get(r.id) ?? 40, r.id);
+  }
+
   /** Regular work while the app is open: reminders, email every 30 minutes, one scan a day. */
   tick(): void {
     const now = this.store.now(), e = this.email, last = this.store.get<{ at: number }>('lastScan');
+    if (this.profile && this.store.db.prepare(`SELECT 1 FROM jobs WHERE status='needs_description' AND estimate IS NULL LIMIT 1`).get()) this.store.enqueue('estimate', 'model', null, true);
     for (const r of this.tracker.takeDue()) this.#notify(`${r.company}: ${r.text}`);
     if (e && !this.checkingEmail && now - (e.at ?? 0) > 30 * 60_000) void this.checkEmail();
     if (last && this.profile && !this.scanning && now - last.at > DAY) this.scan().catch(() => {});
@@ -144,9 +176,9 @@ export class App {
     else { this.store.setStatus(id, 'discovered'); this.store.enqueue('describe', `web:${providerFor(j.url)}`, id, true); }
   }
 
-  record(id: number): { score: number | null; assessment: Assessment | null; resume: SavedResume | null; appliedAt: number | null } {
-    const r = this.store.db.prepare('SELECT score, assessment, resume, applied_at FROM jobs WHERE id=?').get(id) as any;
-    return { score: r.score, assessment: r.assessment && JSON.parse(r.assessment), resume: r.resume && JSON.parse(r.resume), appliedAt: r.applied_at };
+  record(id: number): { score: number | null; estimate: number | null; assessment: Assessment | null; resume: SavedResume | null; appliedAt: number | null } {
+    const r = this.store.db.prepare('SELECT score, estimate, assessment, resume, applied_at FROM jobs WHERE id=?').get(id) as any;
+    return { score: r.score, estimate: r.estimate, assessment: r.assessment && JSON.parse(r.assessment), resume: r.resume && JSON.parse(r.resume), appliedAt: r.applied_at };
   }
   pdfPath(id: number): string { return join(this.#dir, 'resumes', `${id}.pdf`); }
   pdf(id: number): Buffer | null { return existsSync(this.pdfPath(id)) ? readFileSync(this.pdfPath(id)) : null; }

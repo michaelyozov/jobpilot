@@ -8,6 +8,7 @@ Finds jobs that match you, tailors a truthful one-page resume to each, and track
 - **Scores each match** and tells you what's missing, such as a graduation date outside the required window.
 - **Tailors your resume** to each job. Code checks every line against facts you confirmed and rejects invented skills, numbers and inflated claims.
 - **Checks for screening software:** which of the job's keywords your resume covers, and whether the PDF's text reads back correctly.
+- **Fills application forms** in a visible Chrome window on Greenhouse, Lever, Ashby and other standard forms. It learns the answers you save, and leaves personal, legal and unclear questions for you. It never submits.
 - **Tracks applications** with stages, notes, history and reminders.
 - **Spots replies in Gmail** and suggests the next stage. Nothing changes until you confirm.
 
@@ -25,7 +26,7 @@ The app opens in your browser. Add your resume, say what you're looking for, and
 ## How it works
 
 ```
-listings + alert emails -> rules -> job description -> score -> tailor -> fact check -> PDF -> you apply -> tracker
+listings + alert emails -> rules -> job description -> score -> tailor -> fact check -> PDF -> fill form -> you submit -> tracker
 ```
 
 One Node process serves a React app and runs a task queue stored in SQLite, so stopping at any point loses nothing. See the [system design](docs/DESIGN.md) for the reasoning and trade-offs.
@@ -42,7 +43,7 @@ One Node process serves a React app and runs a task queue stored in SQLite, so s
 - It doesn't automate LinkedIn, Indeed or Glassdoor, and refuses to load their pages.
 - Some career sites, including most Workday ones, only allow human visitors. JobPilot doesn't try to get around that: you open the page and paste the description.
 - The checker catches many kinds of false claims, not all of them. Read each resume before you send it.
-- Form filling isn't built yet.
+- Form filling works on one page at a time. Workday and other sites that check for human visitors may not work with it.
 
 ## Privacy
 

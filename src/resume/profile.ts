@@ -28,6 +28,9 @@ export const draftSchema = obj({ summary: str, skills, projects: list(tailoredEn
 export const assessmentSchema = obj({ score: { type: 'integer', minimum: 0, maximum: 100 }, reasons: strs, gaps: strs,
   keywords: list(obj({ term: str, required: { type: 'boolean' } })) });
 
+const score = { type: 'integer', minimum: 0, maximum: 100 };
+export const estimateSchema = obj({ jobs: list(obj({ id: { type: 'integer' }, score })) });
+
 export interface Assessment { score: number; reasons: string[]; gaps: string[]; keywords: { term: string; required: boolean }[] }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);

@@ -8,7 +8,7 @@ const boardFrom = (link: string): BoardRef | null => {
   const m = /(greenhouse|lever|ashbyhq)\.(?:io|co|com)\/(?:v1\/boards\/)?([\w.%-]+)/.exec(link);
   return m ? { provider: m[1] === 'ashbyhq' ? 'ashby' : m[1] as 'greenhouse' | 'lever', board: decodeURIComponent(m[2]!) } : null;
 };
-export function SearchPage({ saved, first, onSaved }: { saved: Settings; first: boolean; onSaved: () => Promise<void> }) {
+export function SearchPage({ saved, autostart, first, onSaved }: { saved: Settings; autostart: boolean | null; first: boolean; onSaved: () => Promise<void> }) {
   const [s, setS] = useState(saved), [link, setLink] = useState(''), [msg, setMsg] = useState('');
   const q = s.search, set = (o: Partial<Settings['search']>) => setS({ ...s, search: { ...q, ...o } });
   const kind = (k: JobKind, label: string) => <label className="check"><input type="checkbox" checked={q.kinds.includes(k)} onChange={(e) => set({ kinds: e.target.checked ? [...q.kinds, k] : q.kinds.filter((x) => x !== k) })} />{label}</label>;
@@ -30,6 +30,7 @@ export function SearchPage({ saved, first, onSaved }: { saved: Settings; first: 
     <div className="card"><h2>Automatic tailoring</h2><p className="muted">Tailoring uses your Claude plan. You can always tailor any job yourself.</p>
       <div className="cols"><Text label="Tailor jobs scoring at least" type="number" min={0} max={100} value={s.autoTailorScore} onText={(v) => setS({ ...s, autoTailorScore: Number(v) })} />
         <Text label="Most per day" type="number" min={0} max={200} value={s.dailyTailorLimit} onText={(v) => setS({ ...s, dailyTailorLimit: Number(v) })} /></div></div>
+    {autostart !== null && !first && <div className="card"><h2>Running in the background</h2><label className="check"><input type="checkbox" checked={autostart} onChange={async (e) => { try { await send('PUT', '/autostart', { on: e.target.checked }); await onSaved(); } catch (x) { setMsg((x as Error).message); } }} />Start JobPilot when I log in</label><p className="muted">While it runs, JobPilot scans daily, checks connected email and shows reminders.</p></div>}
     <div className="save"><button className="primary">{first ? 'Save and find jobs' : 'Save'}</button><span role="status">{msg}</span></div>
   </form>;
 }
