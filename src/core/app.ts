@@ -162,6 +162,7 @@ export class App {
   tick(): void {
     const now = this.store.now(), e = this.email, last = this.store.get<{ at: number }>('lastScan');
     if (this.profile && this.store.db.prepare(`SELECT 1 FROM jobs WHERE status='needs_description' AND estimate IS NULL LIMIT 1`).get()) this.store.enqueue('estimate', 'model', null, true);
+    if (this.profile) this.pickForTailoring();
     for (const r of this.tracker.takeDue()) this.#notify(`${r.company}: ${r.text}`);
     if (e && !this.checkingEmail && now - (e.at ?? 0) > 30 * 60_000) void this.checkEmail();
     if (last && this.profile && !this.scanning && now - last.at > DAY) this.scan().catch(() => {});
@@ -194,9 +195,21 @@ export class App {
     this.store.db.prepare('UPDATE jobs SET score=?, assessment=? WHERE id=?').run(a.score, JSON.stringify(a), id);
     if (!this.#active(id, ['described', 'scored', 'failed'])) return;
     this.store.setStatus(id, 'scored');
-    const s = this.settings, midnight = new Date(this.store.now()).setHours(0, 0, 0, 0);
-    const { n } = this.store.db.prepare(`SELECT (SELECT count(*) FROM events WHERE status='tailored' AND at>=?) + (SELECT count(*) FROM tasks WHERE kind='tailor' AND state IN ('pending','running')) AS n`).get(midnight) as { n: number };
-    if (a.score >= s.autoTailorScore && n < s.dailyTailorLimit) this.store.enqueue('tailor', 'tailor', id);
+    this.pickForTailoring(id);
+  }
+
+  /**
+   * Give today's tailoring allowance to the best jobs. It waits until nothing else is about to be scored,
+   * because choosing earlier would spend the allowance on whichever job happened to be scored first.
+   */
+  pickForTailoring(justScored = 0): void {
+    const s = this.settings, now = this.store.now(), db = this.store.db;
+    const soon = db.prepare(`SELECT 1 FROM tasks WHERE state IN ('pending','running') AND job_id IS NOT ? AND (kind='score' OR kind='describe') AND run_at<=? LIMIT 1`).get(justScored, now + 10 * 60_000);
+    if (soon) return;
+    const midnight = new Date(now).setHours(0, 0, 0, 0);
+    const { n } = db.prepare(`SELECT (SELECT count(DISTINCT job_id) FROM events WHERE status='tailored' AND at>=?) + (SELECT count(*) FROM tasks WHERE kind='tailor' AND state IN ('pending','running')) AS n`).get(midnight) as { n: number };
+    const best = db.prepare(`SELECT id FROM jobs WHERE status='scored' AND resume IS NULL AND score>=? AND id NOT IN (SELECT job_id FROM tasks WHERE kind='tailor') ORDER BY score DESC, posted_at DESC LIMIT ?`).all(s.autoTailorScore, Math.max(0, s.dailyTailorLimit - n)) as { id: number }[];
+    for (const b of best) this.store.enqueue('tailor', 'tailor', b.id);
   }
 
   async #tailor(id: number): Promise<void> {

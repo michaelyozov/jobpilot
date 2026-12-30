@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { App, DEFAULTS } from '../src/core/app.ts';
 import { createApi } from '../src/server.ts';
+import { normalizeProfile } from '../src/resume/profile.ts';
 import type { HttpClient, Listing } from '../src/core/types.ts';
 
 const listing: Listing = { source: 't', company: 'Acme', title: 'Software Intern', url: 'https://jobs.lever.co/acme/1', locations: ['Toronto, ON'], kind: 'internship', terms: ['Summer 2027'], degrees: [], category: 'Software', postedAt: 1, description: 'We need a Java intern to build apps with us this summer in Toronto.' };
@@ -53,4 +54,22 @@ test('other websites cannot use the local API', async (t) => {
   const status = await new Promise((r) => request({ port, host: '127.0.0.1', path: '/api/state', headers: { host: 'evil.example', 'x-token': token } }, (x) => { x.resume(); r(x.statusCode); }).end());
   assert.equal(status, 403);
   assert.equal((await fetch(`http://127.0.0.1:${port}/..%2f..%2fpackage.json`)).status, 404);
+});
+
+test('the daily limit goes to the best job, not the first one scored', async (t) => {
+  const { app, server, drain } = await start(); t.after(() => server.close());
+  app.store.set('profile', normalizeProfile(profile));
+  app.store.set('settings', { ...DEFAULTS, dailyTailorLimit: 1 });
+  const scores: Record<string, number> = { Weaker: 71, Best: 95, Middle: 80 };
+  app.model = { generate: async <T,>(r: { schema: any; prompt: string }) => ('score' in r.schema.properties ? { score: scores[Object.keys(scores).find((c) => r.prompt.includes(c))!], reasons: [], gaps: [], keywords: [] } : draft) as T };
+  const ids = Object.keys(scores).map((company, i) => {
+    const { id } = app.store.upsertJob({ ...listing, company, url: `https://jobs.lever.co/x/${i}` });
+    app.store.setStatus(id, 'described'); app.store.enqueue('score', 'model', id); return id;
+  });
+
+  await drain();
+
+  assert.deepEqual(ids.map((id) => app.store.job(id)!.status), ['scored', 'tailored', 'scored']);
+  app.tick(); await drain();
+  assert.equal(app.store.jobs().filter((j) => j.status === 'tailored').length, 1, 'the limit still holds later the same day');
 });
