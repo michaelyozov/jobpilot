@@ -58,6 +58,7 @@ export function postingId(raw: string): string | null {
 /** Stable identity for a posting, whichever link led to it. */
 export function jobKey(raw: string): string {
   const u = new URL(raw);
+  const g = /(^|\.)greenhouse\.io$/.test(u.hostname) ? greenhouseRef(u) : null; if (g) return `greenhouse.io/${g.board.toLowerCase()}/jobs/${g.id}`;
   const keep = new URLSearchParams();
   for (const k of ['gh_jid', 'token', 'jobId', 'job_id', 'jobid', 'id', 'pid', 'jk', 'jl']) {
     const v = u.searchParams.get(k);

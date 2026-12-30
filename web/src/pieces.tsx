@@ -20,6 +20,8 @@ export function Match({ job, words = true }: { job: { score: number | null; esti
     <svg viewBox="0 0 16 12" aria-hidden="true">{[0, 1, 2].map((i) => <rect key={i} x={i * 6 + 0.5} y={8.5 - i * 4} width="3" height={3 + i * 4} className={i < bars ? 'on' : ''} />)}</svg><span className={words ? '' : 'hidden'}>{text}</span></span>;
 }
 export const day = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+/** Job lists give a bare date, stored as midnight in London. Shown as is, it would be a day early in Canada. */
+export const posted = (t: number) => t % 86_400_000 ? day(t) : new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 export const length = (j: Pick<JobRow, 'lengths' | 'kind'>) => j.lengths.length ? `${j.lengths.join(' or ')} months` : j.kind === 'full_time' ? 'Full time' : null;
 export const place = (j: Pick<JobRow, 'locations'>) => (j.locations[0] ?? 'Place not stated').replace(/, (Canada|United States|USA)$/, '');
 

@@ -3,7 +3,7 @@ import { get, pdf, send, type Decision, type JobFull, type JobRow, type Step } f
 import type { Actions } from './main.tsx';
 import { after, arrange, HEAD, jobsIn, ROW, slice, viewOf, type View } from './list.ts';
 import { looksLikeJob } from '../../src/core/paste.ts';
-import { Bar, day, length, Logo, Match, matchWords, place, Special } from './pieces.tsx';
+import { Bar, day, length, Logo, Match, matchWords, place, posted, Special } from './pieces.tsx';
 import { Lines } from './Lines.tsx';
 
 /** Kept outside this screen, so coming back from another place changes nothing. */
@@ -132,7 +132,7 @@ function Open({ j, act, does, main, name, toAdd, nextToAdd, pick }: { j: JobRow;
         {step === 'add' && <button onClick={() => { setMenu(false); setCopying(true); setBox(''); }}>Paste it into a box</button>}{!gone && <button onClick={() => { setMenu(false); does.applied(j); }}>I already applied</button>}</span>}</span>
     </div>
     <dl className="facts"><div><dt>Where</dt><dd>{j.locations.length ? j.locations.slice(0, 3).join('; ') : 'Not stated'}{j.locations.length > 3 && ` and ${j.locations.length - 3} more`}{j.placeUnclear && <em> Check this</em>}</dd></div><div><dt>How long</dt><dd>{length(j) ?? <em>Not stated</em>}</dd></div>
-      {j.closesAt !== null ? <div><dt>{j.closesAt < Date.now() ? 'Closed' : 'Closes'}</dt><dd><b>{day(j.closesAt)}</b></dd></div> : j.postedAt !== null && <div><dt>Posted</dt><dd>{day(j.postedAt)}</dd></div>}</dl>
+      {j.closesAt !== null ? <div><dt>{j.closesAt < Date.now() ? 'Closed' : 'Closes'}</dt><dd><b>{day(j.closesAt)}</b></dd></div> : j.postedAt !== null && <div><dt>Posted</dt><dd>{posted(j.postedAt)}</dd></div>}</dl>
     {lost && <p className="problem inline" role="alert">{lost}</p>}
     {error && <p className="problem inline" role="alert">{error} {step === 'open' && web && <>You can still {link} and apply there.</>}</p>}
     {j.statusReason && !gone && !error && step !== 'add' && j.status !== 'tailored' && <p className="problem inline">{j.statusReason}</p>}

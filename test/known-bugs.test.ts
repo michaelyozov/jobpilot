@@ -1,4 +1,4 @@
-// Each test here failed on commit a836504. The ones marked todo are not fixed yet; see prompts/00-brief.md.
+// Each test here failed on commit a836504. See prompts/00-brief.md.
 // If a fix changes a function's shape, update the call. Never loosen what is expected.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -60,19 +60,19 @@ test('job type is read from the role, not from any matching word', () => {
   assert.notEqual(kindFromTitle('Summer Analyst 2027'), 'full_time', 'unsure should be unknown, not full time');
 });
 
-test('one Greenhouse job has one key on every link', { todo: 'bug 8' }, () => {
+test('one Greenhouse job has one key on every link', () => {
   const keys = ['https://boards.greenhouse.io/acme/jobs/123', 'https://job-boards.greenhouse.io/acme/jobs/123', 'https://boards.greenhouse.io/embed/job_app?for=acme&token=123'].map((u) => jobKey(u));
   assert.equal(new Set(keys).size, 1);
 });
 
-test('short skill names do not match ordinary words', { todo: 'bug 9' }, () => {
+test('short skill names do not match ordinary words', () => {
   assert.ok(!mentions('I like to go outside', 'Go'));
   assert.ok(!mentions('Worked in R&D', 'R'));
   assert.ok(!mentions('Objective-C', 'C'));
   assert.ok(mentions('Services written in Go', 'Go'));
 });
 
-test('invented claims are caught even when they contain no listed word', { todo: 'bug 4' }, () => {
+test('invented claims are caught even when they contain no listed word', () => {
   const fact = 'Built and tested Python software that connects to BLE sensors.';
   for (const claim of [
     'Built Python software used by customers across the company.',

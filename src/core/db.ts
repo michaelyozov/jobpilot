@@ -58,6 +58,9 @@ export class Store {
     if (v > 0 && v < MIGRATIONS.length && path !== ':memory:' && !existsSync(copy)) this.db.prepare('VACUUM INTO ?').run(copy);
     for (let i = v; i < MIGRATIONS.length; i++) this.tx(() => { this.db.exec(MIGRATIONS[i]!); this.db.exec(`PRAGMA user_version = ${i + 1}`); });
     if (v < 5) for (const j of this.jobs()) if (j.description) this.setDescription(j.id, j.description);
+    // One name per Greenhouse job, whichever link it was saved from. If both links were saved, each keeps its own row and history.
+    const rename = this.db.prepare('UPDATE OR IGNORE jobs SET key=? WHERE id=?');
+    for (const r of this.db.prepare(`SELECT id, key, url FROM jobs WHERE key LIKE '%.greenhouse.io/%'`).all() as Raw[]) if (URL.canParse(r.url)) rename.run(jobKey(r.url), r.id);
   }
 
   tx<T>(fn: () => T): T {

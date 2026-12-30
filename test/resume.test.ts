@@ -45,7 +45,7 @@ test('fabrications are rejected', () => {
 
 test('number and wording details', () => {
   assert.deepEqual([...numbersIn('1,700 lines, 3.5 GPA, four years')].sort(), ['1700', '3.5', '4']);
-  assert.deepEqual(unsupported('Deployed C++ services.', 'Wrote C++ code'), []);
+  assert.deepEqual(unsupported('Developed C++ software.', 'Wrote C++ code'), []);
   assert.ok(unsupported('Wrote C# code', 'Wrote C code').length);
 });
 

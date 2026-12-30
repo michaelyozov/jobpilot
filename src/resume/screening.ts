@@ -14,11 +14,17 @@ const ALIASES = [['JavaScript', 'JS'], ['TypeScript', 'TS'], ['machine learning'
   ['Bluetooth Low Energy', 'BLE'], ['Internet of Things', 'IoT'], ['continuous integration', 'CI'], ['PostgreSQL', 'Postgres'], ['Kubernetes', 'K8s'], ['Go', 'Golang'], ['Amazon Web Services', 'AWS'],
   ['Google Cloud Platform', 'GCP'], ['Node.js', 'Node', 'NodeJS'], ['React', 'React.js', 'ReactJS'], ['user interface', 'UI'], ['user experience', 'UX'], ['version control', 'source control'], ['operating systems', 'OS']];
 
+/** Go, C and R are also ordinary words or letters, so they count only when written as the language: not "go outside", "Objective-C" or "R&D". */
+function asSkill(text: string, name: string): boolean {
+  const n = name.toLowerCase() === 'go' ? 'Go(?!\\s+to\\b)' : name.toUpperCase();
+  return new RegExp(`(?<![\\p{L}\\p{N}&'’-])${n}(?![\\p{L}\\p{N}+#&'’-])`, 'u').test(text);
+}
+
 export function mentions(text: string, term: string): boolean {
   // "Version control tools" asks for version control.
   const core = term.replace(/\s+(tools?|skills?|experience|knowledge|concepts|principles|languages?)$/i, '');
   const names = [term, core, ...ALIASES.filter((g) => g.some((n) => n.toLowerCase() === core.toLowerCase())).flat()];
-  return names.some((n) => hasWord(text, n) || hasWord(text, `${n}s`) || (n.length > 3 && /[^s]s$/.test(n) && hasWord(text, n.slice(0, -1))));
+  return names.some((n) => /^(go|[a-z])$/i.test(n) ? asSkill(text, n) : hasWord(text, n) || hasWord(text, `${n}s`) || (n.length > 3 && /[^s]s$/.test(n) && hasWord(text, n.slice(0, -1))));
 }
 /** Evidence plus the other accepted names for whatever it mentions. */
 export const withAliases = (text: string): string => `${text}\n${ALIASES.filter((g) => g.some((n) => n === 'Go' ? /\bGo\b/.test(text) : hasWord(text, n))).flat().join(' . ')}`;

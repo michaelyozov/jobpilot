@@ -19,7 +19,7 @@ import { checkLogin, type OpenMailbox, type Secrets } from '../email/mailbox.ts'
 import { htmlToText } from './text.ts';
 import { plain } from './plain.ts';
 import { renderPdf } from '../resume/render.ts';
-import { resumeText } from '../resume/extract.ts';
+import { fileText } from '../resume/extract.ts';
 import { readsBack, screen, type Screening } from '../resume/screening.ts';
 import type { Assessment, Draft, Profile } from '../resume/profile.ts';
 import { profileText, type Issue } from '../resume/validate.ts';
@@ -302,7 +302,7 @@ export class App {
   }
   async #save(id: number, draft: Draft, p: Profile, reverted: Issue[], already = 0, mine: Record<string, string> = {}): Promise<void> {
     const { pdf, trimmed } = await renderPdf(draft, p), keywords = this.record(id).assessment?.keywords ?? [];
-    const screening: Screening = { ...screen(keywords, draft, p, profileText(p)), readable: readsBack(await resumeText(new Uint8Array(pdf)), draft, p) };
+    const screening: Screening = { ...screen(keywords, draft, p, profileText(p)), readable: readsBack(await fileText(new Uint8Array(pdf)), draft, p) };
     writeFileSync(this.pdfPath(id), pdf, { mode: 0o600 });
     this.store.db.prepare('UPDATE jobs SET resume=? WHERE id=?').run(JSON.stringify({ draft, profile: p, reverted, trimmed: already + trimmed, screening, at: this.store.now(), mine } satisfies SavedResume), id);
   }
