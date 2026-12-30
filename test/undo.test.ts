@@ -20,9 +20,9 @@ const make = (generate: any = async () => { throw new Error('no model'); }) => n
 const seen = (app: App) => JSON.stringify([app.store.db.prepare('SELECT id,status,status_reason,applied_at,kept,checked_at,description,score FROM jobs ORDER BY id').all(),
   ...['applications', 'stage_events', 'reminders', 'suggestions'].map((t) => app.store.db.prepare(`SELECT * FROM ${t} ORDER BY 1`).all())]);
 
-test('undo returns exactly the earlier state, for any sequence of actions', () => {
+test('undo returns exactly the earlier state, for any sequence of actions', async () => {
   const action = fc.record({ job: fc.integer({ min: 1, max: 3 }), do: fc.constantFrom('skip', 'keep', 'unkeep', 'applied', 'restore', 'interview', 'rejected', 'describe') });
-  fc.assert(fc.property(fc.array(action, { minLength: 1, maxLength: 12 }), (actions) => {
+  await fc.assert(fc.property(fc.array(action, { minLength: 1, maxLength: 12 }), (actions) => {
     const app = make(); for (const n of [1, 2, 3]) { app.store.upsertJob(listing(n)); app.store.setStatus(n, 'needs_description', 'Only people can read it'); }
     const before: string[] = [], undos: number[] = [];
 

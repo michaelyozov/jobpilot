@@ -9,6 +9,7 @@
   "scripts": {
     "start": "npm run build --silent && node src/main.ts",
     "build": "vite build web --logLevel warn",
+    "pretest": "npm run build --silent",
     "test": "node --test \"test/*.test.ts\"",
     "typecheck": "tsc --noEmit && tsc -p web --noEmit"
   },
