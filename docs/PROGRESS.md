@@ -26,6 +26,10 @@ These include jobs whose term, length or exact place isn't stated. They are kept
 - Filling a real form, real Gmail, and a full scan with the new list in the running app.
 - CI: the run for `main` was still queued when last checked.
 
+## Makeover, part 1: mockups ready (30 December 2026)
+
+Three clickable mockups in `design/mockups/index.html`: Inbox, One at a time, Wall. Waiting for the owner to pick one. The app itself hasn't changed yet.
+
 ## Next
 
-Step 1, the plan. Not started.
+Part 2 of `prompts/09-makeover.md`, after the pick.
