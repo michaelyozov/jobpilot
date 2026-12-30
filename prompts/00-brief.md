@@ -15,7 +15,7 @@ That deadline shapes everything. After every wave he must be able to use the app
 
 ## Keep what is good
 
-This is not a rewrite from zero. At commit `bdbf696` the 36 tests and the type check pass, and these parts are well thought out. Change them only with a stated reason:
+This is not a rewrite from zero. At commit `a836504` the 36 tests and the type check pass, and these parts are well thought out. Change them only with a stated reason:
 
 - The stored task queue with one lane per site, and crash recovery (`src/core/worker.ts`, `db.ts`)
 - The polite HTTP client: per-platform limits, `Retry-After`, private address blocking (`src/core/http.ts`)

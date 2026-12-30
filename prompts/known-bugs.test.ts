@@ -1,4 +1,4 @@
-// Each test here fails on commit bdbf696. Copy to test/known-bugs.test.ts.
+// Each test here fails on commit a836504. Copy to test/known-bugs.test.ts.
 // If a fix changes a function's shape, update the call. Never loosen what is expected.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,4 +1,4 @@
-// Each test here failed on commit bdbf696. The ones marked todo are not fixed yet; see prompts/00-brief.md.
+// Each test here failed on commit a836504. The ones marked todo are not fixed yet; see prompts/00-brief.md.
 // If a fix changes a function's shape, update the call. Never loosen what is expected.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

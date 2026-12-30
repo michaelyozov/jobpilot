@@ -65,7 +65,7 @@ Keep `node:test`. Don't switch test runners without a measured reason.
 5. Fill a local copy of a Greenhouse style form. Nothing is submitted, unclear questions stay blank.
 6. Mark as applied, move to interview, undo.
 7. Close the app during tailoring, reopen, and it finishes once.
-8. Upgrade a database made by version `bdbf696` with every row intact.
+8. Upgrade a database made by version `a836504` with every row intact.
 
 ## CI
 

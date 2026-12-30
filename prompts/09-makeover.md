@@ -8,7 +8,7 @@ Keep the backend and its rules. Work on the `rebuild` branch. He is applying to 
 
 ## Annoyances to fix
 
-Found by using the version at `bdbf696` with 151 real Toronto postings in a 1280x800 window. Confirm each one on the current code first.
+Found by using the version at `a836504` with 151 real Toronto postings in a 1280x800 window. Confirm each one on the current code first.
 
 | # | What happens | Fix |
 |---|---|---|
