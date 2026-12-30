@@ -1,5 +1,6 @@
 import type { DetailAdapter, ListingSource } from '../core/types.ts';
 import { simplify } from './listings/simplify.ts';
+import { coawp } from './listings/coawp.ts';
 import { boards } from './listings/boards.ts';
 import { workday } from './details/workday.ts';
 import { greenhouse } from './details/greenhouse.ts';
@@ -9,6 +10,6 @@ import { smartrecruiters } from './details/smartrecruiters.ts';
 import { bamboohr } from './details/bamboohr.ts';
 import { jsonld } from './details/jsonld.ts';
 
-export const listingSources: ListingSource[] = [simplify, boards];
+export const listingSources: ListingSource[] = [simplify, coawp, boards];
 const details: DetailAdapter[] = [workday, greenhouse, lever, ashby, smartrecruiters, bamboohr, jsonld];
 export const detailAdapterFor = (url: URL): DetailAdapter => details.find((a) => a.matches(url))!;

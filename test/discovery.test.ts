@@ -13,7 +13,7 @@ import { detailAdapterFor } from '../src/sources/index.ts';
 import { htmlToText } from '../src/core/text.ts';
 import type { HttpClient, Listing, SearchConfig } from '../src/core/types.ts';
 
-const config: SearchConfig = { kinds: ['internship'], terms: ['Summer 2027'], places: ['Toronto', 'Markham'], remoteCountry: 'Canada', categories: [],
+const config: SearchConfig = { kinds: ['internship'], terms: ['Summer 2027'], places: ['Toronto', 'Markham'], remoteCountry: 'Canada', lengths: [], categories: [],
   degrees: ["Bachelor's"], titleKeywords: [], excludeCompanies: ['BadCo'], excludeTitleWords: ['PhD'], boards: [] };
 const listing = (o: Partial<Listing> = {}): Listing => ({ source: 't', company: 'Acme', title: 'Software Intern', url: 'https://jobs.lever.co/acme/1', locations: ['Toronto, ON, Canada'],
   kind: 'internship', terms: ['Summer 2027'], degrees: [], category: 'Software', postedAt: 1, ...o });

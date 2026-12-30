@@ -1,26 +1,31 @@
 import type { HttpClient, JobStatus, Listing, ListingSource, SearchConfig } from './types.ts';
 import type { Store, Task } from './db.ts';
 import { BlockedAddress, HttpError, HumanOnly, providerFor } from './http.ts';
-import { matchListing } from './matching.ts';
+import { lengthsIn } from './lengths.ts';
+import { jobKey, matchListing, postingId } from './matching.ts';
 import { detailAdapterFor } from '../sources/index.ts';
 
 export interface ScanResult { seen: number; matched: number; added: number; errors: string[] }
 
 export async function scan(store: Store, http: HttpClient, sources: ListingSource[], config: SearchConfig): Promise<ScanResult> {
+  // Links to the same posting differ between sources, so match on the platform's own ID first.
+  const known = new Map(store.jobs().flatMap((j) => { const id = URL.canParse(j.url) ? postingId(j.url) : null; return id ? [[id, j.key] as const] : []; }));
   const out: ScanResult = { seen: 0, matched: 0, added: 0, errors: [] };
   for (const s of sources) {
     const found: Listing[] = [];
     try {
       for await (const l of s.list(http, config, (problem) => out.errors.push(problem))) {
         out.seen++;
-        if (matchListing(l, config).ok) found.push(l);
+        if (matchListing(l.lengths?.length ? l : { ...l, lengths: lengthsIn(l.title) }, config).ok) found.push(l);
       }
     } catch (e) { out.errors.push(`${s.id}: ${e instanceof Error ? e.message : e}`); }
     // Saved even after a failure, so a source that breaks halfway keeps what it already gave us.
     out.matched += found.length;
     store.tx(() => {
       for (const l of found) {
-        const { id, isNew } = store.upsertJob(l);
+        const posting = postingId(l.url), key = (posting && known.get(posting)) || jobKey(l.url);
+        if (posting) known.set(posting, key);
+        const { id, isNew } = store.upsertJob(l, key);
         if (!isNew) continue;
         out.added++;
         if (l.description) { store.setStatus(id, 'described'); store.enqueue('score', 'model', id); }

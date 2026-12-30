@@ -13,6 +13,8 @@ export interface Listing {
   kind: JobKind;
   terms: string[];
   degrees: string[];
+  /** Work term length in months. Missing or empty means unknown. */
+  lengths?: number[];
   category: string | null;
   postedAt: number | null;
   /** Present when the listing source already includes the full text. */
@@ -37,6 +39,8 @@ export interface SearchConfig {
   places: string[];
   /** Country name for remote roles, or null to exclude roles that are only remote. */
   remoteCountry: string | null;
+  /** Accepted work term lengths in months. Empty accepts any. */
+  lengths: number[];
   categories: string[];
   degrees: string[];
   titleKeywords: string[];

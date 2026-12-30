@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import type { Job, JobStatus, Listing } from './types.ts';
+import { lengthsIn } from './lengths.ts';
 import { jobKey } from './matching.ts';
 
 const MIGRATIONS = [`
@@ -27,6 +28,8 @@ const MIGRATIONS = [`
   INSERT INTO applications SELECT id, 'applied', coalesce(applied_at, last_seen), coalesce(applied_at, last_seen), '' FROM jobs WHERE status='applied';
 `, `
   ALTER TABLE jobs ADD COLUMN estimate INTEGER;
+`, `
+  ALTER TABLE jobs ADD COLUMN lengths TEXT NOT NULL DEFAULT '[]';
 `];
 
 export interface Task { id: number; kind: string; lane: string; jobId: number | null; attempts: number }
@@ -50,17 +53,19 @@ export class Store {
 
   /** Insert a posting, or refresh one already seen. Never resets progress on it. */
   upsertJob(l: Listing, key = jobKey(l.url)): { id: number; isNew: boolean } {
-    const t = this.now();
-    const old = this.db.prepare('SELECT id FROM jobs WHERE key = ?').get(key) as Row | undefined;
+    const t = this.now(), lengths = l.lengths?.length ? l.lengths : lengthsIn(l.title);
+    // Another source may know less about the same job, so an empty list never replaces a known one.
+    const keep = (fresh: unknown[], saved: string) => fresh.length ? JSON.stringify(fresh) : saved;
+    const old = this.db.prepare('SELECT id, locations, terms, degrees, lengths FROM jobs WHERE key = ?').get(key) as Row | undefined;
     if (old) {
-      this.db.prepare(`UPDATE jobs SET title=?, locations=?, terms=?, degrees=?, category=coalesce(?,category), last_seen=?,
+      this.db.prepare(`UPDATE jobs SET title=?, locations=?, terms=?, degrees=?, lengths=?, category=coalesce(category,?), last_seen=?,
         description=coalesce(description,?) WHERE id=?`)
-        .run(l.title, JSON.stringify(l.locations), JSON.stringify(l.terms), JSON.stringify(l.degrees), l.category, t, l.description ?? null, old.id);
+        .run(l.title, keep(l.locations, old.locations), keep(l.terms, old.terms), keep(l.degrees, old.degrees), keep(lengths, old.lengths), l.category, t, l.description ?? null, old.id);
       return { id: old.id, isNew: false };
     }
-    const r = this.db.prepare(`INSERT INTO jobs (key,source,company,title,url,locations,kind,terms,degrees,category,posted_at,description,status,first_seen,last_seen)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'discovered',?,?)`)
-      .run(key, l.source, l.company, l.title, l.url, JSON.stringify(l.locations), l.kind, JSON.stringify(l.terms), JSON.stringify(l.degrees), l.category, l.postedAt, l.description ?? null, t, t);
+    const r = this.db.prepare(`INSERT INTO jobs (key,source,company,title,url,locations,kind,terms,degrees,lengths,category,posted_at,description,status,first_seen,last_seen)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'discovered',?,?)`)
+      .run(key, l.source, l.company, l.title, l.url, JSON.stringify(l.locations), l.kind, JSON.stringify(l.terms), JSON.stringify(l.degrees), JSON.stringify(lengths), l.category, l.postedAt, l.description ?? null, t, t);
     return { id: Number(r.lastInsertRowid), isNew: true };
   }
 
@@ -121,6 +126,6 @@ export class Store {
 
 function toJob(r: Row): Job {
   return { id: r.id, key: r.key, source: r.source, company: r.company, title: r.title, url: r.url, locations: JSON.parse(r.locations),
-    kind: r.kind, terms: JSON.parse(r.terms), degrees: JSON.parse(r.degrees), category: r.category, postedAt: r.posted_at,
+    kind: r.kind, terms: JSON.parse(r.terms), degrees: JSON.parse(r.degrees), lengths: JSON.parse(r.lengths), category: r.category, postedAt: r.posted_at,
     description: r.description ?? undefined, status: r.status, statusReason: r.status_reason };
 }

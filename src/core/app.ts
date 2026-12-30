@@ -4,6 +4,7 @@ import type { HttpClient, ListingSource, SearchConfig } from './types.ts';
 import { Store } from './db.ts';
 import { Permanent, Worker } from './worker.ts';
 import { describeHandler, scan, type ScanResult } from './discovery.ts';
+import { WORK_LENGTHS } from './lengths.ts';
 import { matchListing } from './matching.ts';
 import { providerFor } from './http.ts';
 import type { Model } from './model.ts';
@@ -23,7 +24,7 @@ import { profileText, type Issue } from '../resume/validate.ts';
 
 export interface Settings { search: SearchConfig; scoreModel: string; tailorModel: string; autoTailorScore: number; dailyTailorLimit: number }
 export const DEFAULTS: Settings = {
-  search: { kinds: ['internship'], terms: [], places: [], remoteCountry: null, categories: [], degrees: [], titleKeywords: [], excludeCompanies: [], excludeTitleWords: [], boards: [] },
+  search: { kinds: ['internship'], terms: [], places: [], remoteCountry: null, lengths: [], categories: [], degrees: [], titleKeywords: [], excludeCompanies: [], excludeTitleWords: [], boards: [] },
   scoreModel: 'haiku', tailorModel: 'opus', autoTailorScore: 70, dailyTailorLimit: 15,
 };
 /** The profile is saved with the resume so later profile edits don't change what was sent. */
@@ -40,7 +41,7 @@ export function checkSettings(v: any): Settings {
   }) : [];
   return {
     search: { kinds: strings(q.kinds, 'job types').filter((k) => k === 'internship' || k === 'full_time') as SearchConfig['kinds'], terms: strings(q.terms, 'terms'), places: strings(q.places, 'places'),
-      remoteCountry: typeof q.remoteCountry === 'string' && q.remoteCountry.trim() ? q.remoteCountry.trim().slice(0, 60) : null, categories: strings(q.categories, 'fields'), degrees: strings(q.degrees, 'degrees'),
+      remoteCountry: typeof q.remoteCountry === 'string' && q.remoteCountry.trim() ? q.remoteCountry.trim().slice(0, 60) : null, lengths: Array.isArray(q.lengths) ? WORK_LENGTHS.filter((n) => q.lengths.includes(n)) : [], categories: strings(q.categories, 'fields'), degrees: strings(q.degrees, 'degrees'),
       titleKeywords: strings(q.titleKeywords, 'keywords'), excludeCompanies: strings(q.excludeCompanies, 'companies'), excludeTitleWords: strings(q.excludeTitleWords, 'title words'), boards },
     scoreModel: model(v.scoreModel), tailorModel: model(v.tailorModel), autoTailorScore: int(v.autoTailorScore, 100, 'Auto-tailor score'), dailyTailorLimit: int(v.dailyTailorLimit, 200, 'Daily limit'),
   };

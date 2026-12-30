@@ -38,6 +38,10 @@ One Node process serves a React app and runs a task queue stored in SQLite, so s
 | Job sites limit requests | One queue per platform that honors `Retry-After` and learns a pace the site accepts |
 | Other websites could call a local server | Loopback only, with host, origin and token checks |
 
+## Job data
+
+Listings come from [SimplifyJobs](https://github.com/SimplifyJobs/Summer2027-Internships) and from [coawp.com](https://coawp.com) ([Canadian Tech Internships 2027](https://github.com/coawp-com/Canadian-Tech-Internships-2027), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), reformatted), plus any company job pages you add.
+
 ## Limits
 
 - It doesn't automate LinkedIn, Indeed or Glassdoor, and refuses to load their pages.

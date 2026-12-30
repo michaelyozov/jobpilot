@@ -21,7 +21,7 @@ export function Queue({ jobs, onChange }: { jobs: JobRow[]; onChange: () => Prom
         {<select aria-label="Show" value={view} onChange={(e) => setView(Number(e.target.value))}>{VIEWS.map(([l, f], i) => <option key={l} value={i}>{l} ({jobs.filter(f).length})</option>)}</select>}
       </div>
       {!rows.length && <p className="muted pad">No jobs here yet. Scan for jobs, or widen your search settings.</p>}
-      <ul>{rows.map((j) => <li key={j.id}><button className="job" aria-current={current?.id === j.id} onClick={() => setId(j.id)}><Score n={j.score} guess={j.estimate} /><span><b>{j.title}</b><span>{j.company}</span><small className="muted">{STATUS[j.status]}{j.locations[0] && ` · ${j.locations[0]}`}{j.placeUnclear && ' · check the location'}</small></span></button></li>)}</ul>
+      <ul>{rows.map((j) => <li key={j.id}><button className="job" aria-current={current?.id === j.id} onClick={() => setId(j.id)}><Score n={j.score} guess={j.estimate} /><span><b>{j.title}</b><span>{j.company}</span><small className="muted">{STATUS[j.status]}{j.locations[0] && ` · ${j.locations[0]}`}{j.lengths?.length ? ` · ${j.lengths.join(' or ')} months` : j.kind === 'internship' ? ' · length not stated' : ''}{j.placeUnclear && ' · check the location'}</small></span></button></li>)}</ul>
     </section>
     {current && <Detail key={current.id} row={current} onChange={onChange} />}
   </div>;
@@ -61,7 +61,7 @@ function Detail({ row, onChange }: { row: JobRow; onChange: () => Promise<void> 
       <p>{r.screening.covered.length} of {r.screening.covered.length + r.screening.unused.length + r.screening.absent.length} keywords from this post are in your resume. {r.screening.readable ? 'Software can read all of its text.' : <b>Some text may not be readable by screening software. Check the PDF.</b>}</p>
       {([['In your resume', r.screening.covered], ['In your profile, not this resume', r.screening.unused], ['Not in your profile', r.screening.absent]] as const).map(([label, ks]) => !!ks.length && <div key={label}><h3>{label}</h3><p>{ks.map((k) => k.term + (k.required ? ' (required)' : '')).join(', ')}</p></div>)}
       {!!r.screening.absent.length && <p className="muted">If you have real experience with any of these, add it to your profile and tailor again.</p>}</div>}
-    {r && <div className="card"><h2>Check your resume</h2><p className="muted">Compare each line with your original wording before you send it.</p>
+    {r && <div className="card"><h2>Check your resume</h2><p className="notice"><b>Read every changed line.</b> The checker misses some made-up claims.</p>
       {!!r.reverted.length && <p className="notice">Some drafted wording wasn't supported by your profile, so your original wording was used.</p>}
       {r.trimmed > 0 && <p className="notice">{r.trimmed} lower-priority {r.trimmed === 1 ? 'line was' : 'lines were'} removed to fit one page.</p>}
       <table><thead><tr><th>Tailored</th><th>Your original</th></tr></thead><tbody>

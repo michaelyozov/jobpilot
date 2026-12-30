@@ -1,0 +1,108 @@
+[
+ {
+  "id": "58ee4bb2-e951-4d9b-9617-762a169b6682",
+  "company": "Celestica",
+  "company_slug": "celestica",
+  "title": "Communication Enablement – Business Excellence, Intern",
+  "type": "internship",
+  "category": "product_project",
+  "field": "product_design",
+  "terms": [
+   "Summer 2027"
+  ],
+  "lengths": [
+   16
+  ],
+  "locations": [
+   "Toronto, ON"
+  ],
+  "work_mode": "unknown",
+  "languages": [],
+  "majors": [
+   "business",
+   "human_resources",
+   "marketing",
+   "communications"
+  ],
+  "posted": "2026-12-29",
+  "apply_url": "https://careers.celestica.com/job/Toronto-Student-Intern%2C-Communication-Enablement-%28Business-Excellence%29-ON/1444127233/"
+ },
+ {
+  "id": "f7046b67-906d-4b2a-a8d5-20160fff1e1c",
+  "company": "Turner & Townsend",
+  "company_slug": "turner-townsend",
+  "title": "Digital, Co-op",
+  "type": "co_op",
+  "category": "data_analytics",
+  "field": "data",
+  "terms": [],
+  "lengths": [],
+  "locations": [
+   "Toronto, ON"
+  ],
+  "work_mode": "hybrid",
+  "languages": [
+   "English"
+  ],
+  "majors": [],
+  "posted": "2026-12-29",
+  "apply_url": "https://jobs.smartrecruiters.com/TurnerTownsend/744000169267954-digital-co-op-intern"
+ },
+ {
+  "id": "56297722-8c8a-44c4-9274-f9b7f81d3c76",
+  "company": "PCL Construction",
+  "company_slug": "pcl",
+  "title": "Data Science, Intern",
+  "type": "internship",
+  "category": "data_analytics",
+  "field": "data",
+  "terms": [
+   "Summer 2027"
+  ],
+  "lengths": [
+   4,
+   12
+  ],
+  "locations": [
+   "Edmonton, AB"
+  ],
+  "work_mode": "unknown",
+  "languages": [],
+  "majors": [
+   "computer_science",
+   "mathematics",
+   "statistics",
+   "other_engineering"
+  ],
+  "posted": "2026-12-28",
+  "apply_url": "https://careers.pcl.com/job/Edmonton-Data-Science-Student-AB/1461612700/"
+ },
+ {
+  "id": "c60d865d-e87e-461d-8743-1e391aa2897d",
+  "company": "Celestica",
+  "company_slug": "celestica",
+  "title": "AI Agent Developer and Sales Enablement, Intern",
+  "type": "internship",
+  "category": "ai_ml",
+  "field": "data",
+  "terms": [
+   "Summer 2027"
+  ],
+  "lengths": [
+   13
+  ],
+  "locations": [
+   "Ontario"
+  ],
+  "work_mode": "remote",
+  "languages": [],
+  "majors": [
+   "business",
+   "marketing",
+   "economics",
+   "other_engineering"
+  ],
+  "posted": "2026-12-23",
+  "apply_url": "https://careers.celestica.com/job/Remote-Employee-Canada-Student-Intern%2C-AI-Agent-Developer-and-Sales-Enablement-ON/1460765233/"
+ }
+]
