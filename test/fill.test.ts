@@ -55,3 +55,19 @@ test('fills a real form in a browser and never submits it', async () => {
     assert.equal(await page.evaluate(() => (window as any).submits), 1, 'the user can submit afterwards');
   } finally { await b.close(); }
 });
+
+test('work permission: known phrasings get the right answer and everything else stays blank', () => {
+  const cases: [string, 'Yes' | 'No' | null][] = [
+    ['Are you legally eligible to work in Canada?', 'Yes'], ['Are you authorised to work in Canada?*', 'Yes'], ['Are you currently legally authorized to work in Canada?', 'Yes'],
+    ['Are you legally entitled to work in Canada', 'Yes'], ['Do you have the legal right to work in Canada?', 'Yes'], ['Are you legally authorized to work in the country in which the job is located?', 'Yes'],
+    ['Are you authorized to work in Canada without requiring visa sponsorship?', 'Yes'], ['Are you eligible to work in Canada without sponsorship?', 'Yes'],
+    ['Will you now or in the future require sponsorship?', 'No'], ['Do you require sponsorship to work in Canada?', 'No'], ['Will you require visa sponsorship now or in the future?', 'No'],
+    ['Will you now or in the future require immigration sponsorship for employment with Waabi?', 'No'], ['Do you need employer sponsorship to legally work in Canada?', 'No'],
+    ['Do you require a visa to work in Canada?', null], ['Do you need a work permit to work in Canada?', null], ['Do you have a work permit for Canada?', null], ['Are you currently on a work permit in Canada?', null],
+    ['Are you unable to work in Canada without sponsorship?', null], ['Are you not authorized to work in Canada?', null], ['Will you not require sponsorship?', null], ['Can you work in Canada without needing sponsorship in the future?', null],
+    ['Are you authorized to work in Canada or do you require sponsorship?', null], ['Are you legally authorized to work in Canada for any employer on a full-time basis?', null], ['Are you authorized to work in Canada and the United States?', null],
+    ['Are you authorized to work in the United States?', null], ['Do you require sponsorship to work in the U.S.?', null], ['Is there any reason you are not eligible to work in Canada?', null],
+    ['What is your work authorization status in Canada?', null], ['Are you a Canadian citizen?', null], ['Is it false that you require sponsorship to work in Canada?', null], ['Would you be able to work without sponsorship in Canada?', null],
+  ];
+  for (const [q, want] of cases) assert.equal(workPermission(q, answers, ['Toronto, ON, Canada']), want, q);
+});

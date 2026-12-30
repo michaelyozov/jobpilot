@@ -40,7 +40,7 @@ test('places understand provinces, regions and remote', { todo: 'bug 3' }, () =>
   assert.ok(!at('Vancouver, BC, Canada', ['Ontario']));
 });
 
-test('a question about needing a visa is never answered Yes for someone who does not need one', { todo: 'bug 1' }, () => {
+test('a question about needing a visa is never answered Yes for someone who does not need one', () => {
   const a = { ...NO_ANSWERS, country: 'Canada', workCountries: ['Canada'] };
   for (const q of ['Do you require a visa to work in Canada?', 'Do you need a work permit to work in Canada?', 'Are you currently on a work permit in Canada?'])
     assert.notEqual(workPermission(q, a, ['Toronto, Canada']), 'Yes', q);

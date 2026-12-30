@@ -22,14 +22,29 @@ function countryIn(text: string): string | null {
   return found.length === 1 ? found[0]! : null;
 }
 
-/** Yes or no to a work-permission question, or null when it isn't certain. */
+const WHERE = String.raw`(?: (?:in|within) (?:the )?(?:COUNTRY|country (?:where|in which) (?:this|the) (?:job|role|position) is (?:located|based)))?`;
+/** The only questions answered automatically. Each must match in full, so extra words mean the user answers. */
+const MAY_WORK = [
+  new RegExp(`^are you (?:currently )?(?:legally )?(?:authori[sz]ed|eligible|entitled|permitted|allowed) to (?:legally |lawfully )?work${WHERE}(?: without (?:requiring |needing )?(?:visa |employer |immigration )?sponsorship)?$`),
+  new RegExp(`^do you (?:currently )?have (?:the )?(?:legal )?(?:right|authori[sz]ation) to (?:legally )?work${WHERE}(?: without (?:requiring |needing )?(?:visa |employer |immigration )?sponsorship)?$`),
+];
+const NEEDS_SPONSOR = [
+  new RegExp(`^(?:will|do|would) you (?:now or (?:in the future|later) |currently |ever )?(?:require|need) (?:employer |visa |immigration |work visa )*sponsorship(?: now or in the future)?(?: to (?:legally )?work| for employment(?: visa status)?)?${WHERE}(?: with .+)?(?: now or in the future)?$`),
+];
+
+/**
+ * Yes or no to a work-permission question, or null when it isn't certain.
+ * A wrong answer here is a false legal statement, so anything unfamiliar is left blank. That includes
+ * questions about visas and permits: someone with an open permit needs no sponsor but does need a permit.
+ */
 export function workPermission(label: string, a: Answers, jobLocations: string[]): 'Yes' | 'No' | null {
-  const asks = /\b(sponsor\w*|authori[sz]\w*|eligib\w*|legally|entitled|right to work|work permit|visa)\b/i;
-  if (!asks.test(label) || /\b(not|unable|which|what|describe|explain|status|citizen\w*|permanent resident)\b/i.test(label)) return null;
-  const country = countryIn(label) ?? countryIn(jobLocations.join(' ; '));
+  const named = countryIn(label), country = named ?? countryIn(jobLocations.join(' ; '));
   if (!country || !a.workCountries.some((c) => c.toLowerCase() === country.toLowerCase())) return null;
-  if (/\bsponsor\w*/i.test(label) && !/\bwithout\b[^?]*\bsponsor/i.test(label)) return /\b(authori[sz]\w*|eligib\w*|entitled)\b/i.test(label) ? null : 'No';
-  return 'Yes';
+  let q = ` ${questionKey(label.replace(/\bU\.S\.(?:A\.)?/g, 'US').replace(/\bU\.K\./g, 'UK'))} `;
+  if (named) q = q.replace(/ (?:united states of america|united states|usa|us|united kingdom|uk) /, ' COUNTRY ').replace(` ${named.toLowerCase()} `, ' COUNTRY ');
+  q = q.trim();
+  if (MAY_WORK.some((re) => re.test(q))) return 'Yes';
+  return NEEDS_SPONSOR.some((re) => re.test(q)) ? 'No' : null;
 }
 
 /** Resume headings are often all capitals. Forms want normal capitalization. */
