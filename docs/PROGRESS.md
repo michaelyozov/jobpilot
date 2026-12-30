@@ -14,22 +14,35 @@ Live counts for Summer 2027 internships, 30 December 2026:
 
 These include jobs whose term, length or exact place isn't stated. They are kept on purpose. A few may be the same job listed twice.
 
-## Not fixed yet
+## Makeover: done (30 December 2026)
 
-- Bugs 4, 8 and 9 are still `todo` for wave 1. Until 4 is fixed, the fact check misses some invented claims.
-- Bug 11 (the whole list is resent every 4 seconds).
-- The "found by reading" list in the brief hasn't been confirmed.
-- New: a resume with under 100 characters of text fails to tailor, because the PDF text check rejects it.
+The app is now Inbox: Jobs, Applied, Me and a short first run. All 14 annoyances in `prompts/09-makeover.md` are handled. Bugs 4, 8, 9 and 11, and very short resumes, are fixed too. No known-bug test is marked `todo` any more.
+
+| Task | Result |
+|---|---|
+| Go through 10 jobs | 10 key presses, no scrolling |
+| Save a description from a page only people can open | 2 clicks and the copy |
+| Good job to finished resume | 1 click |
+| Resume file to first list | 3 questions. In one live run, jobs showed 7 seconds after the file was chosen |
+| Logos on real postings | 62 of 104 companies |
+
+A live run with an invented resume found 324 Ontario jobs with no errors. It also showed four problems the tests had missed: the list moved while new jobs arrived, logos and guesses started late, guesses waited behind ratings, and weak matches sat at the top when they closed soon. All four are fixed and tested.
+
+## Not done
+
+- Jobs aren't rated again after the resume changes.
+- Undo is forgotten when the app restarts.
+- The "found by reading" list in the brief hasn't been confirmed item by item.
+- Ratings run one at a time, so a first scan with 150 readable jobs takes a while. Jobs can be used meanwhile.
 
 ## Not tested
 
-- Filling a real form, real Gmail, and a full scan with the new list in the running app.
-- CI: the run for `main` was still queued when last checked.
-
-## Makeover, part 1: mockups ready (30 December 2026)
-
-Three clickable mockups in `design/mockups/index.html`: Inbox, One at a time, Wall. Waiting for the owner to pick one. The app itself hasn't changed yet.
+- Filling a real application form, and real Gmail.
+- A real screen reader. Only automatic accessibility checks were run.
+- Safari and Firefox.
+- The owner's own data. Upgrading was tested with an invented database made by the original version.
+- CI, because nothing has been pushed.
 
 ## Next
 
-Part 2 of `prompts/09-makeover.md`, after the pick.
+The owner uses it for one real application and says where he got stuck. Then the plan in `prompts/START-HERE.md`.

@@ -12,7 +12,7 @@ export const viewOf = (j: JobRow): View | null => j.status === 'applied' || j.st
 const GROUPS: [string, (j: JobRow, now: number) => boolean][] = [
   ['Resume ready', (j) => j.step === 'check' || j.step === 'open' || j.step === 'applied'],
   ['Closing date has passed', (j, now) => j.closesAt !== null && j.closesAt < now],
-  ['Closing soon', (j, now) => j.closesAt !== null && j.closesAt < now + 21 * DAY && j.step !== 'add'],
+  ['Closing soon', (j, now) => j.closesAt !== null && j.closesAt < now + 21 * DAY && j.step !== 'add' && (j.score === null || j.score >= OK)],
   ['Good matches', (j) => j.score !== null && j.score >= GOOD],
   ['Worth a look', (j) => j.score !== null && j.score >= OK],
   ['Needs its description', (j) => j.step === 'add'],

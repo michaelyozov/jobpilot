@@ -32,6 +32,11 @@ test('whatever the scroll position, everything on screen is drawn and little els
   }));
 });
 
+test('a job already rated as weak is not pushed to the top because it closes soon', () => {
+  const j = (id: number, score: number | null) => ({ id, score, estimate: null, status: 'scored', kept: false, closesAt: NOW + DAY, step: 'make', company: 'A', title: 'x', locations: [] }) as unknown as JobRow;
+  assert.deepEqual(arrange([j(1, 20), j(2, 80), j(3, null)], 'new', '', NOW).map((x) => x.head ?? x.job!.id), ['Closing soon', 2, 3, 'Weak matches', 1]);
+});
+
 test('after a job leaves, the next one down takes its place, or the one above at the end', () => {
   const l = [1, 2, 3].map((id) => ({ id }) as JobRow);
   assert.deepEqual([after(l, 1), after(l, 2), after(l, 3), after([l[0]!], 1)], [2, 3, 2, undefined]);

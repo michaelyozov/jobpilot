@@ -24,7 +24,7 @@ JobPilot automates the repetitive work and keeps the applicant responsible for w
 
 ```
                  React web app (127.0.0.1)
-      Setup | Queue | Job + resume diff | Applications
+            Jobs | Applied | Me | First run
                           |
                     HTTP JSON API
                           |
@@ -80,9 +80,16 @@ The profile is a set of facts with stable IDs. Claude returns structured output 
 - unknown fact IDs;
 - numbers absent from the cited facts;
 - skills or technologies absent from the profile;
+- any other word the cited facts don't support, apart from a short list of harmless ones;
 - any change to employers, titles, dates or education (these are copied by code, never generated).
 
 A rejected draft is retried once with the errors, then falls back to the original wording. Code cannot detect every exaggeration, so the interface shows source and tailored text side by side.
+
+### Next step and undo
+One pure function, `nextStep`, decides what the main button on a job does, so the list and the open job never disagree. Before each decision the job's own rows are copied in memory, and undo puts them back exactly. The last 20 can be undone until the app restarts.
+
+### Logos
+A company's website is used only if it is in a checked list or the posting is on a site carrying the company's name: a wrong logo is worse than none. Icons are redrawn as PNG in an offline browser page, so a hostile file never reaches the app.
 
 ### Screening check
 Scoring also extracts the keywords screening software would look for. Code sorts them into three groups: in the resume, true but unused, and absent from the profile. Only supported keywords are passed to tailoring; absent ones are shown to the user. The finished PDF is then parsed back to text to confirm nothing was lost. Hidden text and keyword stuffing are not used: they mislead employers and are easy to detect.

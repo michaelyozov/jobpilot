@@ -44,7 +44,8 @@ test('3,000 jobs stay quick, and only the rows on screen are drawn', async (t) =
   for (let i = 0; i < 12; i++) took.push(await page.evaluate(() => new Promise<number>((done) => { const old = document.querySelector('.open h1')!.textContent, from = performance.now(); new MutationObserver((_, o) => { if (document.querySelector('.open h1')?.textContent !== old) { o.disconnect(); requestAnimationFrame(() => done(performance.now() - from)); } }).observe(document.querySelector('.open')!, { childList: true, subtree: true, characterData: true }); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 's', bubbles: true })); })));
   const typical = took.sort((a, b) => a - b)[6]!; t.diagnostic(`skip to next job: ${typical.toFixed(0)} ms, slowest ${took.at(-1)!.toFixed(0)} ms`); assert.ok(typical < 200, `the next job shows in ${typical} ms`);
   await until(() => app.store.jobs().filter((j) => j.status === 'skipped').length === 12, 'all are saved'); await page.locator('.scroll').evaluate((e) => e.scrollTo(0, 80_000)); await until(async () => await page.locator('.row').count() > 10, 'rows are drawn further down');
-  await page.getByLabel('Search jobs').fill('company 2999'); await until(async () => await page.locator('.row').count() === 1, 'search finds one');
+  await page.getByLabel('Search jobs').fill('company 1234'); await until(async () => await page.locator('.row').count() === 1, 'search finds one');
+  await page.getByLabel('Search jobs').fill('company 2999'); await page.getByRole('button', { name: 'See 1 in Skipped' }).click(); await until(async () => await page.locator('.row').count() === 1, 'a skipped job can be found too');
 });
 
 test('long and strange text fits, at every width, with 12 jobs on a 13 inch laptop', async (t) => {

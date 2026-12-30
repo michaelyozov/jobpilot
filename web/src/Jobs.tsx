@@ -24,7 +24,16 @@ export function Jobs({ jobs, ui, act, scanning, name }: { jobs: JobRow[]; ui: Jo
     const e = scroller.current, i = items.findIndex((x) => x.head === undefined && x.job.id === id); if (!e || i < 0) return;
     const y = s.topOf(i); if (y < e.scrollTop + HEAD) e.scrollTop = Math.max(0, y - HEAD - (i <= 1 ? HEAD : 0)); else if (y + ROW > e.scrollTop + e.clientHeight) e.scrollTop = y + ROW - e.clientHeight;
   };
-  useLayoutEffect(() => reveal(ui.id), [ui.id, items]);
+  // Opening a job brings it into view. When the list changes by itself, what he is looking at stays where it is.
+  const was = useRef({ id: ui.id, items, find: ui.find, view: ui.view, first: true });
+  useLayoutEffect(() => {
+    const e = scroller.current, old = was.current; was.current = { id: ui.id, items, find: ui.find, view: ui.view, first: false }; if (!e) return;
+    if (old.first || old.id !== ui.id || old.find !== ui.find || old.view !== ui.view) return reveal(ui.id);
+    if (old.items === items) return;
+    const now = new Map(items.map((x, i) => [x.head === undefined ? x.job.id : -1, i])), before = slice(old.items, 0, 0), y = ui.top;
+    const seen = old.items.flatMap((x, i) => x.head === undefined && now.has(x.job.id) && before.topOf(i) >= y && before.topOf(i) < y + e.clientHeight ? [{ id: x.job.id, y: before.topOf(i) }] : []);
+    const hold = seen.find((x) => x.id === ui.id) ?? seen[0]; if (hold && y > 0) e.scrollTop = y + s.topOf(now.get(hold.id)!) - hold.y;
+  }, [ui.id, items]);
 
   const pick = (id: number | undefined) => { if (id !== undefined) set({ id }); };
   const slide = (id: number, right: boolean) => {
@@ -71,7 +80,7 @@ export function Jobs({ jobs, ui, act, scanning, name }: { jobs: JobRow[]; ui: Jo
         <div style={{ height: s.total, position: 'relative' }}>{items.slice(s.from, s.to).map((x, i) => { const style = { transform: `translateY(${s.topOf(s.from + i)}px)` };
           return x.head !== undefined ? <div className="group" role="presentation" key={x.head} style={style}>{x.head} <small>{x.count}</small></div> : <Row key={x.job.id} j={x.job} on={x.job === row} style={style} pick={pick} at={list.indexOf(x.job) + 1} of={list.length} />; })}</div></div>
     </section>
-    <article className="open" aria-label="Open job">{row ? <Open key={row.id} j={row} act={act} does={does} main={main} name={name} toAdd={jobs.filter((x) => x.step === 'add').length} nextToAdd={nextToAdd} pick={pick} /> : <Nothing ui={ui} scanning={scanning} any={jobs.length > 0} clear={() => set({ find: '' })} />}</article>
+    <article className="open" aria-label="Open job">{row ? <Open key={row.id} j={row} act={act} does={does} main={main} name={name} toAdd={jobs.filter((x) => x.step === 'add').length} nextToAdd={nextToAdd} pick={pick} /> : <Nothing ui={ui} scanning={scanning} any={jobs.length > 0} clear={() => set({ find: '' })} elsewhere={ui.find ? VIEWS.flatMap(([v, l]) => { const n = v === ui.view ? 0 : jobsIn(arrange(jobs, v, ui.find, Date.now())).length; return n ? [{ label: `See ${n} in ${l}`, go: () => set({ view: v, id: undefined }) }] : []; }) : []} />}</article>
   </div>;
 }
 
@@ -81,8 +90,8 @@ function Row({ j, on, style, pick, at, of }: { j: JobRow; on: boolean; style: Re
     <span className="end"><Match job={j} words={false} />{j.closesAt !== null && <small className="soon"><span className="hidden">Closes </span>{day(j.closesAt)}</small>}</span></div>;
 }
 
-function Nothing({ ui, scanning, any, clear }: { ui: JobsUi; scanning: boolean; any: boolean; clear: () => void }) {
-  if (ui.find) return <Special title="Nothing matches that"><p>Try a company, a place or part of a title.</p><button className="go" onClick={clear}>Clear the search</button></Special>;
+function Nothing({ ui, scanning, any, clear, elsewhere }: { elsewhere: { label: string; go: () => void }[]; ui: JobsUi; scanning: boolean; any: boolean; clear: () => void }) {
+  if (ui.find) return <Special title="Nothing matches that"><p>{elsewhere.length ? 'It’s in another list.' : 'Try a company, a place or part of a title.'}</p><div className="acts">{elsewhere.map((x) => <button className="go" key={x.label} onClick={x.go}>{x.label}</button>)}<button className={elsewhere.length ? '' : 'go'} onClick={clear}>Clear the search</button></div></Special>;
   if (ui.view === 'kept') return <Special title="Nothing kept yet"><p>Press <kbd>K</kbd> on a job to keep it for later.</p></Special>;
   if (ui.view === 'skipped') return <Special title="Nothing skipped yet"><p>Jobs you skip wait here, in case you change your mind.</p></Special>;
   if (scanning) return <Special title="Looking for jobs"><p>The first ones show up in about a minute.</p><Bar label="Looking for jobs" /></Special>;

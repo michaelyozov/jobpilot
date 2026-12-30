@@ -70,7 +70,7 @@ export class App {
     this.tracker = new Tracker(this.store); this.#mail = o.mail; this.#secrets = o.secrets; this.#notify = o.notify ?? (() => {});
     this.logos = new Logos(this.store, o.http as HttpClient & LogoHttp, join(o.dir, 'logos'));
     this.#forms = o.forms ?? new FormBrowser(join(o.dir, 'browser'));
-    this.worker = new Worker(this.store, { logos: () => this.logos.collect(), estimate: () => this.#estimate(), describe: describeHandler(this.store, o.http), score: (t) => this.#score(t.jobId!), tailor: (t) => this.#tailor(t.jobId!) },
+    this.worker = new Worker(this.store, { logos: () => this.#allLogos(), estimate: () => this.#estimate(), describe: describeHandler(this.store, o.http), score: (t) => this.#score(t.jobId!), tailor: (t) => this.#tailor(t.jobId!) },
       (t, error) => { if (t.jobId) this.#failed(t.jobId, t.kind, plain(error)); });
   }
 
@@ -80,7 +80,7 @@ export class App {
 
   scan(): Promise<ScanResult> {
     if (!this.profile) throw new Error('Add your resume before scanning');
-    return this.#scanning ??= scan(this.store, this.#http, this.#sources, this.settings.search).finally(() => { this.#scanning = null; });
+    return this.#scanning ??= scan(this.store, this.#http, this.#sources, this.settings.search).finally(() => { this.#scanning = null; this.tick(); });
   }
 
   /** Save settings and re-sort existing jobs under the new rules, leaving anything the user acted on alone. */
@@ -159,6 +159,8 @@ export class App {
     this.fills.set(id, r); return r;
   }
 
+  /** Small batches, one after another, so the list fills in as it goes. Stops if a batch gets nowhere. */
+  async #allLogos(): Promise<void> { for (let left = Infinity, n; (n = this.logos.due().length) && n < left; left = n) await this.logos.collect(); }
   async #estimate(): Promise<void> {
     const p = this.profile; if (!p) return;
     const rows = this.store.db.prepare(`SELECT id FROM jobs WHERE status='needs_description' AND estimate IS NULL ORDER BY id LIMIT 60`).all() as { id: number }[];
@@ -166,12 +168,13 @@ export class App {
     const got = await estimate(this.model, this.settings.scoreModel, rows.map((r) => this.store.job(r.id)!), p), save = this.store.db.prepare('UPDATE jobs SET estimate=? WHERE id=?');
     // A job the model left out gets a middling value, so it isn't asked about forever.
     for (const r of rows) save.run(got.get(r.id) ?? 40, r.id);
+    return this.#estimate();
   }
 
   /** Regular work while the app is open: reminders, email every 30 minutes, one scan a day. */
   tick(): void {
     const now = this.store.now(), e = this.email, last = this.store.get<{ at: number }>('lastScan');
-    if (this.profile && this.store.db.prepare(`SELECT 1 FROM jobs WHERE status='needs_description' AND estimate IS NULL LIMIT 1`).get()) this.store.enqueue('estimate', 'model', null, true);
+    if (this.profile && this.store.db.prepare(`SELECT 1 FROM jobs WHERE status='needs_description' AND estimate IS NULL LIMIT 1`).get()) this.store.enqueue('estimate', 'guess', null, true);
     if (this.logos.due().length) this.store.enqueue('logos', 'logos', null, true);
     if (this.profile) this.pickForTailoring();
     for (const r of this.tracker.takeDue()) this.#notify(`${r.company}: ${r.text}`);

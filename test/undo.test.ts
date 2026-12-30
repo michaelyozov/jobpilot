@@ -133,3 +133,19 @@ test('errors are written for a student, not a programmer', () => {
     assert.doesNotMatch(plain(raw), /HTTP|ENOTFOUND|EPIPE|fetch|aborted|_error|api\./, raw);
   assert.equal(plain('This site only lets people read its job pages, not apps'), 'This site only lets people read its job pages, not apps.');
 });
+
+test('guesses and logos start right after looking for jobs, all of them, without waiting behind ratings', async () => {
+  let rating = 0; const guessed: number[] = [], many = Array.from({ length: 130 }, (_, i) => listing(i + 1));
+  const app = new App({ dir: mkdtempSync(join(tmpdir(), 'jobpilot-')), dbPath: ':memory:', http: {} as HttpClient, sources: [{ id: 't', async *list() { yield* many; } }],
+    model: { generate: async (r: any) => { if ('score' in r.schema.properties) { rating++; await new Promise(() => {}); } const ids = [...r.prompt.matchAll(/"id":(\d+)/g)].map((m: any) => Number(m[1])); guessed.push(ids.length); return { jobs: ids.map((id) => ({ id, score: 50 })) } as any; } } });
+  app.store.set('profile', { contact: { name: 'Sam' }, summary: '', education: [], skills: [], projects: [], experience: [] });
+  app.store.upsertJob({ ...listing(999), description: 'words' }); app.store.setStatus(1, 'described'); app.store.enqueue('score', 'model', 1);
+  await app.scan(); app.store.db.exec("DELETE FROM tasks WHERE kind='describe'; UPDATE jobs SET status='needs_description' WHERE id>1"); app.tick();
+  assert.ok(app.store.pending().some((p) => p.kind === 'estimate'));
+  app.worker.pump(); for (let i = 0; i < 100 && app.store.rows().some((r) => r.id > 1 && r.estimate === null); i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(rating, 1, 'a slow rating is still going'); assert.deepEqual(guessed, [60, 60, 10]);
+});
+test('looking for jobs starts the regular work by itself', async () => {
+  const app = new App({ dir: mkdtempSync(join(tmpdir(), 'jobpilot-')), dbPath: ':memory:', http: {} as HttpClient, sources: [{ id: 't', async *list() { yield { ...listing(1), company: 'Stripe', url: 'https://stripe.com/jobs/1' }; } }], model: { generate: async () => ({}) as any } });
+  app.store.set('profile', { contact: { name: 'Sam' } }); await app.scan(); assert.ok(app.store.pending().some((p) => p.kind === 'logos'));
+});
