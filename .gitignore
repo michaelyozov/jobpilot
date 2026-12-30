@@ -3,3 +3,6 @@ data/
 out/
 .DS_Store
 web/dist/
+
+.claude/worktrees/
+.claude/settings.local.json
