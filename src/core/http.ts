@@ -18,6 +18,8 @@ export class HttpError extends Error {
   }
 }
 export class BlockedAddress extends Error {}
+/** The site wants proof of a human visitor. That is a refusal, so we stop rather than retry. */
+export class HumanOnly extends Error {}
 
 const SHARED: [RegExp, string][] = [
   [/(^|\.)myworkday(jobs|site)\.com$/, 'workday'],
@@ -116,6 +118,7 @@ export class PoliteHttp implements HttpClient {
           current = new URL(location, current);
           continue;
         }
+        if (res.headers.get('cf-mitigated') === 'challenge') { await res.body?.cancel(); throw new HumanOnly('This site only lets people read its job pages, not apps'); }
         if (res.status === 429 || res.status === 503) {
           await res.body?.cancel();
           lane.strikes++;

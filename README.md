@@ -40,7 +40,7 @@ One Node process serves a React app and runs a task queue stored in SQLite, so s
 ## Limits
 
 - It doesn't automate LinkedIn, Indeed or Glassdoor, and refuses to load their pages.
-- Some career sites can't be read automatically. For those, paste the description.
+- Some career sites, including most Workday ones, only allow human visitors. JobPilot doesn't try to get around that: you open the page and paste the description.
 - The checker catches many kinds of false claims, not all of them. Read each resume before you send it.
 - Form filling isn't built yet.
 

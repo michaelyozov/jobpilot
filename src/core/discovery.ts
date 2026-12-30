@@ -1,6 +1,6 @@
 import type { HttpClient, JobStatus, Listing, ListingSource, SearchConfig } from './types.ts';
 import type { Store, Task } from './db.ts';
-import { BlockedAddress, HttpError, providerFor } from './http.ts';
+import { BlockedAddress, HttpError, HumanOnly, providerFor } from './http.ts';
 import { matchListing } from './matching.ts';
 import { detailAdapterFor } from '../sources/index.ts';
 
@@ -39,6 +39,11 @@ export function describeHandler(store: Store, http: HttpClient) {
       store.setStatus(job.id, 'described');
       store.enqueue('score', 'model', job.id);
     } catch (e) {
+      if (e instanceof HumanOnly) {
+        // One refusal speaks for the whole platform, so don't ask again for each remaining job.
+        for (const id of [job.id, ...store.drainLane(t.lane)]) store.setStatus(id, 'needs_description', e.message);
+        return;
+      }
       if (e instanceof HttpError && (e.status === 404 || e.status === 410)) return stop('closed', 'Posting is no longer available');
       if (e instanceof HttpError && e.status < 500 || e instanceof BlockedAddress || (e instanceof Error && /^(No readable|Ashby returned|Workday returned)/.test(e.message)))
         return stop('needs_description', (e as Error).message);

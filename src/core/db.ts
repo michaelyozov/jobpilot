@@ -97,6 +97,10 @@ export class Store {
     this.db.prepare(`UPDATE tasks SET state='pending', attempts=attempts-1 WHERE id=?`).run(t.id);
     this.db.prepare(`UPDATE tasks SET run_at=max(run_at,?) WHERE lane=? AND state='pending'`).run(Math.ceil(until), t.lane);
   }
+  /** Give up on everything still waiting in a lane, and return the jobs affected. */
+  drainLane(lane: string): number[] {
+    return (this.db.prepare(`UPDATE tasks SET state='done' WHERE lane=? AND state='pending' RETURNING job_id`).all(lane) as Row[]).map((r) => r.job_id);
+  }
   /** After a crash, work marked running was not finished. */
   recover(): void { this.db.exec(`UPDATE tasks SET state='pending' WHERE state='running'`); }
   pending(): { kind: string; count: number; nextAt: number }[] {

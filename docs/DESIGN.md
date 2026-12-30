@@ -67,7 +67,7 @@ interface DetailAdapter { id: string; matches(url: URL): boolean; fetch(url: URL
 Detail adapters: Workday, Greenhouse, Lever, Ashby, SmartRecruiters, BambooHR, then a generic adapter that reads the schema.org `JobPosting` data many career sites publish. If none works, the user can paste the description.
 
 ### Polite HTTP client
-Requests are limited per *provider*, not per hostname, because many Workday employers can share one limit. It honors `Retry-After`, backs off exponentially with jitter, and pauses a provider after repeated 429s. Descriptions are cached. After a 429 it also widens its normal spacing for that provider, then narrows it slowly. It refuses LinkedIn, Indeed and Glassdoor outright. It never rotates addresses or disguises itself.
+Requests are limited per *provider*, not per hostname, because many Workday employers can share one limit. It honors `Retry-After`, backs off exponentially with jitter, and pauses a provider after repeated 429s. Descriptions are cached. After a 429 it also widens its normal spacing for that provider, then narrows it slowly. If a site answers with a human-verification challenge, JobPilot treats it as a refusal, stops all requests to that platform for the scan, and asks the user to paste those descriptions. Most Workday sites do this. It refuses LinkedIn, Indeed and Glassdoor outright. It never rotates addresses or disguises itself.
 
 ### Matching
 1. Free deterministic rules: term, location, degree, category, exclusions.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PoliteHttp, RetryLater, HttpError, isPrivateAddress, providerFor } from '../src/core/http.ts';
+import { PoliteHttp, RetryLater, HttpError, HumanOnly, isPrivateAddress, providerFor } from '../src/core/http.ts';
 import { hasWord, jobKey, locationMatches, matchListing } from '../src/core/matching.ts';
 import { Store } from '../src/core/db.ts';
 import { Worker, Permanent } from '../src/core/worker.ts';
@@ -58,6 +58,16 @@ test('429 stops requests until Retry-After, and repeat 429s back off further', a
   await assert.rejects(http.text(u), (e: RetryLater) => e.until === 240_000);
   advance(120_000);
   assert.equal(await http.text(u), 'ok');
+});
+
+test('a human check stops all requests to that platform', async () => {
+  const { http, calls } = client([new Response('', { status: 429, headers: { 'cf-mitigated': 'challenge' } })]);
+  const s = new Store(':memory:'), w = new Worker(s, { describe: describeHandler(s, http) });
+  for (const n of [1, 2, 3]) s.enqueue('describe', 'web:workday', s.upsertJob(listing({ url: `https://a.wd1.myworkdayjobs.com/S/job/T/${n}` })).id);
+  while (w.pump()) await w.idle();
+  assert.equal(calls.length, 1);
+  assert.deepEqual(s.jobs().map((j) => j.status), Array(3).fill('needs_description'));
+  assert.ok(new HumanOnly('x') instanceof Error);
 });
 
 test('the pace slows after a 429', async () => {
