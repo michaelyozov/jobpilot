@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import type { App } from './core/app.ts';
 import { autostartAvailable, autostartOn, setAutostart } from './core/autostart.ts';
+import { locationFit } from './core/matching.ts';
 import { isStage } from './core/tracker.ts';
 import type { JobStatus } from './core/types.ts';
 import { normalizeProfile } from './resume/profile.ts';
@@ -37,7 +38,7 @@ export function createApi(app: App, token = randomBytes(24).toString('base64url'
       case 'POST /api/import': return send(res, await importResume(app.model, app.settings.tailorModel, await resumeText(new Uint8Array(await body(req)))));
       case 'PUT /api/settings': app.saveSettings(await json(req)); return send(res, app.settings);
       case 'POST /api/scan': app.scan().catch(() => {}); return send(res, { ok: true }, 202);
-      case 'GET /api/jobs': return send(res, app.store.jobs().map(({ description: _, ...j }) => ({ ...j, ...(({ score, estimate, appliedAt }) => ({ score, estimate, appliedAt }))(app.record(j.id)) })));
+      case 'GET /api/jobs': { const { search } = app.settings; return send(res, app.store.jobs().map(({ description: _, ...j }) => ({ ...j, placeUnclear: locationFit(j.locations, search) === 'unknown', ...(({ score, estimate, appliedAt }) => ({ score, estimate, appliedAt }))(app.record(j.id)) }))); }
       case 'GET /api/jobs/:id': return send(res, { ...job, ...app.record(id), tailoring: work('tailor'), fill: app.fills.get(id) ?? null });
       case 'GET /api/jobs/:id/resume.pdf': {
         const pdf = app.pdf(id); if (!pdf) throw new Bad('No resume yet', 404);

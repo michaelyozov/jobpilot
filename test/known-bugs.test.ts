@@ -30,7 +30,7 @@ test('one broken company board does not lose the other boards', async () => {
   assert.equal(result.errors.length, 1, 'the broken board is still reported');
 });
 
-test('places understand provinces, regions and remote', { todo: 'bug 3' }, () => {
+test('places understand provinces, regions and remote', () => {
   const at = (location: string, places: string[], remoteCountry: string | null = null) => locationMatches(location, { places, remoteCountry });
   assert.ok(at('Toronto, ON, Canada', ['Ontario']), 'Ontario includes Toronto');
   assert.ok(at('Markham, ON, Canada', ['GTA']), 'GTA includes Markham');

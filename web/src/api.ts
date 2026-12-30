@@ -6,7 +6,7 @@ import type { EmailStatus, SavedResume, Settings } from '../../src/core/app.ts';
 import type { Assessment, Profile } from '../../src/resume/profile.ts';
 
 export type { Answers, Profile, Settings };
-export type JobRow = Omit<Job, 'description'> & { score: number | null; estimate: number | null; appliedAt: number | null };
+export type JobRow = Omit<Job, 'description'> & { placeUnclear: boolean; score: number | null; estimate: number | null; appliedAt: number | null };
 export type JobFull = Job & { score: number | null; estimate: number | null; appliedAt: number | null; assessment: Assessment | null; resume: SavedResume | null; tailoring: boolean; fill: FillResult | null };
 export interface State { profile: Profile | null; settings: Settings; scanning: boolean; email: EmailStatus | null; checkingEmail: boolean; answers: Answers; autostart: boolean | null; lastScan: { at: number; matched: number; added: number; errors: string[] } | null; pending: { kind: string; count: number; nextAt: number }[] }
 

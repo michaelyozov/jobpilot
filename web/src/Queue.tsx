@@ -21,7 +21,7 @@ export function Queue({ jobs, onChange }: { jobs: JobRow[]; onChange: () => Prom
         {<select aria-label="Show" value={view} onChange={(e) => setView(Number(e.target.value))}>{VIEWS.map(([l, f], i) => <option key={l} value={i}>{l} ({jobs.filter(f).length})</option>)}</select>}
       </div>
       {!rows.length && <p className="muted pad">No jobs here yet. Scan for jobs, or widen your search settings.</p>}
-      <ul>{rows.map((j) => <li key={j.id}><button className="job" aria-current={current?.id === j.id} onClick={() => setId(j.id)}><Score n={j.score} guess={j.estimate} /><span><b>{j.title}</b><span>{j.company}</span><small className="muted">{STATUS[j.status]}{j.locations[0] && ` · ${j.locations[0]}`}</small></span></button></li>)}</ul>
+      <ul>{rows.map((j) => <li key={j.id}><button className="job" aria-current={current?.id === j.id} onClick={() => setId(j.id)}><Score n={j.score} guess={j.estimate} /><span><b>{j.title}</b><span>{j.company}</span><small className="muted">{STATUS[j.status]}{j.locations[0] && ` · ${j.locations[0]}`}{j.placeUnclear && ' · check the location'}</small></span></button></li>)}</ul>
     </section>
     {current && <Detail key={current.id} row={current} onChange={onChange} />}
   </div>;
