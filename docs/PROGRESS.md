@@ -24,7 +24,7 @@ The app is now Inbox: Jobs, Applied, Me and a short first run. All 14 annoyances
 | Save a description from a page only people can open | 2 clicks and the copy |
 | Good job to finished resume | 1 click |
 | Resume file to first list | 3 questions. In one live run, jobs showed 7 seconds after the file was chosen |
-| Logos on real postings | 62 of 104 companies |
+| Logos on real postings | 62 of 106 companies, covering 216 of 324 jobs |
 
 A live run with an invented resume found 324 Ontario jobs with no errors. It also showed four problems the tests had missed: the list moved while new jobs arrived, logos and guesses started late, guesses waited behind ratings, and weak matches sat at the top when they closed soon. All four are fixed and tested.
 

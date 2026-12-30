@@ -31,8 +31,9 @@ export function Jobs({ jobs, ui, act, scanning, name }: { jobs: JobRow[]; ui: Jo
     if (old.first || old.id !== ui.id || old.find !== ui.find || old.view !== ui.view) return reveal(ui.id);
     if (old.items === items) return;
     const now = new Map(items.map((x, i) => [x.head === undefined ? x.job.id : -1, i])), before = slice(old.items, 0, 0), y = ui.top;
-    const seen = old.items.flatMap((x, i) => x.head === undefined && now.has(x.job.id) && before.topOf(i) >= y && before.topOf(i) < y + e.clientHeight ? [{ id: x.job.id, y: before.topOf(i) }] : []);
-    const hold = seen.find((x) => x.id === ui.id) ?? seen[0]; if (hold && y > 0) e.scrollTop = y + s.topOf(now.get(hold.id)!) - hold.y;
+    const seen = old.items.flatMap((x, i) => x.head === undefined && now.has(x.job.id) && before.topOf(i) >= y && before.topOf(i) < y + e.clientHeight ? [s.topOf(now.get(x.job.id)!) - before.topOf(i)] : []).sort((a, b) => a - b);
+    // Follow what most of the visible jobs did, so one that was sorted elsewhere doesn't take the list with it.
+    if (seen.length && y > 0) e.scrollTop = y + seen[seen.length >> 1]!;
   }, [ui.id, items]);
 
   const pick = (id: number | undefined) => { if (id !== undefined) set({ id }); };

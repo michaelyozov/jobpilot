@@ -19,7 +19,7 @@ A list of 3,000 jobs would be slow if every row was drawn. Row heights are known
 scroll position -> search the running heights -> first and last visible row -> draw those plus 6 on each side
 ```
 
-The trickiest part was new jobs arriving while you scroll. The app remembers one job on your screen and how high it was, then scrolls so it stays there. The tests missed this at first. Running the real app showed it.
+The trickiest part was new jobs arriving while you scroll. The app checks how far most of the visible jobs moved and scrolls by the same amount, so they stay put. Following a single job doesn't work: if that one gets re-sorted, the whole list goes with it. The tests missed this at first. Running the real app showed it.
 
 ## Checking claims
 

@@ -155,5 +155,7 @@ test('new jobs arriving in the background never move the list under him', async 
   const top = () => page.evaluate(() => { const s = document.querySelector('.scroll')!.getBoundingClientRect(); const r = [...document.querySelectorAll('.row')].map((e) => ({ id: (e as HTMLElement).dataset.id, y: e.getBoundingClientRect().top - s.top })).filter((x) => x.y >= 0).sort((a, b) => a.y - b.y)[0]!; return `${r.id} ${Math.round(r.y)}`; });
   await scroll.evaluate((e) => e.scrollTo(0, 1500)); await page.waitForTimeout(100); const before = await top();
   for (let i = 100; i < 106; i++) rated(i, 95); await page.locator('.tabs', { hasText: '86' }).waitFor();
-  assert.equal(await top(), before, 'the same job is at the same height'); assert.equal(await title(page), open, 'the open job stays open'); assert.equal(app.store.jobs().length, 86);
+  assert.equal(await top(), before, 'the same job is at the same height');
+  app.store.db.prepare('UPDATE jobs SET score=99 WHERE id=?').run(Number(before.split(' ')[0])); await until(async () => !(await top()).startsWith(before.split(' ')[0]!), 'the top job moves away');
+  const moved = await scroll.evaluate((e) => e.scrollTop); assert.ok(moved > 1000 && moved < 2200, `the list does not chase a job that was sorted elsewhere (${moved})`); assert.equal(await title(page), open, 'the open job stays open'); assert.equal(app.store.jobs().length, 86);
 });
