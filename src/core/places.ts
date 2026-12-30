@@ -66,7 +66,7 @@ export function parsePlace(text: string): Place {
 
 export type Fit = 'yes' | 'no' | 'unknown';
 
-function fitsPlace(loc: Place, text: string, wanted: string): Fit {
+function fitsPlace(loc: Place, text: string, wanted: string, inCanada: boolean): Fit {
   const set = REGIONS[clean(wanted).toLowerCase()];
   if (set) {
     if (loc.region && loc.region !== set.province || loc.country && loc.country !== 'Canada') return 'no';
@@ -74,6 +74,7 @@ function fitsPlace(loc: Place, text: string, wanted: string): Fit {
     return loc.names.some((n) => !provinceNames.has(n)) ? 'no' : 'unknown';
   }
   const want = parsePlace(wanted), city = want.names.find((n) => !provinceNames.has(n) || !want.region);
+  if (inCanada && city && !want.country && cityProvince.has(city)) { want.country = 'Canada'; want.region = cityProvince.get(city)!; }
   if (want.country && loc.country && want.country !== loc.country) return 'no';
   if (want.region && loc.region && want.region !== loc.region) return 'no';
   if (city) {
@@ -87,7 +88,10 @@ function fitsPlace(loc: Place, text: string, wanted: string): Fit {
 
 /** Yes, no, or unknown when the text is too vague to tell, such as "Canada" or "Multiple locations". */
 export function placeFit(text: string, c: { places: string[]; remoteCountry: string | null }): Fit {
-  const loc = parsePlace(text), fits = c.places.map((p) => fitsPlace(loc, text, p));
+  const loc = parsePlace(text);
+  // Aurora is in Ontario, Illinois and Colorado. The rest of the search says which one is meant.
+  const inCanada = [...c.places, c.remoteCountry ?? ''].some((p) => REGIONS[clean(p).toLowerCase()] || parsePlace(p).country === 'Canada');
+  const fits = c.places.map((p) => fitsPlace(loc, text, p, inCanada));
   if (loc.remote && c.remoteCountry !== null) {
     const home = parsePlace(c.remoteCountry).country ?? c.remoteCountry;
     fits.push(loc.country ? (loc.country.toLowerCase() === home.toLowerCase() ? 'yes' : 'no') : loc.names.length ? 'no' : 'unknown');

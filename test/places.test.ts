@@ -32,3 +32,11 @@ test('a job with a vague location is kept, and one clear match is enough', () =>
   assert.equal(locationFit([], c), 'unknown');
   assert.equal(locationFit(['New York, NY'], { places: [], remoteCountry: null }), 'yes');
 });
+
+test('a city name shared with other countries is read using the rest of the search', () => {
+  const gta = { places: ['Toronto', 'Aurora', 'Milton'], remoteCountry: 'Canada' };
+
+  assert.deepEqual(['Aurora, ON', 'Aurora, IL', 'Aurora, CO', 'United States', 'Remote in USA', 'LA', 'United Kingdom', 'Canada'].map((l) => placeFit(l, gta)), ['yes', 'no', 'no', 'no', 'no', 'no', 'no', 'unknown']);
+  assert.equal(placeFit('London, UK', { places: ['London'], remoteCountry: null }), 'yes', 'with no other clue, London can be either one');
+  assert.equal(placeFit('London, UK', { places: ['London', 'Ottawa'], remoteCountry: null }), 'no');
+});
