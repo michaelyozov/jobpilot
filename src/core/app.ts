@@ -49,7 +49,7 @@ export function checkSettings(v: any): Settings {
     search: { kinds: strings(q.kinds, 'job types').filter((k) => k === 'internship' || k === 'full_time') as SearchConfig['kinds'], terms: strings(q.terms, 'terms'), places: strings(q.places, 'places'),
       remoteCountry: typeof q.remoteCountry === 'string' && q.remoteCountry.trim() ? q.remoteCountry.trim().slice(0, 60) : null, lengths: Array.isArray(q.lengths) ? WORK_LENGTHS.filter((n) => q.lengths.includes(n)) : [], categories: strings(q.categories, 'fields'), degrees: strings(q.degrees, 'degrees'),
       titleKeywords: strings(q.titleKeywords, 'keywords'), excludeCompanies: strings(q.excludeCompanies, 'companies'), excludeTitleWords: strings(q.excludeTitleWords, 'title words'), boards },
-    scoreModel: model(v.scoreModel), tailorModel: model(v.tailorModel), autoTailorScore: int(v.autoTailorScore, 100, 'Auto-tailor score'), dailyTailorLimit: int(v.dailyTailorLimit, 200, 'Daily limit'),
+    scoreModel: model(v.scoreModel), tailorModel: model(v.tailorModel), autoTailorScore: int(v.autoTailorScore, 100, 'The match level'), dailyTailorLimit: int(v.dailyTailorLimit, 200, 'Daily limit'),
   };
 }
 
@@ -153,7 +153,7 @@ export class App {
   /** Fill the form for a job in a visible browser window. The user checks it and submits. */
   async fill(id: number): Promise<FillResult> {
     const j = this.store.job(id)!, { resume } = this.record(id), pdf = this.pdf(id);
-    if (!resume || !pdf || !this.profile) throw new Error('Tailor a resume for this job first');
+    if (!resume || !pdf || !this.profile) throw new Error('Make a resume for this job first');
     if (!/^https:/.test(j.url)) throw new Error('This job has no application link');
     const r = await this.#forms.fill(id, { url: j.url, profile: this.profile, answers: this.answers, locations: j.locations, resume: { name: `${formName(this.profile.contact.name).replace(/[^\p{L}\p{N}]+/gu, '_')}_Resume.pdf`, buffer: pdf } });
     this.fills.set(id, r); return r;
