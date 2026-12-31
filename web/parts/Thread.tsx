@@ -127,8 +127,8 @@ function draw(root: HTMLElement, links: Link[], lit: string | null | undefined):
         `run ${name}`,
       ]);
     } else if (on) {
-      // One is under the other, as on a phone: run down the edge beside both.
-      const x = Math.max(5, Math.min(...a.map((r) => r.l), ...b.map((r) => r.l)) - 15);
+      // One is under the other, as on a phone: run down beside both paragraphs, not through their first letters.
+      const x = Math.max(5, Math.min(block(from).getBoundingClientRect().left - box.left, start.l) - 15);
       out.push([
         path([
           [last.r, last.y],

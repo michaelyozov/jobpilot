@@ -172,10 +172,10 @@ export function ReasonNote({
         <p className="said">
           <span data-end={id}>{told.said}</span>
         </p>
-        <p className="state have">
-          <Shape of="have" />
+        <p className={r.answer === 'no' ? 'state no' : 'state have'}>
+          <Shape of={r.answer === 'no' ? 'no' : 'have'} />
           <span>
-            <b>{told.was ? 'Saved.' : 'Saving'}</b>{' '}
+            <b>{r.answer === 'no' ? 'Doesn’t fit.' : told.was ? 'Saved.' : 'Saving'}</b>{' '}
             {told.was && (
               <button className="link" onClick={() => again(r)}>
                 Change
@@ -299,12 +299,14 @@ function clause(r: Reason): [before: string, name: string] {
 }
 const topic = (r: Reason) =>
   (r.kind === 'place'
-    ? 'the place, '
+    ? r.name === 'Canada'
+      ? 'where in '
+      : 'working in '
     : r.kind === 'length'
       ? 'the length, '
       : r.kind === 'dates' && /\d{4}$/.test(r.name) && !/^grad/.test(r.name)
         ? 'the dates, '
-        : '') + curly(r.name);
+        : '') + curly(r.name).replace(/^work in /, '');
 /** The line above the job that answers "can I take this one?". Every reason leads to its sentence. */
 export function Headline({ job, me, go }: { job: Job | JobCard; me: Me; go: (end: string) => void }) {
   const v = job.verdict,
@@ -314,10 +316,10 @@ export function Headline({ job, me, go }: { job: Job | JobCard; me: Me; go: (end
         {say}
       </button>
     ),
-    joined = (parts: [string, Reason, string][]) =>
+    joined = (parts: [string, Reason, string][], more: number) =>
       parts.map(([before, r, say], i) => (
         <Fragment key={slug(r)}>
-          {i > 0 && (i === parts.length - 1 ? ' and ' : ', ')}
+          {i > 0 && (i === parts.length - 1 && !more ? ' and ' : ', ')}
           {before}
           {link(r, say)}
         </Fragment>
@@ -348,8 +350,9 @@ export function Headline({ job, me, go }: { job: Job | JobCard; me: Me; go: (end
             last = before;
             return [same ? '' : before, r, name];
           }),
+          no.length - shown.length,
         )}
-        {no.length > 3 && `, and ${no.length - 3} more`}
+        {no.length > 3 && ` and ${no.length - 3} more`}
       </>
     );
   } else if (full && full.detail !== 'read')
@@ -364,8 +367,12 @@ export function Headline({ job, me, go }: { job: Job | JobCard; me: Me; go: (end
       shown = ask.slice(0, 3);
     body = ask.length ? (
       <>
-        <b>{COUNT[ask.length] ?? `${ask.length} things`} to check:</b> {joined(shown.map((r) => ['', r, topic(r)]))}
-        {ask.length > 3 && `, and ${ask.length - 3} more`}
+        <b>{COUNT[ask.length] ?? `${ask.length} things`} to check:</b>{' '}
+        {joined(
+          shown.map((r) => ['', r, topic(r)]),
+          ask.length - shown.length,
+        )}
+        {ask.length > 3 && ` and ${ask.length - 3} more`}
       </>
     ) : (
       <b>Read the post first.</b>

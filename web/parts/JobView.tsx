@@ -19,7 +19,7 @@ import {
   type Reason,
 } from './Match.tsx';
 import { Threads, type Link } from './Thread.tsx';
-import { ReasonNote, useAnswer, type Told } from './Verdict.tsx';
+import { questionFor, ReasonNote, useAnswer, type Told } from './Verdict.tsx';
 import '../theme/job.css';
 
 const FACTS = [
@@ -156,6 +156,13 @@ export function JobView({
   const note = (r: Reason) => (
     <ReasonNote key={slug(r)} reason={r} job={j.id} me={setup} told={told[slug(r)]} answer={answer} again={again} />
   );
+  /** "Proficient in French and English" is two reasons and one question. The second one points at the first. */
+  const asks = (r: Reason) => (setup && r.answer === 'ask' && !told[slug(r)] ? questionFor(r, setup)?.ask : undefined),
+    leader = (r: Reason, all: Reason[]) => {
+      const q = asks(r);
+      return (q && all.find((x) => asks(x) === q)) || r;
+    },
+    notes = (all: Reason[]) => all.filter((r) => leader(r, all) === r).map(note);
 
   const first = p.reasons[0],
     lit =
@@ -167,8 +174,8 @@ export function JobView({
       setOpen(null);
       light(end);
     };
-  const state = (r: Reason): Link['state'] => (told[slug(r)] ? 'solid' : r.answer === 'no' ? 'broken' : 'loose'),
-    ties = (r: Reason): Link => ({ from: slug(r), to: `note ${slug(r)}`, state: state(r) }),
+  const state = (r: Reason): Link['state'] => (r.answer === 'no' ? 'broken' : told[slug(r)] ? 'solid' : 'loose'),
+    ties = (r: Reason, all = [r]): Link => ({ from: slug(r), to: `note ${slug(leader(r, all))}`, state: state(r) }),
     links: Link[] = !me
       ? open
         ? [{ from: open, to: `${open} source`, state: 'solid' }]
@@ -176,8 +183,8 @@ export function JobView({
       : [
           ...(open ? [{ from: open, to: `${open} source`, state: 'solid' } as const] : []),
           ...p.facts.map((f) => ties(f.reason)),
-          ...p.own.map(ties),
-          ...p.rows.flatMap((r) => [...r.reasons.map(ties), ...rowLinks(r)]),
+          ...p.own.flatMap((o) => o.reasons.map((r) => ties(r, o.reasons))),
+          ...p.rows.flatMap((r) => [...r.reasons.map((x) => ties(x, r.reasons)), ...rowLinks(r)]),
         ];
 
   const docs = j.facts.documents.length
@@ -214,7 +221,7 @@ export function JobView({
           note={`note-${r.i}`}
           yours={
             <>
-              {r.reasons.map(note)}
+              {notes(r.reasons)}
               <RowNote row={r.row} i={r.i} job={j.id} asked={r.reasons.length > 0} />
             </>
           }
@@ -334,27 +341,25 @@ export function JobView({
               <h2 id="decides">What decides it</h2>
             </Beside>
             <ul>
-              {p.own.map((r) => (
+              {p.own.map((o, i) => (
                 <Beside
                   as="li"
-                  key={slug(r)}
+                  key={o.quote}
                   className="need"
-                  lights={slug(r)}
-                  note={`note ${slug(r)}`.replace(/\W+/g, '-')}
-                  yours={note(r)}
+                  lights={slug(o.reasons[0]!)}
+                  note={`own-${i}`}
+                  yours={notes(o.reasons)}
                 >
                   <p>
                     <Marked
-                      text={r.quote}
+                      text={o.quote}
                       stop={lit}
-                      marks={[
-                        {
-                          id: slug(r),
-                          spans: [wordsOf(r.quote, r)],
-                          note: `note ${slug(r)}`.replace(/\W+/g, '-'),
-                          ask: r.answer === 'ask' && !told[slug(r)],
-                        },
-                      ]}
+                      marks={o.reasons.map((r) => ({
+                        id: slug(r),
+                        spans: [wordsOf(o.quote, r)],
+                        note: `own-${i}`,
+                        ask: r.answer === 'ask' && !told[slug(r)],
+                      }))}
                     />
                   </p>
                 </Beside>

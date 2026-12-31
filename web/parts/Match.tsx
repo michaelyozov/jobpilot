@@ -60,6 +60,22 @@ function limits(t: string) {
   }
   return all;
 }
+/**
+ * Reads a job's sentences before it is opened, one at a time while nothing else is happening. The first use of each
+ * rule takes about a tenth of a second, and a key press shouldn't be what waits for it.
+ */
+export function readAhead(job: Job) {
+  const left = [...(job.rows ?? []).map((r) => r.text), ...(job.verdict?.reasons ?? []).map((r) => r.quote)],
+    idle = (then: () => void) =>
+      typeof requestIdleCallback === 'function' ? requestIdleCallback(then) : setTimeout(then, 50);
+  const next = () => {
+    const t = left.shift();
+    if (t === undefined) return;
+    limits(t);
+    idle(next);
+  };
+  idle(next);
+}
 /** The words in a sentence that a reason is about. */
 export function wordsOf(quote: string, r: Pick<Reason, 'kind' | 'name'>): Span {
   const all = limits(quote),
@@ -130,8 +146,8 @@ export interface Plan {
   reasons: Reason[];
   /** Reasons that only the job list gives, next to the fact they are about. */
   facts: { key: FactKey; reason: Reason }[];
-  /** Reasons with a sentence that isn't one of the requirements. */
-  own: Reason[];
+  /** Sentences that aren't one of the requirements, each with every reason it holds. */
+  own: { quote: string; reasons: Reason[] }[];
   rows: { row: Row; i: number; reasons: Reason[] }[];
   judge: Row[];
 }
@@ -142,7 +158,7 @@ export function plan(job: Job, kept: Reason[] = []): Plan {
     all = [...reasons, ...kept.filter((k) => !reasons.some((r) => slug(r) === slug(k)))],
     rows = (job.rows ?? []).map((row, i) => ({ row, i, reasons: [] as Reason[] })),
     facts: Plan['facts'] = [],
-    own: Reason[] = [];
+    own: Plan['own'] = [];
   for (const r of all) {
     if (/^Listed (?:as|in) /.test(r.quote)) {
       facts.push({ key: r.kind === 'place' ? 'place' : r.kind === 'length' ? 'length' : 'term', reason: r });
@@ -151,7 +167,11 @@ export function plan(job: Job, kept: Reason[] = []): Plan {
     const q = flat(r.quote),
       at = rows.find(({ row }) => flat(row.text).includes(q)) ?? rows.find(({ row }) => q.includes(flat(row.text)));
     if (at) at.reasons.push(r);
-    else own.push(r);
+    else {
+      const same = own.find((o) => o.quote === r.quote);
+      if (same) same.reasons.push(r);
+      else own.push({ quote: r.quote, reasons: [r] });
+    }
   }
   const shown = rows.filter((x) => x.row.state !== 'judge' || x.reasons.length);
   return {

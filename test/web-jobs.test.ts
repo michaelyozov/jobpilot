@@ -236,6 +236,15 @@ test('a thread runs from the words in the post to the line that proves them, and
       `still on the words at ${width}: ${await apart()}`,
     );
   }
+  // Even when the words are in the middle of a line, the thread goes down beside the paragraph.
+  assert.ok(
+    await p.evaluate(() => {
+      const run = document.querySelector('.threads .run.lit')!.getBoundingClientRect(),
+        text = document.querySelector('.words[data-end="row 1"]')!.closest('p')!.getBoundingClientRect();
+      return run.left < text.left - 4;
+    }),
+    'beside the text on a phone, not through it',
+  );
   assert.equal(await p.locator('.threads').getAttribute('aria-hidden'), 'true');
   assert.equal(await p.locator('.threads .go').count(), 0, 'nothing is drawn slowly when less motion is asked for');
   assert.deepEqual(s.problems, []);

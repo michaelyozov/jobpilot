@@ -21,7 +21,7 @@ import { Bar, useMe } from './Bar.tsx';
 import { Filters, KEYS, type Query } from './Filters.tsx';
 import { JobView, JobWait } from './JobView.tsx';
 import { leave, Logo, tint } from './Logo.tsx';
-import { slug } from './Match.tsx';
+import { readAhead, slug } from './Match.tsx';
 import { useSay } from './Providers.tsx';
 import { Headline, questionFor, short } from './Verdict.tsx';
 
@@ -263,7 +263,7 @@ export function Jobs({
   useEffect(() => {
     if (!full) return;
     for (const r of [rows[at + 1], rows[at + 2], rows[at - 1]])
-      if (r) void client.prefetchQuery({ ...getJob(r.id), staleTime: 60_000 });
+      if (r) void client.fetchQuery({ ...getJob(r.id), staleTime: 60_000 }).then(readAhead, () => {});
   }, [full?.id, at]);
 
   const [lit, setLit] = useState<{ job: number | null; end: string } | null>(null),
