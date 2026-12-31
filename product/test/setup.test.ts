@@ -398,3 +398,18 @@ test('new pay is a change, with the old and the new one', async (t) => {
     JSON.stringify(changes),
   );
 });
+test('a job listed outside my places says so, and one with an unclear place is never ruled out', async (t) => {
+  const e = await engine(t),
+    a = await e.person('ana');
+  await e.scan([
+    listing(1, { locations: ['Edmonton, AB, Canada'] }),
+    listing(2, { locations: ['Canada'] }),
+    listing(3, { locations: ['Edmonton, AB, Canada', 'Toronto, ON, Canada'] }),
+  ]);
+  for (const id of [1, 2, 3]) await takeDetail(e.db, id, PLAIN, e.now());
+  await save(a, { ...NOTHING_SAID, places: ['Ontario'] });
+  const one = (await a('GET', '/jobs/1')).data.verdict;
+  assert.equal(one.answer, 'cannot');
+  assert.match(one.reasons[0].quote, /^Listed in .*Edmonton/);
+  for (const id of [2, 3]) assert.notEqual((await a('GET', `/jobs/${id}`)).data.verdict.answer, 'cannot', String(id));
+});

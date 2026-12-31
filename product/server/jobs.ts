@@ -5,8 +5,8 @@ import { daysSince } from './days.ts';
 import { compete } from './competition.ts';
 import type { Db } from './db.ts';
 import type { Facts } from './facts.ts';
-import { canTake } from './eligible.ts';
-import { matcher, tally, type Row } from './match.ts';
+import { taker } from './eligible.ts';
+import { forOrder, matcher, tally, type Row } from './match.ts';
 import { NOTHING_SAID, type Setup, type Verdict } from './setup.ts';
 import type { z } from '@hono/zod-openapi';
 import type { Card, Job, JobQuery, Stage } from './schemas.ts';
@@ -41,7 +41,7 @@ export interface Viewer {
   /** The same, without their right to work in Canada. That may never change the order of jobs. */
   rank: ((r: Requirement[]) => Row[]) | null;
   /** Whether this person can take a job. Null until they have told us something. */
-  take: ((l: Pick<Line, 'title' | 'description' | 'locations' | 'facts'>) => Verdict) | null;
+  take: ((l: Line) => Verdict) | null;
   stages: Map<number, StageName>;
 }
 export const nobody: Viewer = { match: null, rank: null, take: null, stages: new Map() };
@@ -49,11 +49,13 @@ export async function viewer(db: Db, person: string, now: Date): Promise<Viewer>
   return db.as(person, async (q) => {
     const p = (await q<{ profile: Profile }>('SELECT profile FROM profiles'))[0]?.profile;
     const said = (await q<{ setup: Setup }>('SELECT setup FROM setups'))[0]?.setup,
-      setup = said ?? NOTHING_SAID;
+      setup = said ?? NOTHING_SAID,
+      told = Object.values(setup).some((x) => (Array.isArray(x) ? x.length : x !== null)),
+      judge = taker(setup, p ?? null, now);
     return {
       match: p ? matcher(p, setup, now) : null,
-      rank: p ? matcher(p, { ...setup, status: null }, now) : null,
-      take: p || said ? (l) => canTake(l, setup, p ?? null, now) : null,
+      rank: p ? matcher(p, forOrder(setup), now) : null,
+      take: p || told ? (l) => elsewhere(l, setup.places, judge(l)) : null,
       stages: new Map(
         (await q<{ job_id: number; stage: StageName }>('SELECT job_id, stage FROM applications')).map((r) => [
           r.job_id,
@@ -62,6 +64,20 @@ export async function viewer(db: Db, person: string, now: Date): Promise<Viewer>
       ),
     };
   });
+}
+/** The place a job is listed in counts too, even when no sentence in the post names it. */
+function elsewhere(l: Line, places: string[], v: Verdict): Verdict {
+  const fits =
+    !places.length || !l.areas.length || places.some((p) => l.areas.includes(p) || l.areas.includes(`?${p}`));
+  if (fits || v.reasons.some((r) => r.kind === 'place' && r.answer === 'no')) return v;
+  const where = l.locations.join(' or ');
+  return {
+    answer: 'cannot',
+    reasons: [
+      { kind: 'place', name: `work in ${where}`, answer: 'no', quote: `Listed in ${where}` },
+      ...v.reasons.filter((r) => r.kind !== 'place'),
+    ],
+  };
 }
 /** A post nobody has read can still rule a person out by its title, but it can never say yes. */
 function verdict(l: Line, v: Viewer): Verdict | null {
