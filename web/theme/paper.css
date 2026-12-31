@@ -663,3 +663,75 @@
     min-height: 40px;
   }
 }
+
+/* Proof someone attached to a line, and the form for more */
+.line-note > .button,
+.attached {
+  margin-top: var(--s2);
+}
+.attach {
+  scroll-margin: 140px 0 var(--s6);
+}
+.attached {
+  width: 100%;
+}
+.attached li > p {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.attached li > p:first-child {
+  font-weight: 600;
+}
+.attached a {
+  text-decoration: none;
+}
+.attached a:hover {
+  text-decoration: underline;
+}
+.attach {
+  display: grid;
+  justify-items: start;
+  gap: var(--s3);
+  width: 100%;
+  padding: var(--s3) 0;
+}
+.attach .field {
+  width: 100%;
+}
+.attach .field small {
+  color: var(--ink2);
+  font-weight: 400;
+}
+.agreed {
+  display: flex;
+  align-items: start;
+  gap: var(--s2);
+  font-weight: 600;
+}
+.agreed input,
+.share-pick input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+.fits-any {
+  display: grid;
+  gap: var(--s1);
+}
+.fits-any .said {
+  color: var(--ink2);
+}
+@media (max-width: 820px) {
+  .attach {
+    scroll-margin-bottom: 160px;
+  }
+  .attach :is(input:not([type='checkbox']), select),
+  .agreed {
+    min-height: 44px;
+  }
+  .agreed {
+    align-items: center;
+  }
+}

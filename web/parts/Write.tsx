@@ -1,33 +1,39 @@
 'use client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { api, take, type Job, type Me, type MyLetter, type MyResume, type Profile } from '../lib/api.ts';
 import { Bar } from './Bar.tsx';
-import { BackTo, deskColor } from './Desk.tsx';
+import { BackTo, deskColor, Tabs, type View } from './Desk.tsx';
 import { LetterPage } from './LetterPage.tsx';
+import type { MyProof } from './MyProof.tsx';
 import { Wait } from './Resume.tsx';
 import { ResumePage } from './ResumePage.tsx';
+import { SharePage, type MyShare } from './SharePage.tsx';
 
 /** One page for one job, edited on the page itself. */
 export function Write({
   job,
   me,
-  letter: isLetter,
+  view,
   resume: r0,
   first,
   profile,
   today,
+  proofs,
+  share,
 }: {
   job: Job;
   me: Me;
-  letter: boolean;
+  view: View;
   resume: MyResume | null;
   first: MyLetter | null;
   profile: Profile;
   today: string;
+  proofs?: MyProof[] | undefined;
+  share?: MyShare | undefined;
 }) {
   const client = useQueryClient(),
+    isLetter = view === 'letter',
     id = String(job.id),
     key = [isLetter ? 'letter' : 'resume', id],
     what = isLetter ? 'cover letter' : 'resume';
@@ -85,12 +91,22 @@ export function Write({
         {ready ? (
           <>
             {problem}
-            {'resume' in d ? (
-              <ResumePage key={`r${d.work?.startedAt}`} r={d.resume!} job={job} who={who} again={again} />
+            {view === 'proof' && 'resume' in d ? (
+              <SharePage r={d.resume!} job={job} proofs={proofs} share={share} />
+            ) : 'resume' in d ? (
+              <ResumePage
+                key={`r${d.work?.startedAt}`}
+                r={d.resume!}
+                job={job}
+                who={who}
+                proofs={proofs}
+                again={again}
+              />
             ) : (
               <LetterPage
                 key={`l${d.work?.startedAt}`}
                 l={d.letter!}
+                swap={d.swap}
                 job={job}
                 who={who}
                 profile={profile}
@@ -102,14 +118,7 @@ export function Write({
         ) : (
           <div className="desk-start">
             <BackTo job={job} />
-            <nav className="sheet-tabs" aria-label="What to write">
-              <Link href={`/write/${id}`} aria-current={!isLetter ? 'page' : undefined}>
-                Resume
-              </Link>
-              <Link href={`/write/${id}?letter=1`} aria-current={isLetter ? 'page' : undefined}>
-                Cover letter
-              </Link>
-            </nav>
+            <Tabs id={job.id} on={view} />
             <div className="blank-page">
               <h1>{isLetter ? `A letter to ${job.company}` : `One page for ${job.company}`}</h1>
               {problem}
@@ -118,9 +127,11 @@ export function Write({
               ) : (
                 <>
                   <p>
-                    {isLetter
-                      ? 'Short, and every claim points to a line on your resume.'
-                      : 'Made only from your own resume. Then change any word, right on the page.'}
+                    {view === 'proof'
+                      ? 'The proof page shows lines from your resume, so write that first.'
+                      : isLetter
+                        ? 'Short, and every claim points to a line on your resume.'
+                        : 'Made only from your own resume. Then change any word, right on the page.'}
                   </p>
                   <button
                     className="button main-action big"

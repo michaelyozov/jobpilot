@@ -18,6 +18,7 @@ import {
   type Sheet,
 } from './claims.ts';
 import { ChangeIt, Desk, leftBehind, onPaper, Spot, useAutosave, useSettled, Words, type Mark } from './Desk.tsx';
+import { LineProof, useProofs, type MyProof } from './MyProof.tsx';
 import { useSay } from './Providers.tsx';
 import type { Link as Thread } from './Thread.tsx';
 
@@ -60,11 +61,13 @@ export function ResumePage({
   r,
   job,
   who,
+  proofs,
   again,
 }: {
   r: Resume;
   job: Job;
   who: string;
+  proofs?: MyProof[] | undefined;
   again: (s: { flush: () => Promise<unknown>; drop: () => void }) => ReactNode;
 }) {
   const id = String(job.id),
@@ -72,6 +75,7 @@ export function ResumePage({
     p = r.profile,
     client = useQueryClient(),
     say = useSay(),
+    mine = useProofs(id, proofs),
     [saved] = useState(() => toSheet(r.draft)),
     [s, set] = useState<Sheet>(() => leftBehind<Sheet>(key) ?? saved),
     [cut, setCut] = useState(r.cut),
@@ -101,7 +105,11 @@ export function ResumePage({
     lines = [...s.projects, ...s.experience].flatMap((e) => e.bullets),
     facts = new Map(entries.flatMap((e) => e.bullets.map((b) => [b.id, b.text] as const))),
     fromOf = (b: Line) => b.sources.map((x) => facts.get(x)).filter((x): x is string => !!x),
-    mine = (b: Line) => fromOf(b).join('. ') === b.text;
+    asIs = (b: Line) => fromOf(b).join('. ') === b.text,
+    proofOf = (k: string) => {
+      const b = lines.find((l) => l.key === k);
+      return b ? mine.all.filter((x) => b.sources.includes(x.fact)) : [];
+    };
   const settled = useSettled(s),
     now = useMemo(() => pastFacts(s, p), [s, p]),
     then = useMemo(() => pastFacts(settled, p), [settled, p]),
@@ -119,7 +127,7 @@ export function ResumePage({
       : [
           ...(newSummary && !read.has(s.summary) && !typed.has('summary') ? ['summary'] : []),
           ...lines
-            .filter((b) => b.text.trim() && !mine(b) && !read.has(b.text) && !typed.has(b.key) && !past.has(b.key))
+            .filter((b) => b.text.trim() && !asIs(b) && !read.has(b.text) && !typed.has(b.key) && !past.has(b.key))
             .map((b) => b.key),
         ];
 
@@ -207,7 +215,7 @@ export function ResumePage({
       ...unread.filter((k) => k !== at).map((k) => ({ from: k, to: '', state: 'loose' as const })),
     ];
     if (!at) return quiet;
-    const state = past.has(at) ? 'broken' : unread.includes(at) ? 'loose' : 'solid';
+    const state: Thread['state'] = past.has(at) ? 'broken' : unread.includes(at) ? 'loose' : 'solid';
     return [
       ...(state === 'broken'
         ? []
@@ -216,7 +224,14 @@ export function ResumePage({
             .map((a) => ({ from: at, to: `ask:${a.name}`, state: 'solid' as const }))),
       ...(state === 'broken'
         ? [{ from: at, to: '', state } as const]
-        : ownOf(at).map((_, i) => ({ from: at, to: `from:${i}`, state }) as const)),
+        : [
+            ...ownOf(at).map((_, i): Thread => ({ from: at, to: `from:${i}`, state })),
+            ...proofOf(at).map((x): Thread => ({
+              from: at,
+              to: `proof:${x.id}`,
+              state: x.broken ? 'broken' : state,
+            })),
+          ]),
       ...quiet,
     ];
   };
@@ -287,7 +302,7 @@ export function ResumePage({
         {x && bad(x)}
         {own(from)}
         <p className="said">
-          {mine(b)
+          {asIs(b)
             ? 'Word for word from your resume'
             : isNew
               ? 'Your words. The line was reworded for this job'
@@ -300,7 +315,7 @@ export function ResumePage({
               Keep the new line
             </button>
           )}
-          {!mine(b) && from.length > 0 && (
+          {!asIs(b) && from.length > 0 && (
             <button className="button slim" onClick={() => myWords(b)}>
               Use my words
             </button>
@@ -310,6 +325,7 @@ export function ResumePage({
             Take it out
           </button>
         </div>
+        <LineProof facts={b.sources} mine={mine} />
       </>
     );
   };
@@ -325,7 +341,11 @@ export function ResumePage({
         ? { text: 'Left out of the PDF', kind: 'no' }
         : unread.includes(b.key)
           ? { text: 'Reworded', kind: 'open' }
-          : null;
+          : proofOf(b.key).some((x) => x.broken)
+            ? { text: 'A link stopped working', kind: 'no' }
+            : proofOf(b.key)[0]
+              ? { text: proofOf(b.key)[0]!.label }
+              : null;
     return (
       <Spot
         key={b.key}
@@ -484,6 +504,7 @@ export function ResumePage({
             Read {unread.length === 1 ? 'the new line' : `${unread.length} new lines`}
           </button>
         ) : (
+          // “Can you back it up?” goes here: after every line is read, before the file.
           <GetPdf flush={saving.flush} href={`/api/jobs/${id}/resume/pdf`} />
         );
       }}

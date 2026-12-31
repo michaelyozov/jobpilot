@@ -266,6 +266,27 @@ test('in a letter each claim is joined to its line, and a made up one has no pro
   assert.deepEqual(s.problems, []);
 });
 
+test('a sentence that fits any company says so, and stops when it names something from the post', async (t) => {
+  const s = await ready(t),
+    { p } = s;
+  await s.write('cover letter');
+  const first = words(p, 'Paragraph 1, sentence 1'),
+    note = p.getByRole('group', { name: 'About this line' });
+  await p.getByRole('button', { name: /fits? any company$/ }).waitFor();
+  await first.click();
+  await note.getByText('You could send this to any company').waitFor();
+  await note.getByText('Try naming one thing from their post').waitFor();
+  assert.deepEqual(await accessible(p), []);
+  await p.getByRole('button', { name: 'Download PDF' }).waitFor();
+
+  await first.fill('I would like to write software that talks to sensors.');
+  await note.getByText(/Only fits this job, because of .*sensors/).waitFor();
+  assert.equal(await note.getByText('You could send this').count(), 0);
+  assert.ok(await first.evaluate((e) => e === document.activeElement), 'the check never moves the person');
+  await saves(p);
+  assert.deepEqual(s.problems, []);
+});
+
 test('on a phone the note opens under its line, and the button sits above the menu', async (t) => {
   const s = await ready(t, SAM, { width: 390, height: 844 }),
     { p } = s;
