@@ -241,8 +241,8 @@ const setups: fc.Arbitrary<Setup> = fc.record({
   languages: fc.subarray(['English', 'French']),
   licence: fc.option(fc.boolean()),
 });
-test('"have it" only when every part is yes, and every state follows from its parts', () =>
-  fc.assert(
+test('"have it" only when every part is yes, and every state follows from its parts', async () =>
+  await fc.assert(
     fc.property(setups, fc.constantFrom(...LINES), (setup, line) => {
       const r = ask(line),
         parts = partsOf(r, { profile: SAM, setup, now: NOW }),
@@ -264,8 +264,8 @@ test('saying nothing never turns a personal question into a yes', () => {
     for (const p of partsOf(ask(line), { profile: blank, setup: NOTHING_SAID, now: NOW }))
       assert.equal(p.answer, p.kind === 'skill' ? 'no' : 'ask', `${line}: ${p.name}`);
 });
-test('citizenship never changes the count used for ordering', () =>
-  fc.assert(
+test('citizenship never changes the count used for ordering', async () =>
+  await fc.assert(
     fc.property(setups, setups, (a, b) => {
       const rows = LINES.map(ask),
         count = (s: Setup) => tally(matcher(SAM, forOrder(s), NOW)(rows));

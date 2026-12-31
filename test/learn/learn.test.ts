@@ -35,8 +35,8 @@ test('it stops at the number asked for, and has nothing to say about no jobs', (
 const some = fc
   .array(fc.uniqueArray(fc.constantFrom('A', 'B', 'C', 'D', 'E'), { minLength: 1, maxLength: 3 }), { maxLength: 12 })
   .map((m) => jobs(...m));
-test('whatever the jobs are, no job or skill is counted twice, and every counted job is really finished', () => {
-  fc.assert(
+test('whatever the jobs are, no job or skill is counted twice, and every counted job is really finished', async () => {
+  await fc.assert(
     fc.property(some, (all) => {
       const steps = learnNext(all, 5),
         skills = steps.map((s) => s.skill),

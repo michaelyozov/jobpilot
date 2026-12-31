@@ -468,15 +468,15 @@ const anyAd = fc.record({
 });
 const anyProfile = fc.constantFrom<(Profile | null)[]>(SAM, null);
 const RUNS = { numRuns: 400 };
-test('saying nothing never gives "You can\'t take this"', () =>
-  fc.assert(
+test('saying nothing never gives "You can\'t take this"', async () =>
+  await fc.assert(
     fc.property(anyAd, anyProfile, (ad, profile) => {
       assert.notEqual(decide(ad, NOTHING_SAID, profile).answer, 'cannot');
     }),
     RUNS,
   ));
-test('every quote is really in the post or its title', () =>
-  fc.assert(
+test('every quote is really in the post or its title', async () =>
+  await fc.assert(
     fc.property(anyAd, anySetup, anyProfile, (ad, setup, profile) => {
       for (const r of decide(ad, setup, profile).reasons) {
         assert.ok(r.quote.trim(), 'a reason without a sentence');
@@ -485,8 +485,8 @@ test('every quote is really in the post or its title', () =>
     }),
     RUNS,
   ));
-test('the answer always agrees with its reasons', () =>
-  fc.assert(
+test('the answer always agrees with its reasons', async () =>
+  await fc.assert(
     fc.property(anyAd, anySetup, anyProfile, (ad, setup, profile) => {
       const v = decide(ad, setup, profile),
         said = v.reasons.map((r) => r.answer);
@@ -506,8 +506,8 @@ const ABOUT: Record<keyof Setup, string[]> = {
   languages: ['language'],
   licence: ['licence'],
 };
-test('answering one more question never turns a no for another reason into a yes', () =>
-  fc.assert(
+test('answering one more question never turns a no for another reason into a yes', async () =>
+  await fc.assert(
     fc.property(
       anyAd,
       anySetup,
@@ -525,8 +525,8 @@ test('answering one more question never turns a no for another reason into a yes
     ),
     { numRuns: 1500 },
   ));
-test('asking for more skills never changes the answer, and a skill is never a reason', () =>
-  fc.assert(
+test('asking for more skills never changes the answer, and a skill is never a reason', async () =>
+  await fc.assert(
     fc.property(
       fc.subarray(LINES, { minLength: 1, maxLength: 5 }),
       fc.subarray(['Kubernetes', 'Expert in Rust', 'Go and Figma', 'Python'], { minLength: 1 }),
@@ -546,8 +546,8 @@ test('deciding never changes what the person said', () => {
   decide(ad, setup);
   assert.deepEqual(setup, ANSWERED);
 });
-test('a row says "have it" only when nothing is unknown and nothing is missing', () =>
-  fc.assert(
+test('a row says "have it" only when nothing is unknown and nothing is missing', async () =>
+  await fc.assert(
     fc.property(fc.subarray(LINES, { minLength: 1, maxLength: 3 }), anySetup, (lines, setup) => {
       const text = lines.map((l) => l.replace(/\.$/, '')).join(', and ');
       for (const r of match(requirementsIn(`Requirements\n\n- ${text}`), SAM, setup, NOW)) {

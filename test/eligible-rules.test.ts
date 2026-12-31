@@ -221,8 +221,8 @@ const setups: fc.Arbitrary<Setup> = fc.record({
 const posts = fc.array(fc.oneof({ weight: 4, arbitrary: fc.constantFrom(...BITS) }, fc.string({ maxLength: 40 })), {
   maxLength: 14,
 });
-test('every reason quotes words that are really in the post, and the answer follows from the reasons', () =>
-  fc.assert(
+test('every reason quotes words that are really in the post, and the answer follows from the reasons', async () =>
+  await fc.assert(
     fc.property(posts, setups, (lines, setup) => {
       const p = post(lines.join('\n'), { locations: ['Toronto, ON'] }),
         v = canTake(p, setup, SAM, NOW),
@@ -238,8 +238,8 @@ test('every reason quotes words that are really in the post, and the answer foll
     }),
     { numRuns: 500 },
   ));
-test('someone who said nothing is never told they cannot, with or without a resume', () =>
-  fc.assert(
+test('someone who said nothing is never told they cannot, with or without a resume', async () =>
+  await fc.assert(
     fc.property(posts, (lines) => {
       assert.notEqual(
         canTake(post(lines.join('\n'), { locations: ['Toronto, ON'] }), NOTHING_SAID, null, NOW).answer,
