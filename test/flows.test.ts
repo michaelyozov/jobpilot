@@ -210,3 +210,14 @@ test('applications: counts per week, and a list that sorts, filters and is remem
   await page.reload(); await page.getByRole('button', { name: /^Applied/ }).click(); await page.locator('.sent').waitFor(); assert.deepEqual(await names(), ['Company 2']);
   await page.getByRole('button', { name: /Company 2/ }).click(); await page.getByLabel('Notes').waitFor(); await page.keyboard.press('Escape'); await page.getByRole('button', { name: 'Clear', exact: true }).click(); assert.equal((await names()).length, 3);
 });
+
+test('a refresh that lands before the browser reports scrolling does not move the list back', async (t) => {
+  const { page, rated } = await start(t, { seed: ({ rated }) => { for (let i = 0; i < 80; i++) rated(i, 69 - (i % 20)); } }); await page.locator('.row').first().waitFor();
+  // The browser reports scrolling a moment after it happens. Here that report never comes, which is the worst case.
+  await page.evaluate(() => window.addEventListener('scroll', (e) => e.stopImmediatePropagation(), true));
+  for (let i = 0; i < 25; i++) await page.keyboard.press('ArrowDown'); const at = () => page.locator('.scroll').evaluate((e) => e.scrollTop), before = await at(); assert.ok(before > 300);
+
+  rated(100, 1); await page.locator('.tabs', { hasText: '81' }).waitFor();
+
+  assert.ok(Math.abs(await at() - before) < 2, `moved from ${before} to ${await at()}`); assert.ok(await inView(page));
+});

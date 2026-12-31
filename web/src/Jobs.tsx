@@ -29,9 +29,11 @@ export function Jobs({ jobs, ui, act, scanning, name }: { jobs: JobRow[]; ui: Jo
   if (row) { ui.id = row.id; place_.current = list.indexOf(row); }
 
   useLayoutEffect(() => { const e = scroller.current; if (!e) return; e.scrollTop = ui.top; const o = new ResizeObserver(() => setHeight(e.clientHeight)); o.observe(e); return () => o.disconnect(); }, []);
+  // Remember the new place at once. The browser's own report comes later, and a refresh in between would undo the scroll.
+  const scrollTo = (e: HTMLElement, y: number) => { e.scrollTop = y; ui.top = e.scrollTop; setTop(ui.top); };
   const s = slice(items, top, height), reveal = (id: number | undefined) => {
     const e = scroller.current, i = items.findIndex((x) => x.head === undefined && x.job.id === id); if (!e || i < 0) return;
-    const y = s.topOf(i); if (y < e.scrollTop + HEAD) e.scrollTop = Math.max(0, y - HEAD - (i <= 1 ? HEAD : 0)); else if (y + ROW > e.scrollTop + e.clientHeight) e.scrollTop = y + ROW - e.clientHeight;
+    const y = s.topOf(i); if (y < e.scrollTop + HEAD) scrollTo(e, Math.max(0, y - HEAD - (i <= 1 ? HEAD : 0))); else if (y + ROW > e.scrollTop + e.clientHeight) scrollTo(e, y + ROW - e.clientHeight);
   };
   // Opening a job brings it into view. When the list changes by itself, what he is looking at stays where it is.
   const was = useRef({ id: ui.id, items, find: ui.find, view: ui.view, look: ui.look, first: true });
@@ -42,7 +44,7 @@ export function Jobs({ jobs, ui, act, scanning, name }: { jobs: JobRow[]; ui: Jo
     const now = new Map(items.map((x, i) => [x.head === undefined ? x.job.id : -1, i])), before = slice(old.items, 0, 0), y = ui.top;
     const seen = old.items.flatMap((x, i) => x.head === undefined && now.has(x.job.id) && before.topOf(i) >= y && before.topOf(i) < y + e.clientHeight ? [s.topOf(now.get(x.job.id)!) - before.topOf(i)] : []).sort((a, b) => a - b);
     // Follow what most of the visible jobs did, so one that was sorted elsewhere doesn't take the list with it.
-    if (seen.length && y > 0) e.scrollTop = y + seen[seen.length >> 1]!;
+    if (seen.length && y > 0) scrollTo(e, y + seen[seen.length >> 1]!);
   }, [ui.id, items]);
 
   const pick = (id: number | undefined) => { if (id !== undefined) set({ id }); };

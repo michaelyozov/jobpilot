@@ -40,7 +40,7 @@ A live run with an invented resume found 324 Ontario jobs with no errors. It als
 | Applied | Board or list, sorted and filtered by date, company and stage, with counts per week |
 | Flaky test | See below |
 
-**The flaky test:** the original failure never came back in dozens of runs, so its cause isn't proven. Reading the code turned up a race on the Applied board that breaks the board test when forced. It is fixed, with its own test. Tests also wait longer for slow computers now.
+**The flaky test:** found on the tenth of ten full runs: "task 2", because the job list could jump back. A refresh that landed just after a scroll used the old scroll position. It is fixed, with a test that forces the timing. A second race, on the Applied board, was found by reading the code and fixed the same way. Nobody recorded which test failed the first time, so it was probably the first of these, not certainly.
 
 Checked with the real lists and pages, an invented resume and a pretend model.
 

@@ -34,10 +34,14 @@ Each rating stores the number of the resume it used. That is why stopping halfwa
 
 ## The flaky test
 
-Nobody saw which test failed that one time, so this is the likely cause, not a proven one. On the Applied board, an answer requested *before* you moved a card could arrive *after*, and put the card back.
+One full run in ten failed, because the job list jumped back. The browser scrolls first and *reports* it a moment later. The app only learned its position from the report.
 
 ```
-board asks for the list -> you move a card -> the old answer arrives -> the card jumps back
+key press -> list scrolls -> a refresh lands -> app still knows the old position -> list jumps back
 ```
 
-Now each request has a number, and an answer that isn't the newest is thrown away. This is called a race: the result depends on which of two things finishes first.
+Now the app writes down the new position the moment it scrolls. The test holds the browser's report back forever, so the bug shows every time instead of one time in ten.
+
+A second one like it was on the Applied board: an answer requested *before* you moved a card could arrive *after*, and put the card back. Now each request has a number, and an answer that isn't the newest is thrown away.
+
+Both are called races: the result depends on which of two things finishes first.
