@@ -20,6 +20,8 @@ import {
 } from './Match.tsx';
 import { Threads, type Link } from './Thread.tsx';
 import { questionFor, ReasonNote, useAnswer, type Told } from './Verdict.tsx';
+import { Report } from './Report.tsx';
+import { Says } from './Says.tsx';
 import '../theme/job.css';
 
 const FACTS = [
@@ -212,7 +214,7 @@ export function JobView({
     nice = p.rows.filter((r) => !must.includes(r));
   const rows = (all: typeof p.rows) => (
     <ul>
-      {all.map((r) => (
+      {all.map((r, at) => (
         <Beside
           as="li"
           key={r.row.text}
@@ -222,7 +224,13 @@ export function JobView({
           yours={
             <>
               {notes(r.reasons)}
-              <RowNote row={r.row} i={r.i} job={j.id} asked={r.reasons.length > 0} />
+              <RowNote
+                row={r.row}
+                i={r.i}
+                job={j.id}
+                asked={r.reasons.length > 0}
+                before={[...(all === nice ? must : []), ...all.slice(0, at)].map((x) => x.row)}
+              />
             </>
           }
         >
@@ -420,6 +428,16 @@ export function JobView({
             )}
           </Beside>
         </section>
+        {j.says && (
+          <section aria-labelledby="says">
+            <Beside className="title">
+              <h2 id="says">What this post says</h2>
+            </Beside>
+            <Beside>
+              <Says says={j.says} />
+            </Beside>
+          </section>
+        )}
         <Beside className="foot">
           <p>
             Competition: {GUESS[j.guess.level]}, but it’s a guess.
@@ -452,6 +470,7 @@ export function JobView({
             ))}
             {j.sources.some((s) => s.credit) && ' (CC BY 4.0)'}.
           </p>
+          <Report key={j.id} job={j.id} />
         </Beside>
       </Threads>
     </article>

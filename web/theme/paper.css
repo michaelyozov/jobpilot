@@ -1,5 +1,5 @@
 /* A resume or a letter on a desk, edited on the page. The company's color is the desk, never the paper. */
-.desk {
+.writing {
   --asks: 200px;
   --gutter: 40px;
   --notes: 268px;
@@ -8,7 +8,7 @@
   padding: 0 var(--s5) var(--s8);
   background: var(--desk);
 }
-.desk > .problem {
+.writing > .problem {
   max-width: 816px;
   margin: 0 auto;
 }
@@ -52,13 +52,13 @@
 .desk-go > [role='status'] {
   max-width: 320px;
 }
-.desk .button.plain:hover {
+.writing .button.plain:hover {
   background: color-mix(in oklab, var(--ink) 7%, transparent);
 }
-.desk .button:not(.main-action, .plain, .on) {
+.writing .button:not(.main-action, .plain, .on) {
   border-color: var(--rest, var(--line));
 }
-.desk .button.slim.on {
+.writing .button.slim.on {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-ink);
@@ -264,35 +264,35 @@
 .cv :is(div, li).spot {
   position: relative;
 }
-.words {
+.line-text {
   outline: 0;
   cursor: text;
   white-space: pre-wrap;
   caret-color: var(--accent);
 }
-.words:empty {
+.line-text:empty {
   display: inline-block;
   min-width: 2ch;
 }
-.words:empty::before {
+.line-text:empty::before {
   content: attr(data-hint);
   color: var(--ink3);
 }
-.words:focus-visible,
+.line-text:focus-visible,
 .cv .pair:focus-visible {
   outline: 1.5px solid var(--accent);
   outline-offset: 2px;
   border-radius: 1px;
 }
-.words:focus {
+.line-text:focus {
   background: var(--accent-soft);
 }
 @media (hover: hover) {
-  .words:not(:focus):hover {
+  .line-text:not(:focus):hover {
     background: var(--sunken);
   }
 }
-.cv .gone > .words {
+.cv .gone > .line-text {
   color: var(--ink3);
   text-decoration: line-through;
 }
@@ -302,7 +302,7 @@
 }
 
 /* The right margin: one note at a time, beside its line */
-.beside,
+.line-note,
 .mark {
   position: absolute;
   z-index: 3;
@@ -313,49 +313,49 @@
   letter-spacing: 0;
   text-align: left;
 }
-.beside {
+.line-note {
   display: grid;
   justify-items: start;
   gap: var(--s2);
 }
-.beside > * {
+.line-note > * {
   max-width: 100%;
 }
-.beside .line {
+.line-note .line {
   gap: var(--s2);
 }
-.beside .line:empty {
+.line-note .line:empty {
   display: none;
 }
-.beside .own {
+.line-note .own {
   font-family: var(--own);
   font-size: var(--t4);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
-.beside .said {
+.line-note .said {
   font-size: var(--t2);
   color: var(--ink2);
 }
-.beside .said.no {
+.line-note .said.no {
   color: var(--alert);
   font-weight: 600;
   font-size: var(--t3);
 }
-.beside .left {
+.line-note .left {
   display: grid;
   gap: var(--s3);
 }
-.beside .left li {
+.line-note .left li {
   display: grid;
   justify-items: start;
   gap: var(--s2);
 }
-.desk .beside .button.plain {
+.writing .line-note .button.plain {
   padding: 0;
   color: var(--ink2);
 }
-.desk .beside .button.plain:hover {
+.writing .line-note .button.plain:hover {
   background: none;
   color: var(--ink);
   text-decoration: underline;
@@ -426,7 +426,7 @@
 }
 
 @media (max-width: 1240px) {
-  .desk {
+  .writing {
     --asks: 148px;
     --gutter: 30px;
     --notes: 224px;
@@ -436,7 +436,7 @@
   .desk-strip h1 {
     font-size: var(--t5);
   }
-  .beside .own {
+  .line-note .own {
     font-size: var(--t3);
   }
 }
@@ -450,7 +450,7 @@
 }
 /* Phone: the note goes under its line, and the thread runs down the left edge of the page. */
 @media (max-width: 820px) {
-  .desk {
+  .writing {
     padding: 0 0 150px;
   }
   .desk-strip {
@@ -517,15 +517,15 @@
   .cv:not(.measuring) .job-entry + .job-entry {
     margin-top: var(--s3);
   }
-  .beside {
+  .line-note {
     position: static;
     width: auto;
     padding: var(--s2) 0 var(--s4) var(--s2);
   }
-  .beside .button {
+  .line-note .button {
     min-height: 44px;
   }
-  .beside .own {
+  .line-note .own {
     font-size: var(--t4);
   }
   .mark {

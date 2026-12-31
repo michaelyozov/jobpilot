@@ -179,7 +179,7 @@ export function Jobs({
   useLayoutEffect(() => {
     const f = { ...query };
     let early = false;
-    for (const e of document.querySelectorAll<HTMLSelectElement | HTMLInputElement>('.filters select, .search input')) {
+    for (const e of document.querySelectorAll<HTMLInputElement>('.search input')) {
       const k = e.name as keyof Query;
       if (!KEYS.includes(k) || e.value === (query[k] ?? '')) continue;
       early = true;

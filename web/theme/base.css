@@ -1147,3 +1147,8 @@ textarea::placeholder {
     animation: none !important;
   }
 }
+
+.logo-gone {
+  font-weight: 700;
+  color: #41464b;
+}

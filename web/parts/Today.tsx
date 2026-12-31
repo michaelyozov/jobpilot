@@ -208,7 +208,7 @@ export function Today({
               {n === 1 ? 'Save it' : n === 2 ? 'Save both' : t.all > n ? 'Save these three' : 'Save all three'}
             </button>
             <Link className="button" href={n === 1 ? `/jobs/${t.jobs[0]!.id}` : '/jobs?take=yes'}>
-              {n === 1 ? 'Read it' : `See ${t.all > n ? `all ${t.all}` : 'them'}`}
+              {n === 1 ? 'Read it' : t.all > n ? 'See more' : 'See them'}
             </Link>
           </>
         );
