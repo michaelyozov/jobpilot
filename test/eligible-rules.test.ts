@@ -4,7 +4,7 @@ import * as fc from 'fast-check';
 import { canTake, limitsIn, taker } from '../server/eligible.ts';
 import { areasOf } from '../server/areas.ts';
 import { readFacts } from '../server/facts.ts';
-import { listed } from '../server/jobs.ts';
+import { listed, verdict } from '../server/jobs.ts';
 import { match } from '../server/match.ts';
 import { partsOf } from '../server/parts.ts';
 import { NOTHING_SAID, type Setup } from '../server/setup.ts';
@@ -481,4 +481,114 @@ test('finished co-op terms, security rules and a job built for new graduates are
     'You will complete two projects in your co-op term.',
   ])
     assert.equal(take(d, {}, SAM).answer, 'can', d);
+});
+test('a post that was read but asks for nothing Workterm can find is a question', () => {
+  const said = (description: string, setup: Partial<Setup> = {}, detail: 'read' | 'blocked' = 'read') => {
+    const p = { ...post(description), detail, areas: [], months: [] };
+    return verdict(p, { take: (l) => canTake(l, { ...NOTHING_SAID, ...setup }, SAM, NOW) });
+  };
+  const v = said('We build maps with friendly people. Join us this summer.');
+  assert.equal(v?.answer, 'check');
+  assert.deepEqual(
+    v?.reasons.map((r) => [r.name, r.answer]),
+    [['what they ask for', 'ask']],
+  );
+  assert.match(v!.reasons[0]!.quote, /found no list of requirements it could read/);
+  assert.equal(said('Requirements\n\n- Python')?.answer, 'can');
+  // Something that rules the person out still does.
+  assert.equal(said('You must be in third year to apply.', { year: 1 })?.answer, 'cannot');
+  // Nobody has read this one, so nobody can say what is or isn't in it.
+  assert.deepEqual(said('', {}, 'blocked'), { answer: 'check', reasons: [] });
+});
+test('the programs a company runs for new graduates are not a demand for a finished degree', () => {
+  for (const d of [
+    'For students applying to our co-op or new graduate programs, no resume is needed!',
+    'Candidates for our internships, co-ops and new grad roles meet the team first.',
+    'You can apply to our new graduate program after your internship.',
+  ])
+    assert.equal(take(d, {}, SAM).answer, 'can', d);
+  for (const d of ['This position is for new graduates.', 'Job type: New graduate', 'You must be a recent graduate.'])
+    assert.equal(take(d, {}, SAM).answer, 'check', d);
+});
+test('where the company has offices is not where the job is', () => {
+  const at = (d: string) => take(d, { places: ['Ontario'] }, SAM, { locations: ['Canada'] });
+  const about = 'We are headquartered in Texas, with offices in Peru, Vancouver and Toronto, Canada, and Kenya.';
+  assert.ok(!at(about).reasons.some((r) => /headquartered/.test(r.quote)));
+  const v = at(`Location: Vancouver, BC\n\n${about}`);
+  assert.deepEqual([v.answer, v.reasons.map((r) => r.quote)], ['check', ['Location: Vancouver, BC']]);
+});
+test('getting to work on your own is a question', () => {
+  for (const line of [
+    'Reliable transportation to work at our farm every day',
+    'Candidates must have reliable transportation.',
+    'Must have access to a vehicle',
+  ]) {
+    const v = take(needs(line), SHORT, SAM);
+    assert.deepEqual([v.answer, v.reasons.map((r) => r.kind)], ['check', ['licence']], line);
+  }
+  for (const d of [
+    'We design reliable transportation for big cities.',
+    'Interest in transportation projects',
+    'Nice to have\n\n- Access to a vehicle',
+  ])
+    assert.equal(take(d, {}, SAM).answer, 'can', d);
+});
+const BUSINESS: Profile = {
+  ...SAM,
+  education: [{ ...SAM.education[0]!, degree: 'BBA in Business Technology Management' }],
+};
+const kinds = (d: string, who: Profile) => {
+  const v = take(d, { coop: true }, who);
+  return [v.answer, [...new Set(v.reasons.map((r) => r.kind))]];
+};
+test('a field of study counts outside the list too', () => {
+  for (const line of [
+    'Education: Currently enrolled in a Computer Science or Software Engineering program.',
+    'You are currently enrolled in a university degree. Your program is in Computer Science or Engineering.',
+  ]) {
+    const d = `Preferred skills\n\n- Python\n\nMore details\n\nSalary: see below\n\n${line}`;
+    assert.deepEqual(kinds(d, BUSINESS), ['check', ['subject']], line);
+    assert.equal(take(d, { coop: true }, SAM).answer, 'can', line);
+  }
+  assert.equal(take('Education: we pay for courses you take with us.', { coop: true }, BUSINESS).answer, 'can');
+});
+test('what a post calls desired education can still be needed', () => {
+  const d = (line: string) => `Required skills\n\n- Python\n\n## Desired Education and Experience\n\n- ${line}`;
+  assert.deepEqual(kinds(d('Presently enrolled in a Computer Science program'), BUSINESS), ['check', ['subject']]);
+  assert.equal(take(d('Presently enrolled in a Computer Science program'), { coop: true }, SAM).answer, 'can');
+  assert.deepEqual(kinds(d('Able to obtain a security clearance'), SAM), ['check', ['clearance']]);
+  assert.equal(take(d('Experience with Rust'), { coop: true }, SAM).answer, 'can');
+  // A field that is only preferred stays a bonus.
+  const nice = '## Preferred Qualifications\n\n- Pursuing a degree in Computer Science';
+  assert.equal(take(nice, { coop: true }, BUSINESS).answer, 'can');
+});
+test('a concentration is narrower than the degree it is in', () => {
+  const line = needs('Pursuing a degree in Business Administration with a concentration in Human Resources');
+  assert.deepEqual(kinds(line, BUSINESS), ['check', ['subject']]);
+  const hr: Profile = {
+    ...SAM,
+    education: [{ ...SAM.education[0]!, degree: 'BBA in Business Administration, Human Resources' }],
+  };
+  assert.equal(take(line, { coop: true }, hr).answer, 'can');
+});
+test('a school named right after the kind of job is who the job is for', () => {
+  const at = (d: string, title = 'Software Tester') => take(d, { coop: true }, SAM, { title });
+  assert.equal(at('Software Tester Co-op - University of Hillview. This is for the long co-op.').answer, 'check');
+  assert.equal(at('Software Tester Co-op - Lakeside University. This is for the long co-op.').answer, 'can');
+  assert.equal(at('Our internship - run with care - starts in May.').answer, 'can');
+});
+test('a concentration with another way in is not asked about', () =>
+  assert.equal(
+    take(
+      needs('Pursuing a business degree (concentration in Human Resources), or Computer Science'),
+      { coop: true },
+      SAM,
+    ).answer,
+    'can',
+  ));
+test('a term that is already over is a question, even for someone who skipped when they are free', () => {
+  const at = (start: string) => take(`Start date: ${start}\n\nThis is a 4 month internship.`, {}, SAM);
+  const v = at('May 2026');
+  assert.deepEqual([v.answer, v.reasons.map((r) => r.name)], ['check', ['Summer 2026, which is over']]);
+  for (const start of ['January 2027', 'May 2027']) assert.equal(at(start).answer, 'can', start);
 });

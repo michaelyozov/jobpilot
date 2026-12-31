@@ -382,3 +382,20 @@ test('a use the post singles out is a question of its own', () => {
   assert.deepEqual([r.state, r.check], ['check', ['controlling motors or tuning antennas']]);
   assert.equal(row('Python and C++, especially in a team environment', {}, both).state, 'have');
 });
+test('what is left to check is made of whole words', () => {
+  const left = (line: string) => row(line).check;
+  for (const line of [
+    '1+ years of academic experience with programming languages such as C, C++, Python, etc',
+    'If you know some statistics, you’ll be fine.',
+    'If you know some statistics, you’ll put it into practice.',
+    'Studying in a UX-adjacent field like design',
+    'Experience with Linux-based tools',
+  ])
+    for (const c of left(line)) {
+      assert.doesNotMatch(c, /^['’-]/, `${line}: ${c}`);
+      const at = line.indexOf(c);
+      if (at > 0) assert.doesNotMatch(line.slice(at - 1, at + 1), /^\p{L}{2}$/u, `${line}: ${c}`);
+    }
+  // A word that adds to the skill is still a question.
+  assert.notEqual(row('Python-certified').state, 'have');
+});

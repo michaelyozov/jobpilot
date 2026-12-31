@@ -590,8 +590,17 @@ function schoolLimits(t: string): Raw[] {
     const n = { un: 1, une: 1, deux: 2, trois: 3 }[done[1]!.toLowerCase()] ?? Number(done[1]);
     out.push({ ...yearsDone(n), at: done.index, end: done.index + done[0].length });
   }
-  const recent = /\b(?:recent(?:ly)?|new) graduat(?:es?|ed)\b|\bnouve(?:au|lle|aux) diplôm[ée]+(?!\p{L})/iu.exec(t);
-  if (recent)
+  const recent = /\b(?:recent(?:ly)?|new) grad(?:uat(?:es?|ed)|s)?\b|\bnouve(?:au|lle|aux) diplôm[ée]+(?!\p{L})/iu.exec(
+    t,
+  );
+  // "Our internship or new graduate programs" names what the company runs, not who this job is for.
+  const runs =
+    recent &&
+    /^\s*(?:programs?|programmes?|roles?|positions?|jobs?|opportunities|openings|hires?)\b/i.test(
+      t.slice(recent.index + recent[0].length),
+    ) &&
+    /\bour\b|\b(?:intern(?:ship)?s?|co-?ops?)\W+(?:(?:and|or)\W+)?$/i.test(t.slice(0, recent.index));
+  if (recent && !runs)
     out.push({
       kind: 'dates',
       name: 'a finished degree',
@@ -637,12 +646,14 @@ function schoolLimits(t: string): Raw[] {
       },
     });
   const named =
-    /\b(?:at|from|through) (?:the )?((?:University of (?!Applied)\p{Lu}[\p{L}.'-]+(?: \p{Lu}\p{L}+)?|(?:\p{Lu}[\p{L}.'-]+ ){1,3}(?:University|College|Polytechnic))(?: or (?:the )?(?:\p{Lu}[\p{L}.'-]*(?: of)? ?){1,4})?)/u.exec(
+    /(?:\b(?:at|from|through) (?:the )?|\b(?:[Cc]o-?[Oo]p|[Ii]ntern(?:ship)?) [-–|] )((?:University of (?!Applied)\p{Lu}[\p{L}.'-]+(?: \p{Lu}\p{L}+)?|(?:\p{Lu}[\p{L}.'-]+ ){1,3}(?:University|College|Polytechnic))(?: or (?:the )?(?:\p{Lu}[\p{L}.'-]*(?: of)? ?){1,4})?)/u.exec(
       t,
     );
   if (
     named &&
-    /enrol|student|program|pursuing|\b(?:hiring|seeking|looking for)\b[^.;]{0,90}\binterns?\b/i.test(t) &&
+    /enrol|student|program|pursuing|\b(?:co-?op|intern(?:ship)?) [-–|] |\b(?:hiring|seeking|looking for)\b[^.;]{0,90}\binterns?\b/i.test(
+      t,
+    ) &&
     !/\bsuch as\b|\be\.g\b/i.test(t) &&
     !/^(?:Canad\w+|Ontario|Québec|Quebec|Accredited|Recogni[sz]ed|North American|Full|Any) |^University or /.test(
       named[1]!,
@@ -861,12 +872,31 @@ function clearanceLimits(t: string): Raw[] {
       ]
     : [];
 }
+/** Getting to work on your own, asked for without a licence. It has to be about the person, not what the company builds. */
+function rideLimits(t: string): Raw[] {
+  const m =
+    /(?:^\W*(?:candidates? |applicants? |you )?|\b(?:must|need(?:s|ed)?|required?) (?:to )?)(?:(?:must|need(?:s)? to|will need to) )?(?:have |own |possess )?(?:(?:your|their|a|an) )?(?:access to )?(?:(?:your|their|a|an) )?((?:own )?reliable (?:transportation|vehicle|car)|own (?:transportation|vehicle|car)|personal (?:vehicle|car)|(?<=access to an? )(?:vehicle|car))\b/i.exec(
+      t,
+    );
+  return m
+    ? [
+        {
+          kind: 'licence',
+          name: /transportation/i.test(m[1]!) ? 'a way to get to work on your own' : 'a car you can use',
+          at: m.index,
+          end: m.index + m[0].length,
+          ask: () => ({ answer: 'ask' }),
+        },
+      ]
+    : [];
+}
 function licenceLimits(t: string): Raw[] {
   const m =
     /\b(?:valid |full |current )*(?:(?:ontario |class |unrestricted |provincial |canadian )*(?:G2?|5|[A-Z]+) )?(?:driver|driving)['’]?s?['’]? (?:licen[cs]e|permit)\b(?:[^.;,]{0,20}\bclass (?:G2?|5)\b)?|\b(?:class )?(?:G2|G|5)(?: or G2?)? licen[cs]e\b|\bclass (?:G2?|5)\b[^.;,]{0,20}\blicen[cs]e\b|\bpermis de conduire\b/i.exec(
       t,
     );
-  if (!m || /\blicen[cs]e suspen/i.test(m[0])) return [];
+  if (!m) return rideLimits(t);
+  if (/\blicen[cs]e suspen/i.test(m[0])) return [];
   const near = t.slice(Math.max(0, m.index - 25), m.index + m[0].length + 60),
     full =
       (/\b(?:full|G)\b(?!\s?2)/.test(near) && !/G2/i.test(near)) ||
@@ -1296,6 +1326,27 @@ const NO_NEED =
 /** "No licence is required" asks for nothing. Rules about needing a visa stay, because there "don't need" is the rule. */
 const needed = (t: string) =>
   t.replace(NO_NEED, (m) => (/sponsor|visa|permit|authori[sz]/i.test(m) ? m : ' '.repeat(m.length)));
+/** "Business, with a concentration in Human Resources" is narrower than the degree. */
+function concentrationLimits(t: string): Raw[] {
+  const m =
+    /\b(?:concentration|speciali[sz]ation|specializing|specialising) in ((?:\p{Lu}[\p{L}&-]*)(?: (?:(?:and|&) )?\p{Lu}[\p{L}&-]*){0,3})/u.exec(
+      t,
+    );
+  // "…, or Computer Science" is another way in.
+  if (!m || /\bor\b/i.test(t.slice(m.index + m[0].length))) return [];
+  return [
+    {
+      kind: 'subject',
+      name: `a concentration in ${m[1]!}`,
+      at: m.index,
+      end: m.index + m[0].length,
+      ask: (me) => {
+        const s = me.schools.find((x) => x.degree.toLowerCase().includes(m[1]!.toLowerCase()));
+        return s ? { answer: 'yes', proof: [s.proof] } : { answer: 'ask' };
+      },
+    },
+  ];
+}
 /** Everything a sentence asks for that a resume or the setup can answer, apart from skills and the field of study. */
 export function limitsOf(line: string): Limit[] {
   const t = needed(line);
@@ -1320,6 +1371,7 @@ export function limitsOf(line: string): Limit[] {
     ...experienceLimits(t),
     ...availabilityLimits(t),
     ...placeLimits(t),
+    ...concentrationLimits(t),
   ].map((l) => ({
     minor: false,
     ...l,
@@ -1645,7 +1697,10 @@ function itemsIn(text: string, spans: [number, number][], names: Set<string>, mo
     .filter((s) => !spans.some(([a, b]) => s.at < b && s.end > a));
   let t = '',
     from = 0;
-  const cut = blank(text, spans).replace(
+  const cut = blank(
+    text,
+    spans.map(([a, b]) => [a, b + (/\p{L}/u.test(text[b - 1] ?? '') ? /^\p{L}*/u.exec(text.slice(b))![0].length : 0)]),
+  ).replace(
     /\((?:strongly )?(?:\d+ [^()]{3,40} (?:street|st|avenue|ave|road|rd|drive|blvd)\b\.?|preferred|required|optional|an asset|mandatory|or higher)\)/gi,
     (m) => ' '.repeat(m.length),
   );
@@ -1708,7 +1763,10 @@ function itemsIn(text: string, spans: [number, number][], names: Set<string>, mo
   const groups: Item[][] = [];
   items.forEach((x, i) => {
     const skills = [...x.text.matchAll(/\uE000(\d+)\uE001/g)].map((m) => hits[Number(m[1])]!.name),
-      plain = x.text.replace(/\uE000\d+\uE001/g, ' ').replace(/·/g, '.');
+      // "Linux-based" and "UX-adjacent" are about the skill. "Python-certified" asks for more.
+      plain = x.text
+        .replace(/\uE000\d+\uE001(?:-(?:adjacent|based|related|like|style|driven|focused|oriented)(?!\p{L}))?/gu, ' ')
+        .replace(/·/g, '.');
     const extra = unknownIn(plain.replace(/^\s*(?:enabling|allowing) you to\b.*$/i, ' ').replace(TAIL, ' '), more);
     const before = groups.at(-1),
       choice = (x.open && items[i - 1]?.open) || joins[i] === 'or';
@@ -1722,7 +1780,7 @@ function itemsIn(text: string, spans: [number, number][], names: Set<string>, mo
   return groups;
 }
 const LEAD =
-  /^(?:(?:and|or|with|a|an|the|any|some|have|has|your|our|strong|good|basic|solid|general|working|previous|prior|proven|demonstrated|relevant|experience|knowledge|understanding|familiarity|familiar|proficiency|proficient|exposure|skills?|ability|able|background|expertise|comfortable|competent|interest|foundational|hands-on|using|to|of|in|on|for|is|are|be|you|also)\b[\s,]*)+/i;
+  /^(?:(?:and|or|with|a|an|the|any|some|have|has|your|our|strong|good|basic|solid|general|working|previous|prior|proven|demonstrated|relevant|experience|knowledge|understanding|familiarity|familiar|proficiency|proficient|exposure|skills?|ability|able|background|expertise|comfortable|competent|interest|foundational|hands-on|using|to|of|in|on|for|is|are|be|you(?:['’]\p{L}+)?|also)\b(?!['’-])[\s,]*)+/iu;
 /** The words to show for a part Workterm can't check. */
 function tidy(raw: string, extra: string): string {
   const first = extra.split(' ')[0]!;
