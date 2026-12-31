@@ -453,3 +453,12 @@ test('an Ontario post shows what it says and what it doesn’t, and anyone can r
   }
   assert.deepEqual(s.problems, []);
 });
+
+test('a logo that won’t load turns back into the first letter', async (t) => {
+  const s = await site(t);
+  await s.db.q("UPDATE companies SET logo = 'gone.png'");
+  const p = await s.open('/jobs/1');
+  await p.locator('.sheet .logo-gone', { hasText: /^M$/ }).waitFor();
+  await p.locator('.row .logo-gone').first().waitFor();
+  assert.equal(await p.locator('.sheet .logo img').count(), 0);
+});

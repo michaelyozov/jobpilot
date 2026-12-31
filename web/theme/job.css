@@ -713,7 +713,12 @@ kbd {
   max-width: 460px;
   padding-top: var(--s3);
 }
+.report-box fieldset {
+  padding: 0;
+  border: 0;
+}
 .report-box legend {
+  padding: 0;
   font-weight: 600;
   color: var(--ink);
 }

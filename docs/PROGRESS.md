@@ -107,14 +107,16 @@ Branch `next-level`, not pushed. The plan is `prompts/workterm-plan.md`. Stages 
 
 **JobPilot is gone (31 December 2026).** Workterm is now the whole repo, not a folder inside it. The code it shared is in `src/`. The last version with JobPilot in it is tagged `jobpilot-last` on this Mac. Its data was moved, unopened, to `~/jobpilot-data`. Anything above this line that mentions `product/` or JobPilot is history.
 
-**Where Stage B stands (31 December 2026):**
+**Where things stand (31 December 2026, evening):**
 
 | Piece | State |
 |---|---|
-| Stage A | Built. All 264 tests passed. An independent check is running |
-| B: filters with several choices, counts, saved searches | The engine part is done and tested (`GET /counts`, `/searches`). No menus on screen yet |
-| B: job screen with threads | Being built, in its own worktree |
-| B: resume and letter edited on the page | Being built, in its own worktree |
-| B: Today, first five minutes, applications, front page | Being built, in its own worktree |
+| Stage A | Done, checked independently, and its problems fixed. A second round on wrong verdicts is running |
+| Stage B | All screens merged into one app and tested together. The independent check is still to come |
+| C: proof chain, swap test | Engine done and tested. Screens being built |
+| C: reply clock, "What should I learn next" screen | Being built |
+| C: Can you back it up, No experience | Engine being built |
+| C: Ontario check on the job page | Done |
+| D: report button, draft privacy, terms and report pages, `docs/HOSTING.md` | Done |
 
-To pick this up after a cutoff: look in `.claude/worktrees/`, merge what is committed there into `next-level`, add the filter menus, then run every test and the verifier.
+To pick this up after a cutoff: look in `.claude/worktrees/`, merge what is committed there into `next-level`, then run every test and the verifier.
