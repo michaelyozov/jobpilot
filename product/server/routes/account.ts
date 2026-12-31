@@ -26,7 +26,13 @@ export const accountRoutes = ({ db }: Parts) => {
       async (c) => {
         const p = c.var.person;
         return c.json(
-          p ? { email: p.email, hasProfile: (await db.as(p.id, (q) => q('SELECT 1 FROM profiles'))).length > 0 } : null,
+          p
+            ? await db.as(p.id, async (q) => ({
+                email: p.email,
+                hasProfile: (await q('SELECT 1 FROM profiles')).length > 0,
+                hasSetup: (await q('SELECT 1 FROM setups')).length > 0,
+              }))
+            : null,
           200,
         );
       },
@@ -44,7 +50,7 @@ export const accountRoutes = ({ db }: Parts) => {
           token = await signUp(db, email, password);
         if (!token) return c.json({ problem: 'That email already has an account. Sign in instead.' }, 409);
         keep(c, token);
-        return c.json({ email: cleanEmail(email), hasProfile: false }, 200);
+        return c.json({ email: cleanEmail(email), hasProfile: false, hasSetup: false }, 200);
       },
     )
     .openapi(
@@ -105,6 +111,9 @@ export const accountRoutes = ({ db }: Parts) => {
           applications: await q(
             'SELECT a.*, j.title, j.company, j.url FROM applications a JOIN jobs j ON j.id = a.job_id',
           ),
+          setup: (await q('SELECT setup, updated_at FROM setups'))[0] ?? null,
+          keptPosts: await q('SELECT job_id, title, company, description, kept_at FROM kept_posts'),
+          timeline: await q('SELECT job_id, at, what, detail FROM events ORDER BY at, id'),
           usage: await q('SELECT day, kind, n FROM usage'),
           unfinished: await q('SELECT kind, ref, state, result, started_at FROM work'),
         }));

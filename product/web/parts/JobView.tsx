@@ -15,7 +15,17 @@ const FACTS = [
 ] as const;
 const GUESS = { lower: 'Probably lower than most', typical: 'Probably typical', higher: 'Probably higher than most' };
 /** Everything about one job: the company's color, the facts with their sentences, the match, then the whole post. */
-export function JobView({ job: j, actions, match }: { job: Job; actions?: ReactNode; match?: ReactNode }) {
+export function JobView({
+  job: j,
+  actions,
+  verdict,
+  match,
+}: {
+  job: Job;
+  actions?: ReactNode;
+  verdict?: ReactNode;
+  match?: ReactNode;
+}) {
   const [open, setOpen] = useState<string | null>(null),
     t = tint(j.hue),
     left = j.deadline ? daysTo(j.deadline) : null;
@@ -62,6 +72,7 @@ export function JobView({ job: j, actions, match }: { job: Job; actions?: ReactN
         </p>
       </header>
       <div className="job-body">
+        {verdict}
         <section aria-label="Facts">
           <dl className="facts">
             {facts.map(({ k, name, fact }) => (

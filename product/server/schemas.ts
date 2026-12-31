@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi';
+import { Verdict } from './setup.ts';
 
 export const Problem = z.object({ problem: z.string() }).openapi('Problem');
 export const Fact = z.object({ value: z.string(), quote: z.string() }).openapi('Fact');
@@ -23,6 +24,8 @@ export const Card = z
     /** Filters this job passed only because its post doesn't say. */
     unsure: z.array(z.string()),
     match: Tally.nullable(),
+    /** Whether this person can take it. Null until they have told us something. */
+    verdict: Verdict.nullable(),
     stage: Stage.nullable(),
   })
   .openapi('JobCard');
@@ -37,9 +40,11 @@ export const MatchRow = z
     kind: z.enum(['skill', 'study', 'judge']),
     skills: z.array(z.string()),
     any: z.boolean(),
-    state: z.enum(['have', 'partly', 'none', 'judge']),
+    state: z.enum(['have', 'check', 'partly', 'none', 'judge']),
     proof: z.array(z.object({ text: z.string(), where: z.string(), for: z.array(z.string()) })),
     missing: z.array(z.string()),
+    /** Parts nobody can know from the resume or the setup, like grades. */
+    check: z.array(z.string()),
   })
   .openapi('MatchRow');
 const line = z.string().max(2000),
@@ -110,7 +115,9 @@ export const JobQuery = z.object({
   months: z.coerce.number().int().min(1).max(24).optional(),
   work: z.enum(['Remote', 'Hybrid', 'In person']).optional(),
   pay: z.enum(['yes']).optional(),
+  /** Leave out jobs this person clearly can't take. One that needs checking always stays. */
+  take: z.enum(['yes']).optional(),
   from: z.coerce.number().int().min(0).default(0),
   count: z.coerce.number().int().min(1).max(100).default(50),
 });
-export const Me = z.object({ email: z.string(), hasProfile: z.boolean() }).openapi('Me');
+export const Me = z.object({ email: z.string(), hasProfile: z.boolean(), hasSetup: z.boolean() }).openapi('Me');

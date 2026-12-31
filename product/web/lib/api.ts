@@ -15,6 +15,7 @@ export type MyResume = InferResponseType<Api['jobs'][':id']['resume']['$get'], 2
 export type MyLetter = InferResponseType<Api['jobs'][':id']['letter']['$get'], 200>;
 export type Tracked = InferResponseType<Api['applications']['$get'], 200>;
 export type Application = Tracked['all'][number];
+export type Setup = InferResponseType<Api['setup']['$get'], 200>['setup'];
 export type Me = InferResponseType<Api['me']['$get'], 200>;
 
 /** What to say when something fails, in the engine's own words when it has any. */

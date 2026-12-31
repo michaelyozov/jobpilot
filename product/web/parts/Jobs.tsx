@@ -11,6 +11,7 @@ import { Bar, useMe } from './Bar.tsx';
 import { Actions } from './Actions.tsx';
 import { JobView } from './JobView.tsx';
 import { Match } from './Match.tsx';
+import { VerdictLine } from './Verdict.tsx';
 import { Logo, tint } from './Logo.tsx';
 
 const AREAS = [
@@ -67,9 +68,10 @@ const PICKS = [
     ],
   ],
   ['pay', 'Any pay', [['yes', 'Pay is stated']]],
+  ['take', 'Any job', [['yes', 'Only jobs I can take']]],
 ] as const;
-type Filters = Partial<Record<'q' | 'sort' | 'place' | 'term' | 'months' | 'work' | 'pay', string>>;
-const KEYS = ['q', 'sort', 'place', 'term', 'months', 'work', 'pay'] as const;
+type Filters = Partial<Record<'q' | 'sort' | 'place' | 'term' | 'months' | 'work' | 'pay' | 'take', string>>;
+const KEYS = ['q', 'sort', 'place', 'term', 'months', 'work', 'pay', 'take'] as const;
 const read = (s: URLSearchParams): Filters =>
   Object.fromEntries(KEYS.flatMap((k) => (s.get(k) ? [[k, s.get(k)!]] : [])));
 const ask = (f: Filters, from: number) =>
@@ -208,7 +210,7 @@ export function Jobs({ first, firstJob, me: firstMe }: { first: JobList; firstJo
     <>
       <Bar me={firstMe} search={{ value: filters.q ?? '', set: (v) => change('q', v) }} />
       <div className="filters" role="group" aria-label="Sort and filter">
-        {PICKS.map(([k, name, options]) => (
+        {PICKS.filter(([k]) => k !== 'take' || me?.hasProfile || me?.hasSetup).map(([k, name, options]) => (
           <label key={k} className={filters[k] ? 'pick set' : 'pick'}>
             <span className="sr">{k === 'sort' ? 'Sort' : name}</span>
             <select name={k} autoComplete="off" value={filters[k] ?? ''} onChange={(e) => change(k, e.target.value)}>
@@ -331,6 +333,7 @@ export function Jobs({ first, firstJob, me: firstMe }: { first: JobList; firstJo
                 key={job.data.id}
                 job={job.data}
                 actions={<Actions job={job.data} me={me ?? null} />}
+                verdict={<VerdictLine job={job.data} set={!!me?.hasSetup} />}
                 match={<Match job={job.data} />}
               />
             ) : null}

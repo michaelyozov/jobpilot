@@ -1,13 +1,15 @@
 'use client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CircleCheck, CircleDashed, CircleDot } from 'lucide-react';
+import { CircleCheck, CircleDashed, CircleDot, CircleHelp } from 'lucide-react';
 import { useState } from 'react';
 import { api, take, type Job } from '../lib/api.ts';
 import { useSay } from './Providers.tsx';
 
 type Row = NonNullable<Job['rows']>[number];
-const SAY = { have: 'You have it', partly: 'Partly', none: 'Not shown' } as const,
-  ICON = { have: CircleCheck, partly: CircleDot, none: CircleDashed } as const;
+const SAY = { have: 'You have it', check: 'Check this', partly: 'Partly', none: 'Not shown' } as const,
+  ICON = { have: CircleCheck, check: CircleHelp, partly: CircleDot, none: CircleDashed } as const;
+/** The missing parts that adding a line could fix. Years, grades and dates aren't among them. */
+const lacking = (r: Row) => r.missing.filter((m) => r.skills.includes(m));
 /** What the post asks for next to the person's own lines. */
 export function Match({ job }: { job: Job }) {
   const [adding, setAdding] = useState<string | null>(null),
@@ -60,7 +62,10 @@ export function Match({ job }: { job: Job }) {
                     {r.missing.join(r.any ? ' or ' : ', ')}
                   </span>
                 )}
-                {r.kind === 'skill' && r.state !== 'have' && adding !== r.text && (
+                {r.check.length > 0 && (
+                  <span className="small muted block">Not on your resume, so check: {r.check.join(', ')}</span>
+                )}
+                {lacking(r).length > 0 && r.state !== 'have' && adding !== r.text && (
                   <button className="link small" onClick={() => setAdding(r.text)}>
                     I have this
                   </button>
@@ -92,12 +97,12 @@ function Add({ row, job, close }: { row: Row; job: number; close: () => void }) 
     mine = useQuery({ queryKey: ['profile'], queryFn: () => take(api.profile.$get()) }),
     p = mine.data?.profile;
   const add = useMutation({
-    mutationFn: () => take(api.profile.lines.$post({ json: { entry: entry || first, text, looking: row.missing } })),
+    mutationFn: () => take(api.profile.lines.$post({ json: { entry: entry || first, text, looking: lacking(row) } })),
     onSuccess: ({ counts }) => {
       say(
         counts.length
           ? `Added. ${counts.join(' and ')} now ${counts.length === 1 ? 'counts' : 'count'}`
-          : `Added to your resume. It doesn’t name ${row.missing.join(' or ')}, so this row stays the same`,
+          : `Added to your resume. It doesn’t name ${lacking(row).join(' or ')}, so this row stays the same`,
       );
       void client.invalidateQueries({ queryKey: ['job', job] });
       void client.invalidateQueries({ queryKey: ['jobs'] });
@@ -116,7 +121,7 @@ function Add({ row, job, close }: { row: Row; job: number; close: () => void }) 
       }}
     >
       <label className="field">
-        What did you do with {row.missing.join(' or ')}?
+        What did you do with {lacking(row).join(' or ')}?
         <textarea
           required
           minLength={3}

@@ -65,6 +65,16 @@ async function save(
 }
 const note = (q: Q, job: number, at: Date, what: string, was: string | null, now: string | null) =>
   q('INSERT INTO changes (job_id, at, what, was, now) VALUES ($1, $2, $3, $4, $5)', [job, at, what, was, now]);
+/** Keep the wording a post had until now. */
+const keepOld = async (q: Q, id: number, at: Date, was: { title: string; description: string }): Promise<void> => {
+  if (!was.description && !was.title) return;
+  await q('INSERT INTO versions (job_id, at, title, description) VALUES ($1, $2, $3, $4)', [
+    id,
+    at,
+    was.title,
+    was.description,
+  ]);
+};
 /** Say what changed on a job people may have saved. */
 async function compare(q: Q, id: number, at: Date, was: Facts, now: Facts): Promise<void> {
   for (const [k, name] of [
@@ -163,6 +173,14 @@ export async function takeListing(q: Q, l: Listing, now: Date): Promise<{ id: nu
         locations,
       ]);
       await save(q, id, d, { title: l.title, company: l.company, locations, description });
+      if (l.title !== known.title) await note(q, id, now, 'Title', known.title, l.title);
+      if (l.title !== known.title || (known.description && description !== known.description)) {
+        await keepOld(q, id, now, known);
+        if (known.description && description !== known.description)
+          await note(q, id, now, 'Wording changed', null, null);
+      }
+      if (locations.join() !== known.locations.join())
+        await note(q, id, now, 'Place', known.locations.join(' or ') || null, locations.join(' or '));
       await compare(q, id, now, known.facts, d.facts);
     }
   }
@@ -253,7 +271,11 @@ export async function takeDetail(db: Db, id: number, description: string, now: D
     });
     await q("UPDATE jobs SET description = $2, detail = 'read', detail_at = $3 WHERE id = $1", [id, description, now]);
     await save(q, id, d, { ...j, description });
-    if (j.detail === 'read') await compare(q, id, now, j.facts, d.facts);
+    if (j.detail === 'read') {
+      await keepOld(q, id, now, j);
+      await note(q, id, now, 'Wording changed', null, null);
+      await compare(q, id, now, j.facts, d.facts);
+    }
   });
 }
 export async function closeGone(db: Db, id: number, now: Date): Promise<void> {

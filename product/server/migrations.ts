@@ -66,4 +66,27 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON work TO person;
 -- AI requests by everyone together. Nothing personal, so deleting an account doesn't give requests back.
 CREATE TABLE spend (day date PRIMARY KEY, n int NOT NULL);
 `,
+  `
+-- What a person said about themselves, once. Never guessed, never sent to the AI.
+CREATE TABLE setups (user_id uuid PRIMARY KEY REFERENCES users ON DELETE CASCADE, setup jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now());
+-- The post as it was on the day someone applied. Posts often disappear before the interview.
+CREATE TABLE kept_posts (
+  user_id uuid NOT NULL, job_id int NOT NULL, title text NOT NULL, company text NOT NULL, description text NOT NULL, facts jsonb NOT NULL, kept_at timestamptz NOT NULL,
+  PRIMARY KEY (user_id, job_id), FOREIGN KEY (user_id, job_id) REFERENCES applications (user_id, job_id) ON DELETE CASCADE
+);
+-- What happened with an application, in order.
+CREATE TABLE events (
+  id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY, user_id uuid NOT NULL, job_id int NOT NULL, at timestamptz NOT NULL, what text NOT NULL, detail text NOT NULL DEFAULT '',
+  FOREIGN KEY (user_id, job_id) REFERENCES applications (user_id, job_id) ON DELETE CASCADE
+);
+CREATE INDEX events_of ON events (user_id, job_id, at);
+DO $$ DECLARE t text; BEGIN FOREACH t IN ARRAY ARRAY['setups', 'kept_posts', 'events'] LOOP
+  EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+  EXECUTE format('CREATE POLICY own ON %I TO person USING (user_id = nullif(current_setting(''app.person'', true), '''')::uuid) WITH CHECK (user_id = nullif(current_setting(''app.person'', true), '''')::uuid)', t);
+  EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO person', t);
+END LOOP; END $$;
+-- Every wording a post had before it changed. Finding reposts later needs months of this.
+CREATE TABLE versions (id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY, job_id int NOT NULL REFERENCES jobs ON DELETE CASCADE, at timestamptz NOT NULL, title text NOT NULL, description text NOT NULL);
+CREATE INDEX versions_job ON versions (job_id, at);
+`,
 ];

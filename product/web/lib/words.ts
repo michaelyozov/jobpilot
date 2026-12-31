@@ -32,5 +32,13 @@ export const place = (l: string[]): string =>
       : l.length === 2
         ? l.join(' or ')
         : `${l[0]} and ${l.length - 1} more`;
+/** The next few work terms that haven't started, like "Summer 2027". */
+export function nextTerms(now: Date, count = 4): string[] {
+  const out: string[] = [];
+  for (let y = now.getFullYear(); out.length < count; y++)
+    for (const [i, name] of ['Winter', 'Summer', 'Fall'].entries())
+      if (out.length < count && new Date(y, i * 4 + 1, 1) > now) out.push(`${name} ${y}`);
+  return out;
+}
 /** An address on this site to go back to, or null. Anything else could send people to a stranger's page. */
 export const inside = (to: string): string | null => (/^\/(?![/\\])[\w/?=&%-]*$/.test(to) ? to : null);

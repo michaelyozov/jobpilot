@@ -57,6 +57,13 @@ export function Settings({
         </div>
       </section>
       <section>
+        <h2>About you</h2>
+        <p className="muted">Your year, when you’re free and where you can work. It decides which jobs you can take.</p>
+        <a className="button" href="/setup?next=/settings">
+          Change my answers
+        </a>
+      </section>
+      <section>
         <h2>Look</h2>
         {(
           [

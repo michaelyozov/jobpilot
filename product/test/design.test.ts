@@ -6,7 +6,11 @@ import { oklch } from '../server/color.ts';
 const web = join(import.meta.dirname, '../web'),
   read = (f: string) => readFileSync(join(web, f), 'utf8');
 test('colors and type sizes live only in the design files', () => {
-  const base = read('theme/base.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const parts = globSync('theme/*.css', { cwd: web }).filter((f) => !/daylight|timetable|evening/.test(f)),
+    base = parts
+      .map(read)
+      .join('\n')
+      .replace(/\/\*[\s\S]*?\*\//g, '');
   assert.deepEqual(base.match(/font-size:(?!\s*(?:var|calc))[^;}]+/g) ?? [], []);
   assert.deepEqual(
     (base.match(/#[\da-f]{3,8}\b/gi) ?? []).filter((c) => !['#fff', '#0000001a', '#ffffff1a', '#000'].includes(c)),

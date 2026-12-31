@@ -5,7 +5,9 @@ import { daysSince } from './days.ts';
 import { compete } from './competition.ts';
 import type { Db } from './db.ts';
 import type { Facts } from './facts.ts';
+import { canTake } from './eligible.ts';
 import { matcher, tally, type Row } from './match.ts';
+import { NOTHING_SAID, type Setup, type Verdict } from './setup.ts';
 import type { z } from '@hono/zod-openapi';
 import type { Card, Job, JobQuery, Stage } from './schemas.ts';
 import { SKILLS } from './skills.ts';
@@ -29,19 +31,29 @@ interface Line {
   months: number[];
   work: string | null;
   facts: Facts;
+  description: string;
+  detail: JobOut['detail'];
 }
 const CARD =
-  'j.id, j.title, j.company, c.logo, c.hue, j.locations, j.areas, coalesce(j.posted_at, j.first_seen) AS posted, j.deadline, j.closed_at, j.term, j.months, j.work, j.facts';
+  'j.description, j.detail, j.id, j.title, j.company, c.logo, c.hue, j.locations, j.areas, coalesce(j.posted_at, j.first_seen) AS posted, j.deadline, j.closed_at, j.term, j.months, j.work, j.facts';
 export interface Viewer {
   match: ((r: Requirement[]) => Row[]) | null;
+  /** The same, without their right to work in Canada. That may never change the order of jobs. */
+  rank: ((r: Requirement[]) => Row[]) | null;
+  /** Whether this person can take a job. Null until they have told us something. */
+  take: ((l: Pick<Line, 'title' | 'description' | 'locations' | 'facts'>) => Verdict) | null;
   stages: Map<number, StageName>;
 }
-export const nobody: Viewer = { match: null, stages: new Map() };
-export async function viewer(db: Db, person: string): Promise<Viewer> {
+export const nobody: Viewer = { match: null, rank: null, take: null, stages: new Map() };
+export async function viewer(db: Db, person: string, now: Date): Promise<Viewer> {
   return db.as(person, async (q) => {
     const p = (await q<{ profile: Profile }>('SELECT profile FROM profiles'))[0]?.profile;
+    const said = (await q<{ setup: Setup }>('SELECT setup FROM setups'))[0]?.setup,
+      setup = said ?? NOTHING_SAID;
     return {
-      match: p ? matcher(p) : null,
+      match: p ? matcher(p, setup, now) : null,
+      rank: p ? matcher(p, { ...setup, status: null }, now) : null,
+      take: p || said ? (l) => canTake(l, setup, p ?? null, now) : null,
       stages: new Map(
         (await q<{ job_id: number; stage: StageName }>('SELECT job_id, stage FROM applications')).map((r) => [
           r.job_id,
@@ -50,6 +62,11 @@ export async function viewer(db: Db, person: string): Promise<Viewer> {
       ),
     };
   });
+}
+/** A post nobody has read can still rule a person out by its title, but it can never say yes. */
+function verdict(l: Line, v: Viewer): Verdict | null {
+  const said = v.take?.(l) ?? null;
+  return said?.answer === 'can' && l.detail !== 'read' ? { answer: 'check', reasons: [] } : said;
 }
 function card(l: Line, v: Viewer, unsure: string[] = []): CardOut {
   const t = v.match && tally(v.match(l.facts.requirements));
@@ -69,6 +86,7 @@ function card(l: Line, v: Viewer, unsure: string[] = []): CardOut {
     pay: l.facts.pay?.value ?? null,
     unsure,
     match: t && t.of ? t : null,
+    verdict: verdict(l, v),
     stage: v.stages.get(l.id) ?? null,
   };
 }
@@ -128,7 +146,10 @@ export async function listJobs(
     .filter(Boolean)
     .map((x) => `(${x})::int`)
     .join(' + ');
+  // These two are worked out per person, so the database can't do them.
   const byMatch = f.sort === 'match' && v.match,
+    onlyMine = f.take && v.take,
+    whole = byMatch || onlyMine,
     order = `${sure ? `${sure}, ` : ''}${f.sort === 'closing' ? 'j.deadline ASC NULLS LAST,' : ''} coalesce(j.posted_at, j.first_seen) DESC, j.id DESC`;
   const unsure = (l: Line) =>
     [
@@ -138,23 +159,27 @@ export async function listJobs(
       f.work && !l.work && 'work type',
     ].filter((x): x is string => !!x);
   const rows = await db.q<Line>(
-    `SELECT ${CARD} ${from} ORDER BY ${order} ${byMatch ? '' : `LIMIT ${f.count} OFFSET ${f.from}`}`,
+    `SELECT ${CARD} ${from} ORDER BY ${order} ${whole ? '' : `LIMIT ${f.count} OFFSET ${f.from}`}`,
     p,
   );
   let cards = rows.map((l) => card(l, v, unsure(l)));
   if (byMatch) {
-    const worth = (c: CardOut) => (c.match ? (c.match.met + 1) / (c.match.of + 2) : 0);
-    cards = cards
-      .sort((a, b) => a.unsure.length - b.unsure.length || worth(b) - worth(a))
-      .slice(f.from, f.from + f.count);
+    const worth = new Map(
+      rows.map((l) => {
+        const t = tally(v.rank!(l.facts.requirements));
+        return [l.id, t.of ? (t.met + 1) / (t.of + 2) : 0];
+      }),
+    );
+    cards.sort((a, b) => a.unsure.length - b.unsure.length || worth.get(b.id)! - worth.get(a.id)!);
   }
-  return { jobs: cards, total: n!.n, checkedAt: s?.at ?? null };
+  if (onlyMine) cards = cards.filter((c) => c.verdict?.answer !== 'cannot');
+  const total = onlyMine ? cards.length : n!.n;
+  if (whole) cards = cards.slice(f.from, f.from + f.count);
+  return { jobs: cards, total, checkedAt: s?.at ?? null };
 }
 export async function getJob(db: Db, id: number, v: Viewer, now: Date): Promise<JobOut | null> {
-  const [l] = await db.q<
-    Line & { url: string; description: string; detail: JobOut['detail']; first_seen: string; skills: string[] }
-  >(
-    `SELECT ${CARD}, j.url, j.description, j.detail, j.first_seen, j.skills FROM jobs j JOIN companies c ON c.id = j.company_id WHERE j.id = $1`,
+  const [l] = await db.q<Line & { url: string; first_seen: string; skills: string[] }>(
+    `SELECT ${CARD}, j.url, j.first_seen, j.skills FROM jobs j JOIN companies c ON c.id = j.company_id WHERE j.id = $1`,
     [id],
   );
   if (!l) return null;

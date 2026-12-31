@@ -1,0 +1,62 @@
+/* Can I take this job, and the questions behind it. */
+.verdict {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: var(--s3);
+}
+.verdict > svg {
+  margin-top: 2px;
+}
+.verdict.can > svg {
+  color: var(--ok);
+}
+.verdict.check > svg {
+  color: var(--part);
+}
+.verdict.cannot > svg {
+  color: var(--alert);
+}
+.verdict b {
+  font-size: var(--t4);
+}
+.verdict ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
+  margin: var(--s1) 0;
+}
+.verdict .why {
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+  text-decoration: underline dotted var(--ink3) 1px;
+  text-underline-offset: 4px;
+}
+.verdict q {
+  display: block;
+  margin: var(--s1) 0 var(--s2);
+  padding-left: var(--s3);
+  border-left: 2px solid var(--tint-ink, var(--accent));
+  font-size: var(--t2);
+  color: var(--ink2);
+}
+.verdict li:has(q) {
+  flex-basis: 100%;
+}
+.needs .check svg,
+.needs .check .state {
+  color: var(--part);
+}
+.about {
+  max-width: 760px;
+  gap: var(--s6);
+}
+.about > section {
+  display: grid;
+  gap: var(--s4);
+  justify-items: start;
+}
+.about .short {
+  width: 220px;
+}

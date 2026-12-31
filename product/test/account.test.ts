@@ -70,6 +70,10 @@ test('the database itself hides other people, even from a careless query', async
     letters: "INSERT INTO letters (user_id, job_id, letter, profile) VALUES ($1, 1, '{}', '{}')",
     applications: "INSERT INTO applications (user_id, job_id, stage) VALUES ($1, 1, 'saved')",
     usage: "INSERT INTO usage (user_id, day, kind, n) VALUES ($1, '2026-12-30', 'resume', 1)",
+    setups: "INSERT INTO setups (user_id, setup) VALUES ($1, '{}')",
+    kept_posts:
+      "INSERT INTO kept_posts (user_id, job_id, title, company, description, facts, kept_at) VALUES ($1, 1, '', '', '', '{}', now())",
+    events: "INSERT INTO events (user_id, job_id, at, what) VALUES ($1, 1, now(), 'saved')",
     work: "INSERT INTO work (user_id, kind, state, started_at) VALUES ($1, 'upload', 'running', now())",
   };
   for (const [table, sql] of Object.entries(put)) {
@@ -93,7 +97,7 @@ test('the database itself hides other people, even from a careless query', async
   const personal = await db.q<{ t: string; on: boolean }>(
     "SELECT c.relname AS t, c.relrowsecurity AS on FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid WHERE a.attname = 'user_id' AND c.relkind = 'r' AND c.relname <> 'sessions'",
   );
-  assert.equal(personal.length, 6);
+  assert.equal(personal.length, 9);
   assert.ok(
     personal.every((p) => p.on),
     'every table with a person in it is locked',

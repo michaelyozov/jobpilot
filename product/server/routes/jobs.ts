@@ -28,7 +28,7 @@ export const jobRoutes = ({ db, logos, now }: Parts) =>
       }),
       async (c) =>
         c.json(
-          await listJobs(db, c.req.valid('query'), c.var.person ? await viewer(db, c.var.person.id) : nobody),
+          await listJobs(db, c.req.valid('query'), c.var.person ? await viewer(db, c.var.person.id, now()) : nobody),
           200,
         ),
     )
@@ -44,7 +44,7 @@ export const jobRoutes = ({ db, logos, now }: Parts) =>
         const j = await getJob(
           db,
           c.req.valid('param').id,
-          c.var.person ? await viewer(db, c.var.person.id) : nobody,
+          c.var.person ? await viewer(db, c.var.person.id, now()) : nobody,
           now(),
         );
         return j ? c.json(j, 200) : c.json({ problem: 'That job isn’t here.' }, 404);

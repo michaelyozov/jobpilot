@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Providers } from '../parts/Providers.tsx';
 import { DESIGN, DESIGNS, MODES, NAME } from '../lib/brand.ts';
 import '../theme/base.css';
+import '../theme/verdict.css';
 import '../theme/daylight.css';
 import '../theme/timetable.css';
 import '../theme/evening.css';
