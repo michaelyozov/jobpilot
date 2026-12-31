@@ -50,7 +50,7 @@ const quoted = (l: string[]) => {
     more = l.length - q.length;
   return more ? `${q.join(', ')} and ${more} more` : q.join(', ').replace(/, ([^,]*)$/, ' or $1');
 };
-function past(problems: string[]): Past | null {
+function past(problems: string[], text = ''): Past | null {
   if (!problems.length) return null;
   const words: string[] = [],
     other: string[] = [];
@@ -60,6 +60,7 @@ function past(problems: string[]): Past | null {
     else if (/leaves out that you helped/.test(p)) other.push('It hides that you helped, and didn’t do it alone');
     else other.push(p[0]!.toUpperCase() + p.slice(1));
   }
+  words.sort((a, b) => text.toLowerCase().indexOf(a.toLowerCase()) - text.toLowerCase().indexOf(b.toLowerCase()));
   return { words, say: [...(words.length ? [`Your words don’t say ${quoted(words)}`] : []), ...other].join('. ') };
 }
 /** What goes past the person's own facts, by line. The engine's own rule, run here so the thread breaks at once. */
@@ -75,7 +76,10 @@ export function pastFacts(s: Sheet, p: Profile): Map<string, Past> {
     if (line && !line.text.trim()) continue;
     all.set(key, [...(all.get(key) ?? []), problem]);
   }
-  return new Map([...all].map(([k, v]) => [k, past(v)!]));
+  const texts = new Map(
+    [...s.projects, ...s.experience].flatMap((e) => e.bullets.map((b) => [b.key, b.text] as const)),
+  );
+  return new Map([...all].map(([k, v]) => [k, past(v, texts.get(k) ?? s.summary)!]));
 }
 /** The next line the PDF drops when the page is full. The engine does the same in src/resume/render.ts, trimOnce. */
 export function nextToGo(s: Sheet): Line | undefined {
@@ -98,6 +102,7 @@ export interface Ask {
   spots: string[];
 }
 type Rows = NonNullable<Job['rows']>;
+const short = (t: string) => (t.length > 58 ? `${t.slice(0, 56).replace(/[\s,;:(]+\S*$/, '')}…` : t);
 /** What the post asks that this page answers. A skill edited out of its line stops counting. */
 export function asksFor(rows: Rows | null, page: Carried[]): { asks: Ask[]; off: string[]; lacks: string[] } {
   const asks = new Map<string, Ask>(),
@@ -107,7 +112,9 @@ export function asksFor(rows: Rows | null, page: Carried[]): { asks: Ask[]; off:
     if (r.state === 'judge') continue;
     for (const m of r.missing) if (r.skills.includes(m)) lacks.add(m);
     for (const p of r.proof) {
-      const name = p.for.join(' and ') || r.text,
+      // A degree on the page doesn't answer a date or a year it misses.
+      if (!p.for.length && r.state === 'partly') continue;
+      const name = p.for.join(' and ') || short(r.text),
         was = skillsIn(p.text),
         spots = page
           .filter((c) => {
@@ -187,7 +194,7 @@ function problemsIn(text: string, from: string[], p: Profile, job: About): strin
 /** The line behind a sentence, and what goes past it. A sentence someone typed is joined to a line only if that line says it all. */
 export function backing(s: Sentence, p: Profile, job: About): { from: string[]; past: Past | null } {
   if (!s.text.trim()) return { from: s.from, past: null };
-  if (s.from.length) return { from: s.from, past: past(problemsIn(s.text, s.from, p, job)) };
+  if (s.from.length) return { from: s.from, past: past(problemsIn(s.text, s.from, p, job), s.text) };
   if (!claimsMe(s.text)) return { from: [], past: null };
   const best = facts(p)
     .map(([text]) => ({ text, n: shared(s.text, text) }))

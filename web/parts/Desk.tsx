@@ -351,7 +351,8 @@ export function Desk({
   letter: boolean;
   /** One sentence on whether every line is backed. */
   title: string;
-  bad: boolean;
+  /** The first line in trouble, if any. */
+  bad: string | null;
   full?: ReactNode;
   start: string | null;
   asks: Ask[];
@@ -432,7 +433,7 @@ export function Desk({
   return (
     <Where value={{ at, pick, go, phone, editing, edit, answers: narrow ? lit.map((a) => a.name) : [] }}>
       <div ref={box}>
-        <Strip title={title} bad={bad} job={job} saving={saving} main={main(go)} again={again} />
+        <Strip title={title} bad={bad} job={job} saving={saving} main={main(go)} again={again} go={go} />
         {full && <p className="desk-full">{full}</p>}
         <Threads className="desk-grid" links={threads(at)} lit={at}>
           {!narrow && (
@@ -487,9 +488,11 @@ function Strip({
   saving,
   main,
   again,
+  go,
 }: {
   title: string;
-  bad: boolean;
+  bad: string | null;
+  go: (id: string) => void;
   job: Job;
   saving: Saving;
   main: ReactNode;
@@ -518,6 +521,11 @@ function Strip({
             </>
           )}
         </span>
+        {bad && (
+          <button className="button" onClick={() => go(bad)}>
+            Show it
+          </button>
+        )}
         {main}
       </div>
     </div>

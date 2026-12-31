@@ -196,7 +196,7 @@ export function LetterPage({
           ? `${n === 1 ? 'One sentence has' : `${n} sentences have`} no proof on your resume`
           : 'Every claim points to a line on your resume'
       }
-      bad={n > 0}
+      bad={[...past.keys()][0] ?? null}
       full={
         fit.over > 0 &&
         `This runs onto a second page by about ${fit.over === 1 ? 'one line' : `${fit.over} lines`}. Take something out to keep it to one.`

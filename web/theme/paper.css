@@ -1,11 +1,9 @@
 /* A resume or a letter on a desk, edited on the page. The company's color is the desk, never the paper. */
 .desk {
-  /* The PDF's own type, so what is on the page is what comes out, line for line. */
-  --own: Carlito, Calibri, Arial, sans-serif;
   --asks: 200px;
   --gutter: 40px;
   --notes: 268px;
-  --desk: var(--tint, var(--page));
+  --desk: color-mix(in oklab, var(--tint, var(--page)) 55%, var(--page));
   min-height: calc(100dvh - var(--bar));
   padding: 0 var(--s5) var(--s8);
   background: var(--desk);
@@ -136,10 +134,7 @@
   line-height: 1.4;
 }
 .asks button > span {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 .asks button:hover {
   text-decoration: underline;
@@ -162,7 +157,7 @@
   color: var(--ink2);
 }
 
-/* The paper. One unit, --u, is one print pixel, so every line breaks where the PDF breaks it. */
+/* The paper. It uses the PDF's own type, and one unit, --u, is one print pixel, so lines break where the PDF breaks them. */
 .sheet-box {
   container-type: inline-size;
 }
@@ -283,8 +278,8 @@
 }
 .words:focus-visible,
 .cv .pair:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
+  outline: 1.5px solid var(--accent);
+  outline-offset: 2px;
   border-radius: 1px;
 }
 .words:focus {
@@ -354,8 +349,15 @@
   justify-items: start;
   gap: var(--s2);
 }
-.beside .button.plain {
-  padding: 0 var(--s2);
+.desk .beside .button.plain {
+  padding: 0;
+  color: var(--ink2);
+}
+.desk .beside .button.plain:hover {
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .answers {
   font-size: var(--t2);
@@ -375,6 +377,9 @@
   white-space: nowrap;
   font-size: var(--t2);
   color: var(--ink2);
+  text-decoration: underline;
+  text-decoration-color: var(--rest, var(--line));
+  text-underline-offset: 4px;
 }
 .mark.no {
   color: var(--alert);
@@ -385,8 +390,7 @@
   font-weight: 600;
 }
 .mark:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-color: currentColor;
 }
 
 /* Before there is a page */
@@ -449,15 +453,25 @@
   }
   .desk-strip {
     position: static;
-    flex-wrap: wrap;
-    padding: var(--s3) var(--s4);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--s3);
+    padding: var(--s3) var(--s4) var(--s2);
   }
   .desk-strip > :first-child {
-    flex-basis: 100%;
+    display: contents;
+  }
+  .desk-strip h1 {
+    grid-column: 1 / -1;
+  }
+  .desk-back {
+    min-height: 44px;
   }
   .desk-strip > .button.plain {
-    margin-left: calc(var(--s4) * -1);
     min-height: 44px;
+    padding: 0;
+    color: var(--ink2);
+    font-size: var(--t2);
   }
   .desk-go {
     position: fixed;

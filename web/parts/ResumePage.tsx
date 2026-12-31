@@ -188,6 +188,15 @@ export function ResumePage({
     ...(s.summary ? [{ spot: 'summary', from: [p.summary], text: s.summary }] : []),
   ];
   const { asks, off, lacks } = asksFor(job.rows, carried);
+  /** The person's own words shown beside a line. */
+  const ownOf = (at: string): string[] => {
+    const b = lines.find((l) => l.key === at),
+      e = p.education.find((x) => x.id === at);
+    if (b) return fromOf(b);
+    if (e) return [[e.degree, e.dates].filter(Boolean).join(', ')];
+    if (at.startsWith('skills.')) return [groups[Number(at.slice(7))]?.own.join(', ') ?? ''];
+    return at === 'summary' && p.summary ? [p.summary] : [];
+  };
   const threads = (at: string | null): Thread[] => {
     const quiet = [
       ...broken.filter((k) => k !== at).map((k) => ({ from: k, to: '', state: 'broken' as const })),
@@ -203,7 +212,7 @@ export function ResumePage({
             .map((a) => ({ from: at, to: `ask:${a.name}`, state: 'solid' as const }))),
       ...(state === 'broken'
         ? [{ from: at, to: '', state } as const]
-        : [0, 1, 2, 3].map((i) => ({ from: at, to: `from:${i}`, state }) as const)),
+        : ownOf(at).map((_, i) => ({ from: at, to: `from:${i}`, state }) as const)),
       ...quiet,
     ];
   };
@@ -423,8 +432,7 @@ export function ResumePage({
       unread[0] ??
       asks.flatMap((a) => a.spots).find((x) => lines.some((l) => l.key === x)) ??
       lines[0]?.key ??
-      null,
-    whole = !missing.length;
+      null;
   const title = missing.length
     ? `${missing[0]!.title} is missing. Every job stays on a resume`
     : broken.length
@@ -439,7 +447,14 @@ export function ResumePage({
       job={job}
       letter={false}
       title={title}
-      bad={broken.length > 0 || !whole}
+      bad={
+        broken[0] ??
+        (missing[0]
+          ? s.experience.some((e) => e.id === missing[0]!.id)
+            ? `head:${missing[0].id}`
+            : 'all:experience'
+          : null)
+      }
       full={
         fit.never
           ? 'This is too much for one page. Take something out, then it will save.'
