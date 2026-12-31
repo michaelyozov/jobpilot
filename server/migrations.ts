@@ -111,4 +111,20 @@ CREATE TABLE reports (
   why text NOT NULL, note text NOT NULL, at timestamptz NOT NULL, handled_at timestamptz, outcome text NOT NULL DEFAULT ''
 );
 `,
+  `
+-- Proof a person attached to a line of their resume, and the pages where they chose to show it.
+CREATE TABLE proofs (
+  id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY, user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, fact text NOT NULL, kind text NOT NULL, label text NOT NULL, url text,
+  created_at timestamptz NOT NULL, checked_at timestamptz, misses int NOT NULL DEFAULT 0
+);
+CREATE TABLE shares (
+  user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, job_id int NOT NULL REFERENCES jobs ON DELETE CASCADE, token text UNIQUE NOT NULL, is_on boolean NOT NULL DEFAULT false, proofs int[] NOT NULL DEFAULT '{}',
+  PRIMARY KEY (user_id, job_id)
+);
+DO $$ DECLARE t text; BEGIN FOREACH t IN ARRAY ARRAY['proofs', 'shares'] LOOP
+  EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+  EXECUTE format('CREATE POLICY own ON %I TO person USING (user_id = nullif(current_setting(''app.person'', true), '''')::uuid) WITH CHECK (user_id = nullif(current_setting(''app.person'', true), '''')::uuid)', t);
+  EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO person', t);
+END LOOP; END $$;
+`,
 ];

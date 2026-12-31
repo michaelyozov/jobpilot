@@ -112,6 +112,7 @@ export class Worker {
         ['scan', s.id, s.lane, this.#now()],
       );
     await plan(this.#o.db.q, 'close', 'past', 'close', this.#now());
+    await plan(this.#o.db.q, 'links', 'proofs', 'links', this.#now());
     await this.#tick();
     this.#timer = setInterval(() => void this.#tick(), 5000);
   }
@@ -180,12 +181,36 @@ export class Worker {
     if (t.kind === 'scan') return this.#scan(t);
     if (t.kind === 'detail') return this.#detail(t);
     if (t.kind === 'logo') return this.#logo(t);
+    if (t.kind === 'links') return this.#links(t);
     if (t.kind === 'close') {
       await closePast(this.#o.db, this.#now());
       await this.#later(t, HOUR);
       return;
     }
     await this.#done(t);
+  }
+  /** Looks at each proof link once a week. Only a clear "not here" twice counts as broken, never a site that keeps apps out. */
+  async #links(t: Task): Promise<void> {
+    const due = await this.#o.db.q<{ id: number; url: string }>(
+      'SELECT id, url FROM proofs WHERE url IS NOT NULL AND (checked_at IS NULL OR checked_at < $1) ORDER BY checked_at NULLS FIRST, id LIMIT 20',
+      [new Date(this.#now().getTime() - 7 * DAY)],
+    );
+    for (const p of due) {
+      let gone = false,
+        known = true;
+      try {
+        await this.#http.text(p.url, { accept: '*/*' });
+      } catch (e) {
+        gone = e instanceof HttpError && [404, 410].includes(e.status);
+        known = gone;
+      }
+      // A first miss is looked at again the next day.
+      await this.#o.db.q(
+        'UPDATE proofs SET checked_at = $2, misses = CASE WHEN $3 THEN misses + 1 WHEN $4 THEN 0 ELSE misses END WHERE id = $1',
+        [p.id, new Date(this.#now().getTime() - (gone ? 6 * DAY : 0)), gone, known],
+      );
+    }
+    await this.#later(t, due.length === 20 ? 10 * MIN : 6 * HOUR);
   }
   async #scan(t: Task): Promise<void> {
     const s = this.#sources.find((x) => x.id === t.ref);

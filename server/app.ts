@@ -7,6 +7,7 @@ import { jobRoutes } from './routes/jobs.ts';
 import { applicationRoutes } from './routes/applications.ts';
 import { paperRoutes } from './routes/papers.ts';
 import { setupRoutes } from './routes/setup.ts';
+import { proofRoutes } from './routes/proofs.ts';
 import { searchRoutes } from './routes/searches.ts';
 import { profileRoutes } from './routes/profile.ts';
 
@@ -42,7 +43,8 @@ export function makeApp(parts: Parts) {
     .route('/', paperRoutes(parts))
     .route('/', applicationRoutes(parts))
     .route('/', setupRoutes(parts))
-    .route('/', searchRoutes(parts));
+    .route('/', searchRoutes(parts))
+    .route('/', proofRoutes(parts));
   app.doc31('/openapi.json', {
     openapi: '3.1.0',
     info: { title: 'Workterm', version: '0.1.0' },
