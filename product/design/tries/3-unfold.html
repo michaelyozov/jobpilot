@@ -1,0 +1,1111 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Workterm, try 3: Unfold</title>
+<style>
+/* Names and values are the ones in product/web/theme/daylight.css and base.css. */
+@font-face {
+  font-family: Schibsted;
+  src: url(../../node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2) format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Schibsted;
+  src: url(../../node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-ext-wght-normal.woff2) format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+1E00-1E9F;
+}
+:root {
+  color-scheme: light dark;
+  --font: Schibsted, system-ui, sans-serif;
+  --t1: 12px; --t2: 13px; --t3: 15px; --t4: 17px; --t5: 21px; --t6: 28px;
+  --bold: 650;
+  --page: light-dark(#f4f6f5, #111413);
+  --surface: light-dark(#ffffff, #1a1e1d);
+  --sunken: light-dark(#f4f6f5, #232827);
+  --line: light-dark(#dde2e0, #313836);
+  --ink: light-dark(#141a18, #eef2f0);
+  --ink2: light-dark(#4b5653, #b0bbb7);
+  --ink3: light-dark(#5d6965, #9aa7a2);
+  --accent: light-dark(#0b6a4c, #62cda5);
+  --accent-ink: light-dark(#ffffff, #06281c);
+  --accent-soft: light-dark(#e2f1eb, #1d3a30);
+  --ok: light-dark(#0b6a4c, #62cda5);
+  --part: light-dark(#3d5f8c, #9dbce6);
+  --alert: light-dark(#ad3a1f, #f2957d);
+  --r1: 6px; --r2: 10px; --r3: 16px; --round: 999px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+  --quick: 150ms cubic-bezier(0.2, 0.7, 0.3, 1);
+  --bar: 60px;
+  /* The sheet takes the company's color. What opens on it is a clean piece of paper. */
+  --tint: light-dark(#e5e9e7, #222826);
+  --tint-ink: var(--ink2);
+  --paper: light-dark(#ffffff, #151918);
+  --rule: color-mix(in oklab, var(--ink) 13%, transparent);
+}
+:root[data-mode='light'] { color-scheme: light; }
+:root[data-mode='dark'] { color-scheme: dark; }
+.tinted {
+  --tint: light-dark(oklch(93.4% 0.015 var(--h)), oklch(26% 0.018 var(--h)));
+  --tint-ink: light-dark(oklch(38% 0.09 var(--h)), oklch(86% 0.065 var(--h)));
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { height: 100%; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 400 var(--t3)/1.5 var(--font);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+h1, h2, h3, p, ul, blockquote { margin: 0; padding: 0; }
+ul { list-style: none; }
+h1, h2, h3 { font-weight: var(--bold); letter-spacing: -0.018em; line-height: 1.2; }
+h1:focus { outline: 0; }
+a { color: var(--accent); text-underline-offset: 3px; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg { flex: none; }
+[hidden] { display: none !important; }
+mark { background: none; color: inherit; font-weight: var(--bold); white-space: nowrap; }
+mark.long { white-space: normal; }
+/* A little room before the words, so the thread can come down beside them. */
+.slide mark { margin-left: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.small { font-size: var(--t2); color: var(--ink2); }
+
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
+  min-height: 40px; padding: 0 var(--s4);
+  border: 1px solid transparent; border-radius: var(--round);
+  background: light-dark(#fff, #323a38); color: var(--ink);
+  font-weight: 600; text-decoration: none; white-space: nowrap;
+  transition: background var(--quick), transform var(--quick);
+}
+.button:hover { background: light-dark(#f4f6f5, #3d4643); }
+.button:active { transform: scale(0.98); }
+.button.main { background: var(--accent); color: var(--accent-ink); }
+.button.main:hover { background: color-mix(in oklab, var(--accent) 88%, var(--ink)); }
+.button.on { background: var(--accent-soft); color: var(--accent); }
+.button.edge { border-color: var(--line); }
+.button kbd, .keys kbd { font: 600 var(--t1)/1 var(--font); color: var(--ink3); }
+.keys { font-size: var(--t2); color: var(--ink2); }
+.link { border: 0; background: none; padding: 0; color: var(--accent); font-weight: 600; text-align: left; }
+.link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* The top bar. On a phone the three places move to the bottom, under the thumb. */
+.bar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; gap: var(--s5);
+  height: var(--bar); padding: 0 var(--s5);
+  background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.brand { font: 750 var(--t5)/1 var(--font); letter-spacing: -0.035em; color: var(--ink); text-decoration: none; }
+.brand i { font-style: normal; color: var(--accent); }
+.nav { display: flex; align-self: stretch; gap: var(--s1); margin-left: auto; }
+.nav a {
+  display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s3);
+  color: var(--ink2); font-weight: 600; text-decoration: none;
+  border-block: 2px solid transparent;
+}
+.nav a:hover { color: var(--ink); }
+.nav a[aria-current] { color: var(--ink); border-bottom-color: var(--accent); }
+
+.tile {
+  --size: 36px;
+  flex: none; display: grid; place-items: center;
+  width: var(--size); height: var(--size); border-radius: calc(var(--size) * 0.22);
+  background: light-dark(#5b6763, #3a4340); color: #fff;
+  font: 650 calc(var(--size) * 0.46)/1 var(--font);
+}
+.tinted .tile, .tile.tinted { background: light-dark(oklch(48% 0.115 var(--h)), oklch(45% 0.095 var(--h))); }
+
+/* The thread. Only ever drawn from a thing to its proof. */
+.th { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 2; }
+.th path { fill: none; stroke: var(--ok); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.th.part path { stroke: var(--part); }
+.th.no path { stroke: var(--alert); }
+.th.new path { stroke-dasharray: 1; animation: draw 170ms cubic-bezier(0.3, 0.6, 0.4, 1) both; }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.slide { display: block; translate: var(--slide, 0) 0; transition: translate var(--quick); }
+
+/* Jobs: the picked row runs into its sheet, in the same color. */
+.jobs { display: grid; grid-template-columns: 416px minmax(0, 1fr); height: calc(100dvh - var(--bar)); padding: var(--s3) var(--s5) var(--s4) var(--s3); }
+.list { display: flex; flex-direction: column; min-height: 0; }
+.pills { display: flex; gap: 2px; padding: var(--s1) var(--s3) var(--s2) 0; }
+.pills button { min-height: 34px; padding: 0 var(--s3); border: 0; border-radius: var(--round); background: none; color: var(--ink2); font-size: var(--t2); font-weight: 600; white-space: nowrap; }
+.pills button:hover { color: var(--ink); background: var(--surface); }
+.pills button[aria-pressed='true'] { background: var(--ink); color: var(--page); }
+.pills span { font-variant-numeric: tabular-nums; font-weight: 400; margin-left: 2px; }
+.rows { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+.row { position: relative; border-radius: var(--r2) 0 0 var(--r2); }
+.row .go {
+  position: relative; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; column-gap: var(--s3);
+  min-height: 57px; padding: 0 var(--s4) 0 var(--s3); color: inherit; text-decoration: none; border-radius: inherit;
+}
+.row .go:hover { background: color-mix(in oklab, var(--surface) 65%, transparent); }
+.row .go:focus-visible { outline-offset: -2px; }
+.row.now .go { background: var(--tint); }
+.row b { display: block; font-weight: 600; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .sub { display: block; font-size: var(--t2); color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .end { text-align: right; font-size: var(--t1); color: var(--ink2); line-height: 1.55; white-space: nowrap; }
+.row .end > span { display: flex; justify-content: flex-end; align-items: center; gap: 5px; }
+.can { color: var(--ok); font-weight: 600; }
+.check { color: var(--part); font-weight: 600; }
+.soon { color: var(--alert); font-weight: 600; }
+.row .hint { display: none; }
+.credit { font-size: var(--t1); color: var(--ink2); padding: var(--s3); }
+.credit a { color: inherit; }
+.empty { padding: var(--s6) var(--s3); display: grid; gap: var(--s3); justify-items: start; }
+
+.sheet { position: relative; min-height: 0; background: var(--tint); border-radius: var(--r3); overflow: hidden; }
+.scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
+.col { max-width: 824px; padding: var(--s6) var(--s7) var(--s7); }
+.head { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: var(--s4); align-items: start; }
+.head .tile { --size: 56px; }
+.head h1 { font-size: var(--t6); text-wrap: balance; overflow-wrap: anywhere; }
+.head p { margin-top: 3px; color: var(--ink2); }
+.head p b { font-weight: 600; color: var(--tint-ink); }
+
+.verdict { margin-top: 26px; font-size: var(--t5); display: flex; gap: 10px; align-items: flex-start; }
+.verdict > svg { margin-top: 2px; width: 22px; height: 22px; }
+.verdict button { border: 0; background: none; padding: 0; font: inherit; letter-spacing: inherit; text-align: left; text-decoration: underline dotted 1.5px; text-underline-offset: 5px; text-decoration-color: color-mix(in oklab, var(--ink) 45%, transparent); }
+.verdict button:hover { text-decoration-style: solid; }
+.why { margin: 3px 0 0 32px; color: var(--ink2); }
+.acts { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: 20px; }
+
+/* Facts read as one sentence. Tap one to see the post's own words. */
+.facts { position: relative; margin-top: var(--s5); padding-top: var(--s4); border-top: 1px solid var(--rule); }
+.facts .run { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s5); }
+.fact { border: 0; background: none; padding: 3px 0; font-weight: 600; }
+.fact span { text-decoration: underline dotted 1px color-mix(in oklab, var(--ink) 50%, transparent); text-underline-offset: 4px; }
+.fact[aria-expanded='true'] span { text-decoration: none; }
+.fact:hover { color: var(--tint-ink); }
+.facts .unknown { color: var(--ink2); padding: 3px 0; }
+.said { overflow-x: clip; margin: 0 calc(var(--s4) * -1); padding: var(--s3) var(--s4); background: var(--paper); border-radius: var(--r2); margin-top: var(--s2); }
+.said p { color: var(--ink2); font-size: var(--t2); }
+
+/* What they ask for. Each line opens where it stands. */
+.group { margin-top: var(--s5); }
+.group h2, .group summary { font-size: var(--t2); font-weight: 600; letter-spacing: 0; color: var(--ink2); margin-bottom: 6px; }
+.group summary { cursor: pointer; width: max-content; padding: 4px 0; }
+.group summary:hover { color: var(--ink); }
+.group-top { display: flex; align-items: baseline; gap: var(--s3); }
+.group-top .link { margin-left: auto; font-size: var(--t2); }
+.need { position: relative; margin: 0 calc(var(--s4) * -1); padding: 0 var(--s4); border-radius: var(--r2); transition: background var(--quick); }
+.need::before { content: ''; position: absolute; inset: 0 var(--s4) auto; border-top: 1px solid var(--rule); }
+.need.open::before, .need.open + .need::before, .need:hover::before, .need:hover + .need::before { opacity: 0; }
+.need.open { background: var(--paper); }
+.need.open + .need.open { margin-top: 6px; }
+.need .ask { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: var(--s3); width: 100%; padding: 11px 0 0; border: 0; background: none; text-align: left; line-height: 1.5; border-radius: var(--r1); }
+.need .ask > svg { margin-top: 2px; }
+.need .ask:focus-visible { outline: 0; }
+.need:has(.ask:focus-visible) { outline: 2px solid var(--accent); }
+.need .in { padding-left: 32px; }
+.fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--quick); }
+.fold > div { min-height: 0; overflow: hidden; visibility: hidden; }
+.open > .fold, .fold.stay { grid-template-rows: 1fr; }
+.open > .fold > div, .fold.stay > div { visibility: visible; }
+.mine { padding-top: 12px; color: var(--ink2); transition: color var(--quick); }
+.open .mine, .lit .mine { color: var(--ink); }
+.more { padding-bottom: var(--s1); }
+.more p + p { margin-top: var(--s1); }
+.more .line { display: flex; flex-wrap: wrap; gap: var(--s2); padding: var(--s2) 4px 4px 0; margin-left: -1px; }
+.need::after { content: ''; display: block; height: 11px; }
+.question { font-weight: 600; padding-top: 6px; }
+.need .button, .today .button.edge { border-color: var(--line); }
+.need .button.main { border-color: transparent; }
+.need form { display: flex; gap: var(--s2); padding: var(--s2) 4px 4px 1px; }
+input[type='text'] { flex: 1; min-width: 0; min-height: 40px; padding: 0 var(--s3); border: 1px solid color-mix(in oklab, var(--ink3) 75%, var(--surface)); border-radius: var(--r2); background: var(--surface); }
+.judge li { padding: 6px 0 6px 32px; color: var(--ink2); }
+
+/* Today: one short column */
+.today { max-width: 712px; margin: 0 auto; padding: var(--s6) var(--s4) var(--s7); }
+.today > h1 { font-size: var(--t4); color: var(--ink2); font-weight: 600; letter-spacing: 0; margin-bottom: var(--s3); }
+.first { overflow-x: clip; background: var(--tint); border-radius: var(--r3); padding: var(--s5) var(--s6) var(--s6); position: relative; }
+.first .from { display: flex; align-items: center; gap: var(--s3); }
+.first .from > span:nth-child(2) { min-width: 0; line-height: 1.35; }
+.first .from b { font-weight: 600; color: var(--tint-ink); display: block; }
+.first .from .soon { margin-left: auto; white-space: nowrap; text-align: right; font-size: var(--t2); line-height: 1.35; }
+.first .big { font-size: 34px; line-height: 1.22; margin-top: var(--s5); letter-spacing: -0.025em; text-wrap: balance; }
+.first .big mark { font-weight: inherit; }
+.first .quote { margin-top: 30px; color: var(--ink); }
+.first .quote + .small { margin-top: 3px; }
+.first .acts { margin-top: var(--s5); }
+.first .button { min-height: 46px; padding: 0 var(--s5); }
+.next { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1) var(--s5); align-items: center; padding: var(--s5) var(--s6); }
+.next + .next { border-top: 1px solid var(--line); }
+.next h2 { font-size: var(--t4); }
+.next p { color: var(--ink2); }
+.today .credit { padding: var(--s4) var(--s6); border-top: 1px solid var(--line); }
+
+/* Resume: one page you can touch */
+.resume { background: var(--tint); min-height: calc(100dvh - var(--bar)); display: grid; grid-template-columns: 300px minmax(0, 816px); gap: var(--s6); justify-content: center; align-items: start; padding: var(--s6) var(--s5) var(--s7); }
+.about { position: sticky; top: calc(var(--bar) + var(--s6)); display: grid; gap: var(--s4); justify-items: start; }
+.about h1 { font-size: var(--t5); overflow-wrap: anywhere; }
+.about .who { display: flex; gap: var(--s3); align-items: flex-start; }
+.about .who p { color: var(--tint-ink); font-weight: 600; }
+.about ul { display: grid; gap: 2px; color: var(--ink2); }
+.about .credit { padding: 0; }
+.leaf {
+  color-scheme: light; --ink: #15191a; background: light-dark(#fff, #fff); color: var(--ink);
+  border-radius: 3px; padding: 54px 56px 72px; min-height: 940px;
+  font: 14px/1.5 Arial, 'Liberation Sans', Helvetica, sans-serif;
+  box-shadow: 0 1px 2px #14201b1f;
+}
+:root[data-mode='dark'] .leaf { --leaf: 1; background: #e4e8e6; }
+@media (prefers-color-scheme: dark) { :root:not([data-mode='light']) .leaf { background: #e4e8e6; } }
+.leaf .name { font: 700 25px/1.2 Arial, 'Liberation Sans', Helvetica, sans-serif; text-align: center; letter-spacing: 0; }
+.leaf .contact { text-align: center; font-size: 13px; }
+.leaf h2 { font: 700 13px/1.3 Arial, 'Liberation Sans', Helvetica, sans-serif; letter-spacing: 0.02em; text-transform: uppercase; border-bottom: 1px solid #6b7471; padding-bottom: 2px; margin: 18px 0 4px; }
+.leaf .entry { display: flex; justify-content: space-between; gap: var(--s3); padding-left: 18px; margin-top: 4px; }
+.leaf .entry span { font-style: italic; white-space: nowrap; }
+.leaf .org { padding-left: 18px; font-style: italic; }
+.rl { position: relative; margin: 0 -12px; padding: 0 12px; border-radius: var(--r1); transition: background var(--quick); }
+.rl:hover { background: #f0f4f2; }
+.rl.open { background: #eaf1ee; }
+.rl .top { display: grid; grid-template-columns: 18px minmax(0, 1fr); }
+.rl .dot { width: 5px; height: 5px; margin: 11px 0 0 5px; border-radius: 50%; background: currentColor; }
+.rl:not(.bullet, .open, :hover, :focus-within) .dot { opacity: 0; }
+.rl.open .dot, .rl:hover .dot { background: var(--ok); }
+.rl.open.bad .dot { background: var(--alert); }
+.rl .text { display: block; width: 100%; border: 0; background: none; padding: 3px 0; text-align: left; border-radius: 3px; font: inherit; overflow-wrap: anywhere; }
+.rl div.text { cursor: text; background: #fff; box-shadow: 0 0 0 1px #c3cdc9; margin: 6px 0 2px -7px; padding: 5px 7px; width: calc(100% + 7px); border-radius: 4px; }
+.rl.open .dot { margin: 19px 0 0 1px; }
+.rl div.text:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--accent); }
+.chain { padding: 8px 0 12px 18px; font: 400 14px/1.5 var(--font); }
+.chain > * + * { margin-top: 10px; }
+.chain .was, .chain .pf { padding-left: 10px; }
+.chain q { quotes: none; font-size: 15px; }
+.chain small { display: block; font-size: var(--t2); color: var(--ink2); }
+.chain .warn { color: var(--alert); font-weight: 600; padding-left: 10px; }
+.chain .line { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); padding: 2px 4px 2px 10px; }
+.chain .link { min-height: 28px; }
+.chain form { display: flex; gap: var(--s2); padding: 2px; }
+.chain input { min-height: 36px; }
+.chain .button { min-height: 36px; }
+
+.toast { position: fixed; z-index: 40; left: 50%; bottom: var(--s5); translate: -50% 0; display: flex; gap: var(--s4); align-items: center; padding: 11px var(--s4) 11px 18px; border-radius: var(--round); background: var(--ink); color: var(--page); white-space: nowrap; max-width: calc(100vw - 24px); animation: up 140ms ease-out; }
+.toast span { overflow: hidden; text-overflow: ellipsis; }
+.toast button { border: 0; background: none; padding: 0; color: inherit; font-weight: var(--bold); text-decoration: underline; text-underline-offset: 3px; }
+@keyframes up { from { opacity: 0; transform: translateY(8px); } }
+
+.thumb, .back { display: none; }
+@media (min-width: 821px) { body:has(.jobs) .toast { left: var(--s3); translate: none; bottom: var(--s4); max-width: 400px; } }
+@media (min-width: 821px) {
+  .need.has > .fold.words { grid-template-rows: 1fr; }
+  .need.has > .fold.words > div { visibility: visible; }
+}
+@media (max-width: 1160px) and (min-width: 821px) {
+  .jobs { grid-template-columns: 340px minmax(0, 1fr); padding-right: var(--s4); }
+  .col { padding-inline: var(--s6); }
+  .resume { grid-template-columns: minmax(0, 816px); }
+  .about { position: static; }
+}
+@media (max-width: 820px) {
+  :root { --bar: 52px; }
+  .bar { padding: 0 var(--s4); }
+  .nav { position: fixed; inset: auto 0 0; height: calc(58px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--surface); border-top: 1px solid var(--line); gap: 0; z-index: 30; }
+  .nav a { flex: 1; flex-direction: column; justify-content: center; gap: 1px; font-size: var(--t1); border: 0; }
+  .nav a[aria-current] { color: var(--accent); }
+  .deep .nav { display: none; }
+  .deep .bar { display: none; }
+  .back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-left: -4px; padding-right: var(--s3); font-weight: 600; color: var(--ink); text-decoration: none; }
+  .keys, kbd { display: none !important; }
+
+  .jobs { display: block; height: auto; padding: 0 0 74px; }
+  .jobs.one .list, .jobs:not(.one) .sheet { display: none; }
+  .jobs.one { padding-bottom: 0; }
+  .pills { padding: var(--s2) var(--s3); position: sticky; top: var(--bar); z-index: 5; background: var(--page); overflow-x: auto; scrollbar-width: none; }
+  .pills button { min-height: 40px; }
+  .rows { overflow: visible; }
+  .row { overflow: hidden; border-radius: 0; background: var(--accent-soft); }
+  .row .go { min-height: 68px; padding: 8px var(--s4); background: var(--page); touch-action: pan-y; }
+  .row .go:hover, .row.now .go { background: var(--page); }
+  .row b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .row .hint { display: flex; justify-content: space-between; align-items: center; position: absolute; inset: 0; padding: 0 var(--s5); font-weight: 600; color: var(--accent); }
+
+  .sheet { border-radius: 0; min-height: 100dvh; overflow: visible; touch-action: pan-y; }
+  .scroll { height: auto; overflow: visible; }
+  .col { padding: var(--s1) var(--s4) 108px; }
+  .top-line { display: flex; justify-content: space-between; align-items: center; }
+  .head { grid-template-columns: 44px minmax(0, 1fr); gap: var(--s3); margin-top: var(--s1); }
+  .head .tile { --size: 44px; }
+  .head h1 { font-size: 22px; }
+  .verdict { margin-top: var(--s4); font-size: 20px; }
+  .col .acts { display: none; }
+  .facts { margin-top: var(--s4); padding-top: var(--s2); }
+  .facts .run { gap: 0 var(--s4); }
+  .fact { min-height: 36px; }
+  .said, .need { margin-inline: -8px; }
+  .said { padding-inline: 8px; }
+  .need { padding-inline: 8px; }
+  .need::before { inset-inline: 8px; }
+  .need .ask { padding-top: 13px; gap: 10px; }
+  .need .in { padding-left: 30px; }
+  .need::after { height: 13px; }
+  .need .mine { padding-top: 13px; }
+  .need .button { min-height: 44px; min-width: 84px; }
+  .thumb {
+    position: fixed; z-index: 30; inset: auto 0 0; display: flex; gap: var(--s2);
+    padding: 10px var(--s3) calc(10px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line);
+  }
+  .thumb .button { min-height: 50px; }
+  .thumb .button:not(.main) { background: var(--sunken); }
+  .thumb .button.on { background: var(--accent-soft); }
+  .thumb .main { flex: 1; min-width: 0; }
+  .toast { bottom: calc(82px + env(safe-area-inset-bottom)); }
+
+  .today { padding: var(--s3) 0 76px; }
+  .today > h1 { padding: 0 var(--s4); font-size: var(--t3); }
+  .first { border-radius: 0; padding: var(--s4) var(--s4) var(--s5); }
+  .first .big { font-size: 27px; margin-top: var(--s4); }
+  .first .acts .button { flex: 1; min-height: 50px; }
+  .next { padding: var(--s4); gap: var(--s2) var(--s3); }
+  .today .credit { padding: var(--s4); }
+
+  .resume { display: block; padding: var(--s1) 0 80px; }
+  .about { position: static; padding: 0 var(--s4) var(--s4); gap: var(--s2); }
+  .about .acts, .about .credit { display: none; }
+  .leaf { border-radius: 0; padding: 20px 18px 56px; min-height: 0; font-size: 15px; box-shadow: none; }
+  .rl { margin: 0 -8px; padding: 0 8px; }
+  .rl button.text { padding: 6px 0; }
+  .rl .dot { margin-top: 15px; }
+  .rl.open .dot { margin-top: 20px; }
+  .leaf .entry span { font-size: 13px; line-height: 22px; }
+  .chain .link { min-height: 40px; }
+  .phone-credit { display: block !important; padding: var(--s4); }
+}
+.phone-credit { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+@media print {
+  .bar, .about, .thumb, .toast, .chain, .th, .phone-credit { display: none !important; }
+  .resume { display: block; padding: 0; background: none; }
+  .leaf { box-shadow: none; padding: 0; background: none !important; }
+  .rl { background: none !important; }
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="#today">work<i>term</i></a>
+  <nav class="nav" aria-label="Main">
+    <a href="#today" data-nav="today"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>Today</a>
+    <a href="#jobs" data-nav="jobs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V4h6v3" /></svg>Jobs</a>
+    <a href="#resume" data-nav="resume"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z" /><path d="M9 12h6M9 16h6" /></svg>Resume</a>
+  </nav>
+</header>
+<main id="view"></main>
+<div id="say" class="sr" role="status"></div>
+<div id="toast-place"></div>
+
+<script>
+'use strict';
+/* ---------- What we know. Sam Rivera is invented. In every text, [these words] are what the thread joins. ---------- */
+const TODAY = new Date(2026, 11, 31);
+const PROOF = {
+  degree: ['[BSc] in Computer Science, Lakeside University', 'Education, on your resume'],
+  subject: ['BSc in [Computer Science], Lakeside University', 'Education, on your resume'],
+  school: ['BSc in Computer Science, [Lakeside University]', 'Education, on your resume'],
+  enrolled: ['BSc in Computer Science, [Sept 2025 to Apr 2029]', 'Education, on your resume'],
+  ends: ['BSc in Computer Science, Sept 2025 to [Apr 2029]', 'Education, on your resume'],
+  bus: ['[Built a web app] in Python and Flask that shows live bus times for 3 routes', 'Bus Tracker, on your resume'],
+  python: ['Built a web app in [Python] and Flask that shows live bus times for 3 routes', 'Bus Tracker, on your resume'],
+  tests: ['Stored trip history in PostgreSQL and wrote [unit tests] for the parser', 'Bus Tracker, on your resume'],
+  database: ['Stored trip history in [PostgreSQL] and wrote unit tests for the parser', 'Bus Tracker, on your resume'],
+  people: ['Helped [100 customers a day] and trained 2 new cashiers', 'Cashier at Corner Grocer, on your resume'],
+  excel: ['Tracked weekly stock counts in [Excel]', 'Cashier at Corner Grocer, on your resume'],
+  counts: ['Tracked [weekly stock counts] in Excel', 'Cashier at Corner Grocer, on your resume'],
+  java: ['Languages: Python, [Java], SQL', 'Skills, on your resume'],
+  sql: ['Languages: Python, Java, [SQL]', 'Skills, on your resume'],
+  git: ['Tools: [Git], Excel', 'Skills, on your resume'],
+  year: ['You are in [second year] now. Third starts September 2027', 'You told us, in your setup'],
+  second: ['[Second year] ends in April 2027', 'You told us, in your setup'],
+  months: ['Free from May 2027, for 4 or [8 months]', 'You told us, in your setup'],
+  short: ['Free from May 2027, for [4 or 8 months]', 'You told us, in your setup'],
+  place: ['You can work anywhere in Canada, [Toronto] too', 'You told us, in your setup'],
+};
+/* Things only the student can say. One answer counts for every job that asks. */
+const ASK = {
+  licence: { q: 'Do you have a [G or G2 driver’s licence]?', yes: 'You have a [G or G2 licence]', no: 'You don’t have a [driver’s licence]', needs: 'a driver’s licence' },
+  travel: { q: 'Can you [get around] Halton Region for work?', yes: 'You can [get around] for work', no: 'You can’t [get around] for this one', needs: 'your own way to get around' },
+  coop: { q: 'Is your degree a [co-op program]?', yes: 'Your degree is a [co-op program]', no: 'Your degree isn’t a [co-op program]', needs: 'a co-op program' },
+  french: { q: 'Can you work in [French]?', yes: 'You can work in [French]', no: 'You can’t work in [French] yet', needs: 'French' },
+  legal: { q: 'Can you [legally work] in Canada?', yes: 'You can [legally work] in Canada', no: 'You can’t [legally work] in Canada yet', needs: 'the right to work in Canada', quiet: true },
+};
+const LISTED = (what) => `Listed as [${what}] on coawp.com`;
+const JOBS = [
+  { id: 120, title: 'Employment Surveyor, Intern', co: 'Halton Region', hue: 149, at: 'Oakville, ON', by: '2027-01-07', url: 'https://careers.halton.ca/job/2-Halton-Regional-Centre-1-Summer-Student-Employment-Surveyor-2/609077417/',
+    facts: [['$20.61 to $23.86 an hour', 'Pay Range: 1st Term - [$20.61] … 4th Term - $23.86'], ['Summer 2027', 'Contract Duration: [May 3, 2027 - September 3, 2027]'], ['4 months', LISTED('4 months')], ['Hybrid', 'This position is eligible for the [Hybrid Work Program], with a minimum requirement of three (3) days per week onsite.'], ['Apply by January 7', 'Application Deadline: [January 7, 2027]']],
+    needs: [
+      ['ask', '…must possess and maintain a valid Ontario [Class G or G2 driver’s licence]', 'licence'],
+      ['ask', '…must have access to [reliable transportation] for work-related travel throughout Halton Region.', 'travel'],
+      ['have', '…on a full-time basis and [returning to school] in the fall of 2027.', 'ends'],
+      ['have', 'Previous [customer service], survey, research, or public-facing experience.', 'people'],
+      ['have', 'Experience using Microsoft Office applications, including [Excel]', 'excel'],
+      ['part', 'Currently enrolled in … Business Administration, Economics, [Data Analytics], Public Administration, or a related field.', 'subject', 'Computer Science is close. The post leaves “related” open.'],
+    ],
+    judge: ['Strong verbal and written communication skills', 'Excellent organizational and time management skills', 'Comfortable conducting fieldwork and working outdoors in varying weather conditions.'] },
+  { id: 378, title: 'Software Engineer, Intern', co: 'Stripe', hue: 277, at: 'Toronto, ON', url: 'https://stripe.com/jobs/search?gh_jid=8130805', facts: [], unknown: 'Pay, term and closing date not stated',
+    needs: [
+      ['have', '…pursuit of a Bachelor’s or Master’s degree in [computer science], math, or a related discipline.', 'subject'],
+      ['have', 'Experience and familiarity with [programming], either through side projects or classwork.', 'bus'],
+      ['have', 'At least [1 year of university] education, or equivalent work experience.', 'enrolled'],
+      ['part', 'We work mostly in Ruby, [Java], Javascript, Go, and Scala.', 'java', 'One of the five. They say new languages can be learned.'],
+      ['part', 'Experience writing high quality pull requests, with good [test coverage]', 'tests', 'Your resume shows tests, but no pull requests.'],
+      ['none', 'Experience from previous internships or other [multi-person projects], including open source contributions'],
+    ],
+    judge: ['Ability to learn unfamiliar systems', 'Ability to leverage AI tools to accelerate development', 'Clear written communication skills'] },
+  { id: 23, title: 'Software Developer, Intern', co: 'PCL Construction', at: 'Edmonton, AB', url: 'https://careers.pcl.com/job/Edmonton-Software-Developer-Student-AB/1461584400/',
+    facts: [['Summer 2027', '…that are available for 8 months [starting in May 2027].'], ['8 months', '…that are available for [8 months] starting in May 2027.']], unknown: 'Pay not stated',
+    needs: [
+      ['have', 'Currently enrolled in [Computer Science], Software Engineering, or a related program.', 'subject'],
+      ['have', '…available for [8 months] starting in May 2027.', 'months'],
+      ['have', 'Familiarity with [Git] or other version control systems.', 'git'],
+      ['part', 'Understanding of REST APIs and [relational databases] is an asset.', 'database', 'No REST API on your resume yet.'],
+      ['part', '…various technologies which may include [SQL], C#, .NET, HTML, CSS, JavaScript, TypeScript, and Angular.', 'sql', 'One of the eight they list.'],
+      ['part', 'Basic understanding of [object-oriented programming].', 'java', 'Java is object-oriented, but your resume doesn’t say you used it that way.'],
+      ['none', 'Familiarity with [agile] software development practices.'],
+    ],
+    judge: ['Excellent communication skills.', 'Strong problem-solving skills and willingness to learn.', 'Excellent troubleshooting technical skills.'] },
+  { id: 212, title: 'Cybersecurity & Digital Enablement, Co-op', co: 'Ontario Energy Board', at: 'Toronto, ON', by: '2027-01-15', url: 'https://careers.oeb.ca/job/Toronto-Co-op-Student%2C-Cybersecurity-&-Digital-Enablement-ON-M4P-1E4/1291834547/',
+    facts: [['$25 to $28 an hour', 'Hiring Range: [$25 - $28]'], ['Summer 2027', LISTED('Summer 2027')], ['8 months', '…for an [eight-month term] (May to December).'], ['Apply by January 15', 'Job Posting Close Date: [01/15/2027]']],
+    needs: [
+      ['ask', '…registered in a [co-op program] at a recognized post-secondary institution.', 'coop'],
+      ['have', 'Completion of [2nd or 3rd year] of a Computer Science or computer engineering program', 'second'],
+      ['part', 'Proficient skills in Microsoft Office ([Excel], Word, and PowerPoint)', 'excel', 'No Word or PowerPoint on your resume.'],
+      ['part', 'Ability to gather, analyze and compile [data], then create visualizations to explain the findings', 'counts', 'Nothing yet about charts.'],
+      ['none', 'Demonstrated coursework related to [Cyber Security] and programming is an asset'],
+    ],
+    judge: ['Strong attention to detail and organizational skills.', 'Excellent oral and written communication skills'] },
+  { id: 1, title: 'Software Engineering Intern - Applications, Infotainment & Mobile (May - December 2027)', co: 'Rivian and Volkswagen Group Technologies', at: 'Vancouver or Toronto', url: 'https://jobs.ashbyhq.com/rivianvw.tech/b142f138-e300-4e84-8aa5-50ed506d288b',
+    facts: [['Summer 2027', 'Software Engineering Intern … ([May - December 2027])'], ['8 months', 'Software Engineering Intern … ([May - December 2027])']], unknown: 'Pay not stated',
+    needs: [
+      ['have', 'Currently enrolled in a [Bachelor’s] or Master’s program at an accredited Canadian university', 'degree'],
+      ['have', 'Proficiency in Kotlin, Java, C++, or [Python]', 'python'],
+      ['have', 'Actively pursuing a degree in [Computer Science], Software Engineering, or a closely related field', 'subject'],
+      ['part', 'Familiarity with [test automation] frameworks', 'tests', 'You wrote tests. Your resume doesn’t name a framework.'],
+      ['none', 'Experience developing [Android] applications'],
+      ['none', 'Coursework or project experience with [wireless protocols] such as LTE, Wi-Fi, or BLE'],
+      ['none', 'Exposure to [3D graphics engines] such as Unreal Engine, OpenGL, or Vulkan'],
+    ], judge: [] },
+  { id: 45, title: 'Engineering AI Development, Intern', co: 'Celestica', hue: 22, at: 'Toronto, ON', url: 'https://careers.celestica.com/job/Toronto-Student-Intern%2C-Engineering-AI-Development-ON/1460691233/',
+    facts: [['$23 to $30 an hour', 'Hourly Wage: [$23-30 CAD/hr]'], ['Summer 2027', 'Start Date: [May 2027]'], ['16 months', '[16 Month] Internship'], ['Hybrid', 'Remote Position: [Hybrid]']], unknown: 'Closing date not stated',
+    needs: [
+      ['no', 'Enrollment in a University Internship/Co-op program, [completing 3rd year] of an Engineering, IT, or Computer Science Program.', 'year', '', 'third year standing'],
+      ['no', '[16 Month] Internship', 'short', '', '16 months'],
+      ['have', 'Strong Knowledge of programming (Javascript or [Python] preferred)', 'python'],
+      ['none', 'Experience with cloud hosting and computing platforms such as [Google Cloud Platform] (GCP), AWS, or Microsoft Azure'],
+      ['none', 'Experience developing custom [Google App Scripts] is an asset, but not required.'],
+    ],
+    judge: ['Strong self-motivation, initiative, and ability to work independently', 'Strong verbal and written communication skills'] },
+  { id: 176, title: 'Canadian Banking – Technology & Analysis, Co-op', co: 'Scotiabank', at: 'Toronto, ON', by: '2027-01-15', noResume: true, url: 'https://jobs.scotiabank.com/job/Toronto-Canadian-Banking-Technology-&-Analysis-InternshipCo-op-Summer-2027-ON/608957617/',
+    facts: [['Summer 2027', LISTED('Summer 2027')], ['4 months', LISTED('4 months')], ['Apply by January 15', 'Application Deadline: [01/15/2027]'], ['No resume needed', '…when the application asks for your resume, instead upload the screenshot of your [PLUM Profile].']], unknown: 'Pay not stated',
+    needs: [
+      ['have', 'You are [currently enrolled] in post-secondary education.', 'enrolled'],
+      ['part', '…analytical tools and languages such as [SQL], Python, Power BI, SAS, etc.', 'sql', 'You also list Python. No Power BI or SAS.'],
+      ['part', 'You have a high level of competency with MS Office suite, especially [Excel].', 'excel', 'Your resume shows Excel, not how well you know it.'],
+    ],
+    judge: ['You are able to clearly identify and articulate key insights and recommendations.', 'You can work in a fast-paced environment with cross-functional teams.', 'You enjoy being involved in extracurricular activities such as conferences, clubs, and competitions'] },
+  { id: 289, title: 'Software Engineer Intern (Summer 2027)', co: 'Steel', hue: 244, at: 'Toronto, ON', url: 'https://jobs.ashbyhq.com/steel/5fbdbebf-ddb2-4264-a941-3ab6d475208c',
+    facts: [['Summer 2027', 'Software Engineer Intern ([Summer 2027])'], ['In person', 'Able to work [in person] from our Toronto office'], ['Send a short video too', 'Include a [short video] (5 minutes max) walking us through something you built.']], unknown: 'Pay not stated',
+    needs: [
+      ['have', 'Currently pursuing a degree in [Computer Science], Software Engineering, or a related field', 'subject'],
+      ['have', 'Strong programming fundamentals and experience [building software projects]', 'bus'],
+      ['have', 'Able to work in person from our [Toronto] office', 'place'],
+      ['none', 'Experience with cloud infrastructure, [Linux], containers, or distributed systems'],
+      ['none', 'Experience building with [LLMs or AI agents]'],
+    ],
+    judge: ['Curious about how systems work and excited to solve challenging technical problems', 'Able to take ownership, move quickly, and learn independently'] },
+  { id: 182, title: 'Fullstack Developer – Python, Intern', co: 'AlayaCare', hue: 266, at: 'Montréal, QC', url: 'https://alayacare.com/open-positions?gh_jid=8982651002',
+    facts: [['Summer 2027', LISTED('Summer 2027')], ['Hybrid', 'AlayaCare [hybrid model] includes a minimum of in-office days']], unknown: 'Pay not stated',
+    needs: [
+      ['ask', 'Strong communication and collaboration skills in both [French] and English', 'french'],
+      ['have', 'Familiarity with at least one programming language (e.g., [Python], TypeScript, JavaScript, or similar).', 'python'],
+      ['part', '…development tools and workflows such as [Git], CI/CD pipelines, and Docker.', 'git', 'They ask for motivation to learn these, not experience.'],
+    ],
+    judge: ['Curiosity about current industry trends in technology', 'Interest in developing yourself as a full stack developer'] },
+  { id: 48, title: 'Software Development, Co-op', co: 'Protocase / 45Drives', at: 'Sydney, NS', url: 'https://protocase.bamboohr.com/careers/465',
+    facts: [['$21 an hour', '…offers compensation of [$21 CAD per hour], based on a 40-hour workweek'], ['Summer 2027', LISTED('Summer 2027')], ['4 months', '…over a [16-week work term].'], ['In person', 'Work Arrangement: [On-site]']],
+    needs: [
+      ['no', 'Currently enrolled in a Computer Science co-op program at [Dalhousie University or NSCC].', 'school', '', 'Dalhousie or NSCC'],
+      ['ask', '[Legally eligible] to work in Canada.', 'legal'],
+      ['have', 'Knowledge of [Java] or another object-oriented programming language.', 'java'],
+      ['have', 'Academic or [project-based experience] in software development.', 'bus'],
+      ['have', 'Familiarity with version control systems, such as [Git].', 'git'],
+      ['part', 'Experience with software [testing] and debugging tools.', 'tests', 'Nothing yet about debugging tools.'],
+      ['none', 'Familiarity with [CAD software] or 3D modelling.'],
+    ],
+    judge: ['Strong organizational skills and attention to detail.', 'Strong communication skills and willingness to learn.'] },
+  { id: 153, title: 'Associate Analyst, Intern', co: 'Klick Health', hue: 264, at: 'Toronto, ON', by: '2027-01-31', url: 'https://jobs.smartrecruiters.com/Klick1/744000167004377-associate-analyst-summer-2027',
+    facts: [['$60,000 a year, prorated', 'The internship pays the equivalent of [CAD 60,000 per year], prorated for the 17-week internship.'], ['Summer 2027', '…from [May 4 to August 31, 2027] (17 weeks)'], ['Hybrid', 'Work [hybrid] from our Toronto office'], ['Apply by January 31', 'Applications are open until [January 31, 2027]']],
+    needs: [
+      ['no', '…or [graduating by August 2027] with no classes or exams during the internship', 'ends', '', 'graduation by August 2027'],
+      ['part', '[Excel] (formulas, pivot tables, data cleaning) and basic SQL', 'excel', 'SQL is in your skills. No pivot tables on your resume.'],
+      ['part', 'Basic [Python] or R for data cleaning or automation', 'python', 'Your Python line is about a web app, not data cleaning.'],
+      ['none', 'At least one [dashboard] or data visualization project built around defined KPIs'],
+    ], judge: ['Comfort and enthusiasm for using AI as a regular part of how work gets done'] },
+  { id: 7, title: 'IT Security & Operations, Intern', co: 'Shinhan Bank Canada', at: 'Toronto, ON', unread: true, facts: [], needs: [], judge: [], url: 'https://jobs.dayforcehcm.com/en-US/shbc/candidateportal/jobs/393' },
+];
+const BY = Object.fromEntries(JOBS.map((j) => [j.id, j]));
+const PAGE = [
+  { h: 'Education' },
+  { entry: ['BSc in Computer Science', 'Sept 2025 to Apr 2029'], org: 'Lakeside University' },
+  { id: 'c', was: 'Courses: Data Structures, Databases', from: 'Education' },
+  { h: 'Technical skills' },
+  { id: 's1', was: 'Languages: Python, Java, SQL', from: 'Skills' },
+  { id: 's2', was: 'Tools: Git, Excel', from: 'Skills' },
+  { h: 'Projects' },
+  { entry: ['Bus Tracker', '2026'], org: 'Python, Flask' },
+  { id: 'f1', bullet: true, now: 'Built a Python and Flask web app that shows live bus times for 3 routes', was: 'Built a web app in Python and Flask that shows live bus times for 3 routes', from: 'Bus Tracker', proof: 'github.com/example-sam/bus-tracker' },
+  { id: 'f2', bullet: true, was: 'Stored trip history in PostgreSQL and wrote unit tests for the parser', from: 'Bus Tracker', proof: 'github.com/example-sam/bus-tracker/tests' },
+  { h: 'Experience' },
+  { entry: ['Cashier, Corner Grocer', 'June 2025 to present'] },
+  { id: 'f3', bullet: true, now: 'Trained 2 new cashiers and helped 100 customers a day', was: 'Helped 100 customers a day and trained 2 new cashiers', from: 'Cashier' },
+  { id: 'f4', bullet: true, was: 'Tracked weekly stock counts in Excel', from: 'Cashier' },
+];
+const LINES = PAGE.filter((l) => l.id);
+const KNOWN = LINES.map((l) => l.was).join(' ').toLowerCase();
+const TOOLS = /\b(docker|react|angular|vue|django|kubernetes|aws|azure|gcp|c\+\+|c#|rust|golang|kotlin|swift|linux|mongodb|redis|typescript|javascript|node|tableau|power bi|machine learning|ai)\b/gi;
+
+/* ---------- State ---------- */
+let S = { mark: {}, said: {}, own: {}, made: {}, seen: {}, text: {}, link: {}, out: {} };
+const past = [];
+const ui = { filter: 'all', open: {}, order: {}, fact: {}, line: null, adding: null, writing: null, job: null, resume: 378, drafts: {} };
+const $ = (q, el = document) => el.querySelector(q);
+const $$ = (q, el = document) => [...el.querySelectorAll(q)];
+const view = $('#view');
+const phone = matchMedia('(max-width: 820px)');
+const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const marks = (t) => esc(t).replace(/\[(.+?)\]/, (_, w) => `<mark${w.length > 34 ? ' class="long"' : ''}>${w}</mark>`);
+const plain = (t) => t.replace(/[[\]]/g, '');
+const num = (n) => ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][n] ?? String(n);
+const brief = (d) => new Date(d + 'T00:00').toLocaleDateString('en-CA', { month: 'short', day: 'numeric' }).replace('.', '');
+const days = (d) => Math.round((new Date(d + 'T00:00') - TODAY) / 864e5);
+const tint = (j) => (j.hue === undefined ? '' : ` style="--h:${j.hue}"`);
+const cls = (j) => (j.hue === undefined ? '' : ' tinted');
+const tile = (j) => `<span class="tile${cls(j)}"${tint(j)} aria-hidden="true">${esc(j.co[0])}</span>`;
+const G = {
+  have: '<circle cx="10" cy="10" r="9" fill="var(--ok)"/><path d="m6 10.3 2.7 2.7L14 7.4" stroke="var(--surface)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  part: '<circle cx="10" cy="10" r="8" stroke="var(--part)" stroke-width="2" fill="none"/><path d="M10 2a8 8 0 0 1 0 16z" fill="var(--part)"/>',
+  ask: '<circle cx="10" cy="10" r="9" fill="var(--part)"/><path d="M7.6 7.8a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.8-1.1 1.5" stroke="var(--surface)" stroke-width="1.9" fill="none" stroke-linecap="round"/><circle cx="10" cy="14.4" r="1.2" fill="var(--surface)"/>',
+  none: '<circle cx="10" cy="10" r="8" stroke="var(--ink3)" stroke-width="2" fill="none"/>',
+  no: '<circle cx="10" cy="10" r="9" fill="var(--alert)"/><path d="m7 7 6 6M13 7l-6 6" stroke="var(--surface)" stroke-width="2" stroke-linecap="round"/>',
+};
+const glyph = (k, size = 20) => `<svg width="${size}" height="${size}" viewBox="0 0 20 20" aria-hidden="true">${G[k]}</svg>`;
+const icon = {
+  save: (on) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/></svg>`,
+  skip: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>',
+  back: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>',
+  out: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h10v10M18 6 6 18"/></svg>',
+};
+
+/** Where one requirement stands right now, counting what the student has told us. */
+function stand(job, i) {
+  const [kind, , key, note, needs] = job.needs[i];
+  if (kind === 'ask') {
+    const a = ASK[key], said = S.said[key];
+    if (said === undefined) return { kind, key };
+    return { kind: said ? 'have' : 'no', key, words: said ? a.yes : a.no, from: 'You told us just now', needs: a.needs, told: true };
+  }
+  if (kind === 'none') {
+    const own = S.own[job.id + ':' + i];
+    return own ? { kind: 'have', words: own, from: 'In your words, just now', own: true } : { kind };
+  }
+  return { kind, words: PROOF[key][0], from: PROOF[key][1], note, needs };
+}
+function verdict(job) {
+  if (job.unread) return { kind: 'unread', short: 'Not read', text: 'We can’t say yet' };
+  const at = job.needs.map((_, i) => stand(job, i));
+  const no = at.findIndex((s) => s.kind === 'no');
+  if (no >= 0) return { kind: 'cannot', short: 'Can’t', text: `You can’t take this one: it needs ${at[no].needs}`, row: no };
+  const asks = at.map((s, i) => (s.kind === 'ask' ? i : -1)).filter((i) => i >= 0);
+  if (asks.length) return { kind: 'check', short: `${asks.length} to check`, text: `${num(asks.length)} thing${asks.length > 1 ? 's' : ''} to check`, row: asks[0] };
+  return { kind: 'can', short: 'Can apply', text: 'You can apply', row: at.findIndex((s) => s.kind === 'have') };
+}
+const inFilter = (j, f = ui.filter) => S.mark[j.id] !== 'skip' && (f === 'all' || (f === 'saved' ? S.mark[j.id] === 'save' : verdict(j).kind === f));
+const shown = (f) => JOBS.filter((j) => inFilter(j, f));
+
+/* ---------- The thread ---------- */
+/** Every word in these elements, as boxes, so the thread can run between words and never through one. */
+function words(els) {
+  const out = [], r = document.createRange();
+  for (const el of els) {
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) for (const m of w.currentNode.data.matchAll(/\S+/g)) {
+      r.setStart(w.currentNode, m.index);
+      r.setEnd(w.currentNode, m.index + m[0].length);
+      out.push(...r.getClientRects());
+    }
+  }
+  return out;
+}
+/** Draws one line: under the asked words, straight down, and under the words that answer them. */
+function draw(box, a, b, kind, fresh) {
+  if (!a || !b) return;
+  const q = b.closest('.slide'), all = $$('.slide', box);
+  const was = box.style.getPropertyValue('--slide') || '0px';
+  const move = (to, still) => { all.forEach((e) => (e.style.transition = still ? 'none' : '')); box.style.setProperty('--slide', to); q.getBoundingClientRect(); };
+  move('0px', true);
+  const o = box.getBoundingClientRect(), A = [...a.getClientRects()].at(-1), B = b.getClientRects()[0];
+  const above = words($$('[data-above]', box)).filter((w) => w.top > A.top + 4), below = words([q]).filter((w) => w.top < B.top + 4);
+  const clear = (list, x) => !list.some((w) => x > w.left - 1.5 && x < w.right + 1.5);
+  const near = (list, x) => { for (let d = 0; d < 160; d++) for (const s of [x + d, x - d]) if (s > o.left + 8 && s < o.right - 8 && clear(list, s)) return s; return x; };
+  let into = near(below, B.left - 2.5);
+  /* Their words slide until they sit right under the asked words. Straight down if there is room, one bend if not. */
+  const room = Math.max(0, Math.floor(q.getBoundingClientRect().right - Math.max(...words(all).map((w) => w.right))));
+  let from = null;
+  for (let i = 0; from === null && i <= A.width + 14; i++) for (const x of [A.left + 1 + i, A.left + 1 - i]) {
+    if (from === null && x >= A.left - 14 && x <= A.right - 1 && x >= into && x <= into + room && clear(above, x)) from = x;
+  }
+  const slide = from === null ? Math.max(0, Math.min(room, Math.round(A.left - into))) : from - into;
+  if (from === null) from = near(above, Math.max(A.left + 1, Math.min(A.right - 1, into + slide)));
+  into += slide;
+  const x0 = from - o.left, x1 = into - o.left, y0 = A.bottom - o.top + 0.5, y1 = B.bottom - o.top + 0.5;
+  const left = A.left - o.left, right = A.right - o.left, bl = B.left - o.left + slide, br = B.right - o.left + slide, r = 5;
+  const mid = Math.min(...words([q]).map((w) => w.top)) - 3.5 - o.top;
+  let d = x0 <= left + 2 ? `M${right} ${y0}H${x0 + r}Q${x0} ${y0} ${x0} ${y0 + r}` : x0 >= right - 2 ? `M${left} ${y0}H${x0 - r}Q${x0} ${y0} ${x0} ${y0 + r}` : `M${left} ${y0}H${right}M${x0} ${y0}`;
+  const gap = x1 - x0;
+  if (Math.abs(gap) > 0.75) {
+    const c = Math.min(r, Math.abs(gap) / 2, Math.max(1, mid - y0 - 1)), s = Math.sign(gap);
+    d += `V${mid - c}Q${x0} ${mid} ${x0 + s * c} ${mid}H${x1 - s * c}Q${x1} ${mid} ${x1} ${mid + c}`;
+  }
+  d += x1 < bl + 1 ? `V${y1 - r}Q${x1} ${y1} ${x1 + r} ${y1}H${br}` : `V${y1 - r}Q${x1} ${y1} ${x1 - r} ${y1}H${bl}`;
+  move(fresh ? was : slide + 'px', true);
+  move(slide + 'px', false);
+  ink(box, d, kind, fresh);
+}
+function ink(box, d, kind, fresh) {
+  $(':scope > .th', box)?.remove();
+  box.insertAdjacentHTML('beforeend', `<svg class="th ${kind}${fresh ? ' new' : ''}" aria-hidden="true"><path pathLength="1" d="${d}"/></svg>`);
+}
+function lift(box) {
+  $(':scope > .th', box)?.remove();
+  box.style.setProperty('--slide', '0px');
+}
+const sew = (li, fresh) => draw(li, $('.ask mark', li), $('.mine mark', li), li.dataset.kind, fresh);
+function sewAll() {
+  $$('.need.has.open').forEach((li) => sew(li, false));
+  const f = $('.facts.open');
+  if (f) draw(f, $('.fact[aria-expanded="true"] span', f), $('.said mark', f), 'have', false);
+  const t = $('.first.asks');
+  if (t) draw(t, $('.big mark', t), $('.quote mark', t), 'part', false);
+  const l = $('.rl.open');
+  if (l) chain(l, false);
+}
+
+/* ---------- Pieces ---------- */
+function rowHtml(j) {
+  const v = verdict(j), d = j.by ? days(j.by) : null, saved = S.mark[j.id] === 'save';
+  return `<li class="row${cls(j)}${ui.job === j.id ? ' now' : ''}"${tint(j)} data-row="${j.id}"><span class="hint" aria-hidden="true"><span>Save</span><span>Skip</span></span>
+  <a class="go" href="#job/${j.id}"${ui.job === j.id ? ' aria-current="true"' : ''} title="${esc(j.title)}">${tile(j)}<span style="min-width:0"><b>${esc(j.title)}</b><span class="sub">${esc(j.co)} · ${esc(j.at)}</span></span>
+  <span class="end"><span class="${v.kind}">${v.short}</span><span${d !== null && d <= 7 ? ' class="soon"' : ''}>${saved ? icon.save(true).replaceAll('18"', '12"') + 'Saved' : j.by ? 'Closes ' + brief(j.by) : '&nbsp;'}</span></span></a></li>`;
+}
+function needHtml(j, i) {
+  const s = stand(j, i), key = j.id + ':' + i, open = ui.open[j.id].has(i), has = !!s.words;
+  const state = { have: 'You have it', part: 'You have part of it', ask: 'Check this', none: 'Not on your resume', no: 'This stops you' }[s.kind];
+  let more = '';
+  if (s.kind === 'ask') {
+    const a = ASK[s.key];
+    more = `<p class="question">${esc(plain(a.q))}</p>${a.quiet ? '<p class="small">This stays on your account. It never goes to the AI.</p>' : ''}<div class="line"><button class="button" data-say="${s.key}" data-yes="1">Yes</button><button class="button" data-say="${s.key}">No</button></div>`;
+  } else if (s.kind === 'none') {
+    more = ui.writing === key
+      ? `<form data-own="${key}"><input type="text" aria-label="What did you do?" placeholder="What did you do?" value="${esc(ui.drafts[key] ?? '')}"><button class="button main">Add</button></form>`
+      : `<p class="small" style="padding-top:4px">Your resume doesn’t show this.</p><div class="line"><button class="button" data-write="${key}">I’ve done this</button></div>`;
+  } else {
+    more = `<p class="small slide">${esc(s.from)}${s.told ? ` · <button class="link" data-unsay="${s.key}">Change</button>` : s.own ? ` · <button class="link" data-unown="${key}">Take it back</button>` : ''}${s.note ? `<br>${esc(s.note)}` : ''}</p>`;
+  }
+  return `<li class="need ${s.kind}${has ? ' has' : ''}${open ? ' open' : ''}" data-need="${i}" data-kind="${s.kind}">
+  <button class="ask" aria-expanded="${open}" data-key="need${i}">${glyph(s.kind)}<span data-above>${marks(j.needs[i][1])}<span class="sr">. ${state}.</span></span></button>
+  ${has ? `<div class="fold words"><div class="in"><p class="mine"><span class="slide">${marks(s.words)}</span></p></div></div>` : ''}
+  <div class="fold"><div class="in more">${more}</div></div></li>`;
+}
+/** The order is set when the job opens. Answering never moves a line you are looking at. */
+function order(j) {
+  if (ui.order[j.id]) return;
+  const at = j.needs.map((_, i) => [stand(j, i).kind, i]);
+  const pick = (k) => at.filter((x) => x[0] === k).map((x) => x[1]);
+  ui.order[j.id] = [['This stops you', pick('no')], ['Check these', pick('ask')], ['You have these', pick('have')], ['You have part of these', pick('part')], ['Not on your resume', pick('none')]].filter((g) => g[1].length);
+  const first = [...pick('no'), ...pick('ask')];
+  ui.open[j.id] ??= new Set(first.length ? first : pick('have').slice(0, 1));
+}
+function buttons(j, small) {
+  const v = verdict(j), saved = S.mark[j.id] === 'save', key = (k) => (small ? '' : `<kbd>${k}</kbd>`);
+  const save = `<button class="button${saved ? ' on' : ''}" data-act="save" aria-pressed="${saved}">${icon.save(saved)}${saved ? 'Saved' : 'Save'}${key('S')}</button>`;
+  const skip = `<button class="button" data-act="skip">${icon.skip}Skip${key('X')}</button>`;
+  const post = `<a class="button${j.unread || j.noResume ? ' main' : ''}" href="${esc(j.url)}" target="_blank" rel="noopener">Open the post ${icon.out}</a>`;
+  const make = `<button class="button${v.kind === 'cannot' ? '' : ' main'}" data-act="make">${S.made[j.id] ? 'Open my resume' : v.kind === 'cannot' ? 'Make a resume anyway' : 'Make my resume'}</button>`;
+  if (small) {
+    if (v.kind === 'cannot') return save.replace('Save</button>', 'Save</button>') + `<button class="button main" data-act="skip">Skip, show the next one</button>`;
+    return skip + save + (j.unread || j.noResume ? post : make);
+  }
+  if (v.kind === 'cannot') return `<button class="button main" data-act="skip">Skip, show the next one</button>${save}${make}${post}`;
+  return (j.unread || j.noResume ? post : make) + save + skip + (j.unread || j.noResume ? '' : post);
+}
+function sheetHtml(j) {
+  const v = verdict(j);
+  const kind = { can: 'have', check: 'ask', cannot: 'no', unread: 'none' }[v.kind];
+  const facts = j.facts.map(([t], n) => `<button class="fact" data-fact="${n}" data-key="fact${n}" aria-expanded="${ui.fact[j.id] === n}"><span>${esc(t)}</span></button>`).join('');
+  const f = ui.fact[j.id];
+  return `<div class="scroll"><div class="col">
+  <div class="top-line"><a class="back" href="#jobs">${icon.back}Jobs</a><a class="back" href="${esc(j.url)}" target="_blank" rel="noopener">The post ${icon.out}</a></div>
+  <div class="head">${tile(j)}<div><h1 tabindex="-1">${esc(j.title)}</h1><p><b>${esc(j.co)}</b> · ${esc(j.at)}</p></div></div>
+  <h2 class="verdict">${glyph(kind)}${v.row >= 0 ? `<button data-jump="${v.row}" data-key="verdict">${esc(v.text)}</button>` : `<span>${esc(v.text)}</span>`}</h2>
+  ${j.unread ? '<p class="why">Their site didn’t let us read this post. Open it to see what they ask for.</p>' : j.noResume && v.kind === 'can' ? '<p class="why">They don’t want a resume for this one.</p>' : ''}
+  <div class="acts">${buttons(j)}</div>
+  ${facts || j.unknown ? `<div class="facts${f === undefined ? '' : ' open'}"><div class="run" data-above>${facts}${j.unknown ? `<span class="unknown">${esc(j.unknown)}</span>` : ''}</div>${f === undefined ? '' : `<div class="said"><span class="slide">${marks(j.facts[f][1])}</span><p class="slide">${j.facts[f][1].startsWith('Listed') ? 'The post doesn’t say. This is from the list we use' : 'The post’s own words'}</p></div>`}</div>` : ''}
+  ${ui.order[j.id].map(([name, ids], n) => `<section class="group"><div class="group-top"><h2>${name === 'Check these' && !ids.some((i) => stand(j, i).kind === 'ask') ? 'Checked' : name}</h2>${n === 0 && ids.length + 1 < j.needs.length ? `<button class="link" data-all data-key="all">${ui.open[j.id].size >= j.needs.length ? 'Fold all' : 'Unfold all'}</button>` : ''}</div><ul>${ids.map((i) => needHtml(j, i)).join('')}</ul></section>`).join('')}
+  ${j.judge.length ? `<details class="group"><summary>${num(j.judge.length)} more that only you can judge</summary><ul class="judge">${j.judge.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}
+  <p class="credit" style="padding:var(--s5) 0 0">${CREDIT}</p>
+  </div></div>`;
+}
+const CREDIT = 'Jobs from <a href="https://coawp.com" target="_blank" rel="noopener">coawp.com</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Sam Rivera is invented.';
+
+/* ---------- Screens ---------- */
+function listHtml() {
+  const tab = (k, name) => `<button data-filter="${k}" aria-pressed="${ui.filter === k}">${name} <span>${shown(k).length}</span></button>`;
+  const list = shown();
+  return `<div class="pills" role="group" aria-label="Show">${tab('all', 'All')}${tab('can', 'Can apply')}${tab('check', 'To check')}${tab('saved', 'Saved')}</div>
+  <ul class="rows">${list.map(rowHtml).join('')}${list.length ? '' : `<li class="empty"><p>${ui.filter === 'saved' ? 'Jobs you save wait here.' : 'You’ve been through all of these.'}</p>${ui.filter === 'all' ? '<button class="button" data-bring>Bring back the ones you skipped</button>' : '<button class="button" data-filter="all">Show all jobs</button>'}</li>`}</ul>
+  <p class="credit">${phone.matches ? CREDIT : '<span class="keys"><kbd>J</kbd> next, <kbd>K</kbd> back, <kbd>S</kbd> save, <kbd>X</kbd> skip, <kbd>U</kbd> undo</span>'}</p>`;
+}
+function showJobs(id) {
+  const one = id !== undefined;
+  if (!one && !phone.matches) id = (shown()[0] ?? {}).id;
+  const j = BY[id], same = ui.job === (j?.id ?? null) && $('.jobs');
+  if (j && !same) { delete ui.order[j.id]; S.seen[j.id] = true; }
+  const top = same ? $('.scroll')?.scrollTop : 0, rows = $('.rows')?.scrollTop ?? 0, key = document.activeElement?.closest?.('[data-key]')?.dataset.key;
+  ui.job = j?.id ?? null;
+  if (j) order(j);
+  view.innerHTML = `<div class="jobs${one ? ' one' : ''}"><div class="list">${listHtml()}</div>${j ? `<article class="sheet${cls(j)}"${tint(j)}>${sheetHtml(j)}<div class="thumb">${buttons(j, true)}</div></article>` : ''}</div>`;
+  if (top) $('.scroll').scrollTop = top;
+  $('.rows').scrollTop = rows;
+  if (!phone.matches) $('.row.now')?.scrollIntoView({ block: 'nearest' });
+  if (same && key) $(`[data-key="${key}"]`)?.focus({ preventScroll: true });
+  $$('.need.has.open').forEach((li) => sew(li, !same));
+  if ($('.facts.open')) sewAll();
+}
+/** The most urgent thing that needs the student: the first open question, by closing date. */
+function urgent() {
+  const list = JOBS.filter((j) => S.mark[j.id] !== 'skip' && !j.unread).sort((a, b) => (a.by ?? '9').localeCompare(b.by ?? '9'));
+  for (const j of list) {
+    const v = verdict(j);
+    if (v.kind === 'check') return { j, ask: v.row };
+    if (v.kind === 'can' && !S.made[j.id] && j.needs.some((n) => n[0] === 'ask')) return { j };
+  }
+  return null;
+}
+function showToday() {
+  ui.job = null;
+  const u = urgent(), fresh = shown('can').filter((j) => !S.seen[j.id] && !S.made[j.id]);
+  const closing = JOBS.filter((j) => j.by && j.id !== u?.j.id && S.mark[j.id] !== 'skip' && verdict(j).kind === 'can' && (!j.needs.some((n) => n[0] === 'ask') || S.made[j.id])).sort((a, b) => a.by.localeCompare(b.by))[0];
+  let first = '<section class="first"><h2 class="big" style="margin-top:0">Nothing needs you right now.</h2><p style="margin-top:8px">New jobs show up here when they come in.</p><div class="acts"><a class="button main" href="#jobs">Look at jobs</a></div></section>';
+  if (u) {
+    const { j } = u, top = `<div class="from">${tile(j)}<span><b>${esc(j.co)}</b>${esc(j.title)}</span>${j.by ? `<span class="${days(j.by) <= 7 ? 'soon' : 'soon small'}"${days(j.by) <= 7 ? '' : ' style="color:var(--ink2);font-weight:400"'}>Closes ${brief(j.by)}<br>in ${days(j.by)} days</span>` : ''}</div>`;
+    const ask = u.ask !== undefined && ASK[j.needs[u.ask][2]];
+    first = ask
+      ? `<section class="first asks${cls(j)}"${tint(j)}>${top}<h2 class="big" data-above>${marks(ask.q)}</h2><p class="quote"><span class="slide">${marks(j.needs[u.ask][1])}</span></p><p class="small slide">What the post says. <a href="#job/${j.id}" style="color:inherit">See the whole job</a></p><div class="acts"><button class="button main" data-say="${j.needs[u.ask][2]}" data-yes="1" data-key="yes">Yes</button><button class="button" data-say="${j.needs[u.ask][2]}">No</button></div></section>`
+      : `<section class="first${cls(j)}"${tint(j)}>${top}<h2 class="big">You can apply to ${esc(j.co)}.</h2><p style="margin-top:8px">Nothing in the post stops you now.</p><div class="acts"><button class="button main" data-act="make" data-id="${j.id}" data-key="yes">Make my resume</button><a class="button" href="#job/${j.id}">See the job</a></div></section>`;
+  }
+  const names = fresh.slice(0, 3).map((j) => esc(j.co === BY[1].co ? 'Rivian and VW' : j.co));
+  view.innerHTML = `<div class="today"><h1 tabindex="-1">Thursday, December 31</h1>${first}
+  <section class="next"><h2>${fresh.length ? `${num(fresh.length)} new job${fresh.length > 1 ? 's' : ''} you can take` : 'No new jobs you can take'}</h2>${fresh.length ? '<button class="button edge" data-go="fresh" style="grid-row:span 2">Look</button>' : '<button class="button edge" data-go="can" style="grid-row:span 2">See all</button>'}<p>${fresh.length ? names.join(', ') + (fresh.length > 3 ? `, and ${fresh.length - 3} more` : '') : 'You’ve been through them all.'}</p></section>
+  ${closing ? `<section class="next"><h2>${esc(closing.co)} closes in ${days(closing.by)} days</h2><button class="button edge${S.mark[closing.id] === 'save' ? ' on' : ''}" data-act="save" data-id="${closing.id}" data-key="keep" style="grid-row:span 2">${icon.save(S.mark[closing.id] === 'save')}${S.mark[closing.id] === 'save' ? 'Saved' : 'Save'}</button><p><a href="#job/${closing.id}" style="color:inherit">${esc(closing.title)}</a></p></section>` : ''}
+  <p class="credit">${CREDIT}</p></div>`;
+  const t = $('.first.asks');
+  if (t) draw(t, $('.big mark', t), $('.quote mark', t), 'part', true);
+}
+
+/** Numbers and tools in a line must be in the student's own words somewhere. */
+function wrong(l) {
+  const now = S.text[l.id] ?? l.now ?? l.was, nums = (t) => t.match(/\d[\d,.]*\d|\d/g) ?? [];
+  if (!now.trim()) return 'This line is empty. It will be left out.';
+  const bad = nums(now).find((n) => !nums(l.was).includes(n));
+  if (bad) return `Your words don’t say ${bad}${nums(l.was).length ? `. They say ${nums(l.was).join(' and ')}` : ''}.`;
+  const tool = (now.match(TOOLS) ?? []).find((t) => !KNOWN.includes(t.toLowerCase()));
+  return tool ? `${tool} isn’t anywhere in your resume.` : '';
+}
+const nowText = (l) => S.text[l.id] ?? l.now ?? l.was;
+function lineHtml(l) {
+  if (S.out[l.id]) return '';
+  const open = ui.line === l.id, now = nowText(l), bad = wrong(l), link = S.link[l.id] ?? l.proof;
+  const body = open
+    ? `<div class="text" contenteditable="plaintext-only" role="textbox" aria-multiline="false" aria-label="Edit this line" spellcheck="true" data-edit="${l.id}" data-key="edit">${esc(now)}</div>`
+    : `<button class="text" data-line="${l.id}" data-key="line${l.id}" aria-expanded="false">${esc(now)}</button>`;
+  return `<li class="rl${l.bullet ? ' bullet' : ''}${open ? ' open' : ''}${bad ? ' bad' : ''}" data-l="${l.id}"><div class="top"><span class="dot"></span>${body}</div>
+  <div class="fold"><div>${open ? chainHtml(l, now, bad, link) : ''}</div></div></li>`;
+}
+function chainHtml(l, now, bad, link) {
+  return `<div class="chain"><p class="warn" role="alert"${bad ? '' : ' hidden'}>${esc(bad)}</p>
+  <p class="was"><q>${esc(l.was)}</q><small>${now === l.was ? 'Your words, unchanged' : 'Your words'}. ${l.from}, from the resume you gave us</small></p>
+  ${ui.adding === l.id ? `<form data-attach="${l.id}"><input type="text" inputmode="url" aria-label="Link to your proof" placeholder="Link to code, a demo or a photo" value="${esc(ui.drafts['link' + l.id] ?? '')}"><button class="button main">Attach</button></form>` : link ? `<p class="pf">${esc(link)}<small>You attached this</small></p>` : ''}
+  <div class="line"><button class="link" data-words="${l.id}"${now === l.was ? ' hidden' : ''}>Use my words</button>${link || ui.adding === l.id ? '' : `<button class="link" data-add="${l.id}">Attach proof</button>`}<button class="link" data-out="${l.id}">Leave this line out</button><button class="link" data-close>Done</button></div></div>`;
+}
+/** On the resume the bullet is the start of the thread, and it runs down the margin to the first words and the proof. */
+function chain(li, fresh) {
+  const o = li.getBoundingClientRect(), dot = $('.dot', li).getBoundingClientRect(), x = dot.left + 2.5 - o.left;
+  const bad = li.classList.contains('bad');
+  const at = (el) => el && el.getClientRects()[0].top + 11 - o.top;
+  const was = at($('.was q', li)), pf = at($('.pf', li)), top = dot.bottom - o.top, r = 6;
+  const into = (y) => `V${y - r}Q${x} ${y} ${x + r} ${y}H${x + 20}`;
+  let d = `M${x} ${top}`;
+  if (bad) { const cut = Math.min(was - 26, top + 14); d += `V${cut}M${x} ${was - 14}`; }
+  d += into(was);
+  if (pf) d += `M${x} ${was - r}` + into(pf);
+  ink(li, d, bad ? 'no' : 'have', fresh);
+}
+function showResume(id) {
+  const j = BY[id] ?? BY[ui.resume];
+  ui.resume = j.id;
+  ui.job = null;
+  S.made[j.id] = true;
+  const key = document.activeElement?.closest?.('[data-key]')?.dataset.key;
+  const live = LINES.filter((l) => !S.out[l.id]), bullets = live.filter((l) => l.bullet), re = live.filter((l) => nowText(l) !== l.was).length, no = live.filter(wrong).length;
+  const linked = bullets.filter((l) => S.link[l.id] ?? l.proof).length;
+  let html = '', ul = false;
+  for (const l of PAGE) {
+    if (l.id && !ul) { html += '<ul>'; ul = true; }
+    if (!l.id && ul) { html += '</ul>'; ul = false; }
+    html += l.id ? lineHtml(l) : l.h ? `<h2>${l.h}</h2>` : `<div class="entry"><b>${l.entry[0]}</b><span>${l.entry[1]}</span></div>${l.org ? `<p class="org">${l.org}</p>` : ''}`;
+  }
+  view.innerHTML = `<div class="resume${cls(j)}"${tint(j)}><div class="about"><a class="back" href="#job/${j.id}">${icon.back}The job</a>
+  <div class="who">${tile(j)}<div><h1 tabindex="-1">Resume for ${esc(j.co)}</h1><p>${esc(j.title)}</p></div></div>
+  <ul class="count">${countHtml(re, no, linked, bullets.length)}</ul>
+  <div class="acts" style="margin:0"><button class="button main" data-print>Download PDF</button><a class="button" href="#job/${j.id}">Back to the job</a></div>
+  <p class="small keys">Click a line to see where it came from, or to change it.</p><p class="credit">${CREDIT}</p></div>
+  <div class="leaf"><p class="name">Sam Rivera</p><p class="contact">London, ON • 555-0142 • sam.rivera@example.com • github.com/example-sam</p>${html}${ul ? '</ul>' : ''}</div>
+  <p class="credit phone-credit">${CREDIT}</p>
+  <div class="thumb"><a class="button" href="#job/${j.id}">The job</a><button class="button main" data-print>Download PDF</button></div></div>`;
+  if (key) $(`[data-key="${key}"]`)?.focus({ preventScroll: true });
+}
+const countHtml = (re, no, linked, all) => `<li>${re ? `${num(re)} line${re > 1 ? 's' : ''} reworded` : 'Every line is in your words'}</li><li>${linked} of ${all} points have proof</li>${no ? `<li class="soon">${num(no)} line${no > 1 ? 's say' : ' says'} something your words don’t</li>` : ''}`;
+function recount() {
+  const live = LINES.filter((l) => !S.out[l.id]), b = live.filter((l) => l.bullet);
+  $('.count').innerHTML = countHtml(live.filter((l) => nowText(l) !== l.was).length, live.filter(wrong).length, b.filter((l) => S.link[l.id] ?? l.proof).length, b.length);
+}
+
+/* ---------- Doing things ---------- */
+function route(focus) {
+  const [name, id] = (location.hash.slice(1) || 'today').split('/');
+  const page = name === 'job' ? 'jobs' : name;
+  document.body.classList.toggle('deep', name === 'job' || name === 'resume');
+  $$('[data-nav]').forEach((a) => (a.dataset.nav === page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  if (page === 'jobs') showJobs(name === 'job' && BY[id] ? +id : undefined);
+  else if (page === 'resume') { if (ui.line === null) ui.line = 'f1'; showResume(+id); const l = $('.rl.open'); if (l) chain(l, true); }
+  else showToday();
+  if (focus) { if (phone.matches || page !== 'jobs') scrollTo(0, 0); }
+}
+const again = () => route(false);
+function remember() { past.push(structuredClone(S)); if (past.length > 20) past.shift(); }
+let timer, told = 0;
+function hush() { if (Date.now() - told > 250) $('#toast-place').innerHTML = ''; }
+function tell(text, undo = true) {
+  $('#say').textContent = text;
+  $('#toast-place').innerHTML = `<div class="toast"><span>${esc(text)}</span>${undo ? '<button data-undo>Undo</button>' : ''}</div>`;
+  told = Date.now();
+  clearTimeout(timer);
+  timer = setTimeout(() => ($('#toast-place').innerHTML = ''), 6000);
+}
+function undo() {
+  if (!past.length) return tell('Nothing to undo', false);
+  S = past.pop();
+  const back = ui.gone; ui.gone = null;
+  if (back && location.hash.startsWith('#job')) { location.hash = '#job/' + back; } else again();
+  tell('Undone', false);
+}
+function next(id, by) {
+  const list = JOBS.filter((j) => inFilter(j) || j.id === id), at = list.findIndex((j) => j.id === id);
+  return list[at + by] ?? null;
+}
+function act(what, id) {
+  const j = BY[id];
+  if (!j) return;
+  if (what === 'make') { remember(); S.made[id] = true; location.hash = '#resume/' + id; return; }
+  remember();
+  if (what === 'save') {
+    const on = S.mark[id] !== 'save';
+    if (on) S.mark[id] = 'save'; else delete S.mark[id];
+    again();
+    $('[data-act="save"]:not([hidden])')?.offsetParent && $$('[data-act="save"]').find((b) => b.offsetParent)?.focus({ preventScroll: true });
+    return tell(on ? `Saved ${j.co}` : `${j.co} is not saved any more`);
+  }
+  const to = next(id, 1) ?? next(id, -1), here = location.hash.startsWith('#job/') || ui.job === id;
+  S.mark[id] = 'skip';
+  ui.gone = here ? id : null;
+  if (here && to) go(to.id); else if (here) { location.hash = '#jobs'; again(); } else again();
+  tell(`Skipped ${j.co}`);
+}
+function go(id) { if (location.hash === '#job/' + id) again(); else location.hash = '#job/' + id; }
+
+document.addEventListener('click', (e) => {
+  if (swiped) { e.preventDefault(); swiped = false; return; }
+  const t = e.target.closest('button, a, input, [contenteditable]'), d = t?.dataset ?? {};
+  if ('undo' in d) return undo();
+  if ('bring' in d) { remember(); for (const id in S.mark) if (S.mark[id] === 'skip') delete S.mark[id]; again(); return tell('They’re all back'); }
+  if (d.act) return act(d.act, +(d.id ?? ui.job));
+  if ('print' in d) return print();
+  if (d.filter) { ui.filter = d.filter; if (!phone.matches && !inFilter(BY[ui.job] ?? {}, d.filter)) { const j = shown()[0]; if (j) return go(j.id); } again(); $(`[data-filter="${d.filter}"]`)?.focus(); return; }
+  if (d.go) { ui.filter = 'can'; const j = d.go === 'fresh' ? shown('can').find((x) => !S.seen[x.id] && !S.made[x.id]) : shown('can')[0]; if (j && !phone.matches) go(j.id); else location.hash = '#jobs'; return; }
+  if (d.say) {
+    remember();
+    S.said[d.say] = 'yes' in d;
+    const today = $('.today'), j = BY[ui.job];
+    again();
+    if (today) { tell('yes' in d ? 'Got it. We’ll use that for every job' : `Got it. Jobs that need ${ASK[d.say].needs} are marked “Can’t”`); $('.first .button')?.focus({ preventScroll: true }); }
+    else { const li = $$('.need', view).find((n) => j.needs[n.dataset.need][2] === d.say); sew(li, true); $('.ask', li).focus({ preventScroll: true }); tell(verdict(j).text); }
+    return;
+  }
+  if (d.unsay) { hush(); remember(); delete S.said[d.unsay]; return again(); }
+  if (d.unown) { remember(); delete S.own[d.unown]; return again(); }
+  if (d.write) { ui.writing = d.write; again(); return $('form[data-own] input').focus(); }
+  if (d.fact) {
+    const n = +d.fact;
+    ui.fact[ui.job] = ui.fact[ui.job] === n ? undefined : n;
+    again();
+    const f = $('.facts.open');
+    if (f) draw(f, $('.fact[aria-expanded="true"] span', f), $('.said mark', f), 'have', true);
+    return;
+  }
+  if (d.jump) { const li = $(`.need[data-need="${d.jump}"]`); if (!li.classList.contains('open')) toggle(li); li.scrollIntoView({ block: 'center' }); return $('.ask', li).focus({ preventScroll: true }); }
+  if ('all' in d) {
+    const set = ui.open[ui.job], lis = $$('.need'), close = set.size >= lis.length;
+    lis.forEach((li) => { if (li.classList.contains('open') === close) toggle(li, true); });
+    t.textContent = close ? 'Unfold all' : 'Fold all';
+    return sewAll();
+  }
+  if (d.line) { ui.line = d.line; ui.adding = null; showResume(ui.resume); chain($('.rl.open'), true); if (!phone.matches) caret($('[data-edit]')); return; }
+  if ('close' in d) { const was = ui.line; ui.line = ''; showResume(ui.resume); return $(`[data-line="${was}"]`)?.focus({ preventScroll: true }); }
+  if (d.words) { remember(); delete S.text[d.words]; const l = LINES.find((x) => x.id === d.words); S.text[d.words] = l.was; showResume(ui.resume); chain($('.rl.open'), true); return tell('Back to your words'); }
+  if (d.add) { ui.adding = d.add; showResume(ui.resume); chain($('.rl.open'), false); return $('form[data-attach] input').focus(); }
+  if (d.out) { remember(); S.out[d.out] = true; ui.line = ''; showResume(ui.resume); return tell('Left that line out'); }
+  const li = e.target.closest('.need');
+  if (li && (t?.classList.contains('ask') || !t) && !getSelection().toString()) toggle(li);
+});
+document.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = e.target, text = $('input', f).value.trim();
+  if (!text) return $('input', f).focus();
+  remember();
+  if (f.dataset.own) {
+    const [a, b, c, ...rest] = text.replace(/[[\]]/g, '').split(' ');
+    S.own[f.dataset.own] = `[${[a, b, c].filter(Boolean).join(' ')}]${rest.length ? ' ' + rest.join(' ') : ''}`;
+    ui.writing = null; delete ui.drafts[f.dataset.own];
+    const i = f.dataset.own.split(':')[1];
+    again();
+    const li = $(`.need[data-need="${i}"]`); sew(li, true); $('.ask', li).focus({ preventScroll: true });
+    tell('Added, in your words');
+  } else {
+    S.link[f.dataset.attach] = text; ui.adding = null; delete ui.drafts['link' + f.dataset.attach];
+    showResume(ui.resume); chain($('.rl.open'), true); tell('Proof attached');
+  }
+});
+document.addEventListener('input', (e) => {
+  const t = e.target, form = t.closest('form');
+  if (form) ui.drafts[form.dataset.own ?? 'link' + form.dataset.attach] = t.value;
+  if (!t.dataset.edit) return;
+  const l = LINES.find((x) => x.id === t.dataset.edit), li = t.closest('.rl');
+  S.text[l.id] = t.textContent.replace(/\s+/g, ' ');
+  const bad = wrong(l);
+  li.classList.toggle('bad', !!bad);
+  $('.warn', li).hidden = !bad;
+  $('.warn', li).textContent = bad;
+  $('[data-words]', li).hidden = nowText(l) === l.was;
+  $('.was small', li).textContent = `${nowText(l) === l.was ? 'Your words, unchanged' : 'Your words'}. ${l.from}, from the resume you gave us`;
+  chain(li, false);
+  recount();
+});
+function caret(el) { el.focus({ preventScroll: true }); const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); getSelection().removeAllRanges(); getSelection().addRange(r); }
+function toggle(li, quiet) {
+  const open = li.classList.toggle('open'), set = ui.open[ui.job], i = +li.dataset.need;
+  $('.ask', li).setAttribute('aria-expanded', open);
+  if (open) set.add(i); else set.delete(i);
+  if (quiet) return open || lift(li);
+  if (open) sew(li, !$('.th', li)); else if (phone.matches || !li.matches(':hover, :focus-within')) lift(li);
+  const all = $('[data-all]');
+  if (all) all.textContent = set.size >= $$('.need').length ? 'Fold all' : 'Unfold all';
+}
+/* On a laptop the student's words are already there, so pointing or tabbing is enough to draw the thread. */
+const light = (li, on) => {
+  if (!li || phone.matches || !li.classList.contains('has')) return;
+  li.classList.toggle('lit', on);
+  if (li.classList.contains('open')) return;
+  if (on) $('.th', li) || sew(li, true); else lift(li);
+};
+document.addEventListener('pointerover', (e) => { if (e.pointerType !== 'mouse') return; const li = e.target.closest?.('.need'); if (li && !li.contains(e.relatedTarget)) light(li, true); });
+document.addEventListener('pointerout', (e) => { if (e.pointerType !== 'mouse') return; const li = e.target.closest?.('.need'); if (li && !li.contains(e.relatedTarget) && !li.matches(':focus-within')) light(li, false); });
+document.addEventListener('focusin', (e) => { if (e.target.matches('.ask')) light(e.target.closest('.need'), true); });
+document.addEventListener('focusout', (e) => { const li = e.target.closest?.('.need'); if (li && !li.contains(e.relatedTarget) && !li.matches(':hover')) light(li, false); });
+
+document.addEventListener('keydown', (e) => {
+  const typing = e.target.matches('input, [contenteditable]');
+  if (e.key === 'Escape') {
+    if (ui.writing) { const k = ui.writing; ui.writing = null; again(); return $(`[data-write="${k}"]`)?.focus(); }
+    if (ui.adding) { ui.adding = null; showResume(ui.resume); chain($('.rl.open'), false); return $('[data-add]')?.focus(); }
+    if ($('.rl.open')) { const was = ui.line; ui.line = ''; showResume(ui.resume); return $(`[data-line="${was}"]`)?.focus({ preventScroll: true }); }
+  }
+  if (typing && e.key === 'Enter' && e.target.dataset.edit) { e.preventDefault(); return $('.rl.open [data-close]').click(); }
+  if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'u') return undo();
+  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.target.matches('.ask, .rl button.text')) {
+    const all = $$('.ask, .rl .text'), n = all[all.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1)];
+    if (n) { e.preventDefault(); n.focus(); }
+    return;
+  }
+  if (!$('.jobs') || !ui.job) return;
+  if (k === 'j' || k === 'k') { const j = next(ui.job, k === 'j' ? 1 : -1); if (j) go(j.id); }
+  if (k === 's') act('save', ui.job);
+  if (k === 'x') act('skip', ui.job);
+});
+
+/* ---------- Swipe: right saves, left skips. The two buttons at the bottom do the same. ---------- */
+let swipe = null, swiped = false;
+document.addEventListener('pointerdown', (e) => {
+  swiped = false;
+  if (e.pointerType !== 'touch' || !phone.matches || e.clientX < 24) return;
+  const row = e.target.closest('.row .go'), col = e.target.closest('.sheet .col');
+  if (row || col) swipe = { el: row ?? col, id: row ? +row.parentElement.dataset.row : ui.job, x: e.clientX, y: e.clientY, dx: 0, on: false };
+});
+document.addEventListener('pointermove', (e) => {
+  if (!swipe) return;
+  const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+  if (!swipe.on) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) return (swipe = null); if (Math.abs(dx) < 12) return; swipe.on = true; }
+  swipe.dx = dx;
+  swipe.el.style.transform = `translateX(${dx}px)`;
+  const far = Math.abs(dx) > 88;
+  $$('.thumb [data-act]').forEach((b) => (b.style.outline = far && b.dataset.act === (dx > 0 ? 'save' : 'skip') ? '2px solid var(--accent)' : ''));
+});
+const drop = (e) => {
+  if (!swipe) return;
+  const s = swipe;
+  swipe = null;
+  if (!s.on) return;
+  swiped = true;
+  setTimeout(() => (swiped = false), 60);
+  const done = e.type === 'pointerup' && Math.abs(s.dx) > 88, skip = done && s.dx < 0;
+  s.el.style.transition = 'transform var(--quick)';
+  s.el.style.transform = skip ? 'translateX(-105%)' : '';
+  $$('.thumb [data-act]').forEach((b) => (b.style.outline = ''));
+  setTimeout(() => { s.el.style.transition = ''; if (skip) act('skip', s.id); else if (done && S.mark[s.id] !== 'save') act('save', s.id); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 150);
+};
+document.addEventListener('pointerup', drop);
+document.addEventListener('pointercancel', drop);
+
+addEventListener('hashchange', () => { hush(); route(true); if (!$('.jobs') || phone.matches) $('h1', phone.matches && $('.jobs.one') ? $('.sheet') : view)?.focus({ preventScroll: true }); });
+addEventListener('resize', () => requestAnimationFrame(sewAll));
+phone.addEventListener('change', again);
+const mode = new URLSearchParams(location.search).get('mode');
+if (mode) document.documentElement.dataset.mode = mode;
+route(true);
+document.fonts.ready.then(sewAll);
+</script>
+</body>
+</html>
