@@ -156,6 +156,26 @@
   width: 40%;
 }
 
+/* The edge of the paper, where a quiet thread starts. */
+.leaf-edge {
+  margin-right: calc(var(--pad) * -1);
+  padding-right: var(--pad);
+}
+
+/* What to learn next */
+.learn-link {
+  display: block;
+  width: fit-content;
+  margin-top: var(--s4);
+}
+.learn-next > * + * {
+  margin-top: var(--s5);
+}
+.learn-steps {
+  display: grid;
+  gap: var(--s4);
+}
+
 /* Questions, all of them or one at a time */
 .answers .ask {
   align-items: baseline;
@@ -412,6 +432,10 @@
   .letter-top {
     padding-top: var(--s6);
     padding-bottom: var(--s5);
+  }
+  .leaf-edge {
+    margin-right: 0;
+    padding-right: 0;
   }
   .thing .leaf-note {
     padding-top: var(--s2);

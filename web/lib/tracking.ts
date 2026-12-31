@@ -1,5 +1,6 @@
 import type { Application } from './api.ts';
 import { today as dayOf } from '../../server/days.ts';
+import { day } from './words.ts';
 
 export const STAGE = {
   saved: 'Saved',
@@ -32,6 +33,17 @@ export function sorted(all: Application[], by: Sort): Application[] {
             : text(a.company, b.company)) || text(b.savedAt, a.savedAt),
   );
 }
+/** An interview was had and nothing was decided yet, as far as the list knows. */
+export const waiting = (a: Application) => (a.stage === 'interview' || a.stage === 'test') && !!a.interviewOn;
+/** Day 45 is over, so asking is fair. The day itself still belongs to the employer. */
+export const overdue = (a: Application, today: string) => waiting(a) && !!a.replyBy && a.replyBy < today;
+/** A question, not a demand. The student reads it, changes it and sends it on their own. */
+export const politely = (a: Application, name: string): string =>
+  `Hello,
+
+Thank you again for the interview on ${day(a.interviewOn!, true)} for the ${a.title} role. I’m still interested. Could you tell me if a decision has been made?
+
+Thank you${name ? `,\n${name}` : ''}`;
 export interface Reminder {
   id: number;
   text: string;
@@ -43,7 +55,7 @@ export const later = (date: string, n: number): string =>
   new Date(Date.parse(`${date}T12:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 export const when = (n: number) =>
   n < -1 ? `${-n} days ago` : n === -1 ? 'yesterday' : n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`;
-/** What needs attention this week: next steps, saved jobs about to close, and silence for two weeks. */
+/** What needs attention this week: next steps, saved jobs about to close, and silence for a while. */
 export function reminders(all: Application[], today: string): Reminder[] {
   return all
     .filter((a) => a.stage !== 'closed')
@@ -60,6 +72,15 @@ export function reminders(all: Application[], today: string): Reminder[] {
           ? [{ id: a.jobId, text: `${a.company} closes ${when(n)}, and you haven’t applied`, late: n < 2, when: n }]
           : [];
       }
+      if (overdue(a, today))
+        return [
+          {
+            id: a.jobId,
+            text: `Over 45 days since your interview with ${a.company}. A polite question is fine`,
+            late: false,
+            when: 8,
+          },
+        ];
       if (a.stage === 'applied' && a.appliedOn && days(a.appliedOn, today) >= 14)
         return [
           {
@@ -98,6 +119,11 @@ export function history(a: Application): Step[] {
     }
     if (steps[0]!.what === 'saved' && steps[0]!.on > a.appliedOn && steps.length > 1) steps.shift();
   }
+  // The same goes for the interview, when they wrote it down after it happened.
+  const met = steps.flatMap((s, i) => (s.what === 'interview' ? [i] : [])),
+    i = met[0]!;
+  if (a.interviewOn && met.length === 1 && a.interviewOn < steps[i]!.on && (!i || steps[i - 1]!.on <= a.interviewOn))
+    steps[i]!.on = a.interviewOn;
   return steps;
 }
 export interface Next {
@@ -124,5 +150,6 @@ export function comesNext(a: Application, today: string): Next | null {
     const n = a.appliedOn ? days(a.appliedOn, today) : 0;
     return idea(n >= 14 ? `Quiet for ${n} days. A short follow up is fine` : 'Waiting to hear back');
   }
+  if (waiting(a)) return idea(a.interviewOn! > today ? 'Get ready for the interview' : 'Waiting to hear back');
   return idea(a.stage === 'offer' ? 'Add the day they need an answer' : 'Add the date, and Today will remind you');
 }

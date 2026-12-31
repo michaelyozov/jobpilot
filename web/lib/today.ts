@@ -1,7 +1,7 @@
 import { today as dayOf } from '../../server/days.ts';
 import type { Application, JobCard, Setup } from './api.ts';
 import { answered, said, type Key, type Question } from './questions.ts';
-import { days, history, when } from './tracking.ts';
+import { days, history, overdue, when } from './tracking.ts';
 import { day } from './words.ts';
 
 /** Where something comes from. `hit` is the part of `text` the thread is tied to. */
@@ -20,7 +20,7 @@ interface Base {
 }
 export type Thing = Base &
   (
-    | { kind: 'step' | 'quiet'; app: Application }
+    | { kind: 'step' | 'quiet' | 'reply'; app: Application }
     | { kind: 'closing'; job: JobCard }
     | { kind: 'fresh'; jobs: JobCard[]; all: number }
     | { kind: 'question'; ask: Key; clears: number }
@@ -189,6 +189,20 @@ export function things(f: Facts): Thing[] {
         proof: { text: `Applied ${on}`, hit: on, where: 'From your applications', own: false },
       };
     });
+  // With a next date they have a plan already, and that date comes up on its own.
+  const reply = f.applications
+    .filter((a) => overdue(a, today) && !a.nextOn)
+    .sort((x, y) => x.replyBy!.localeCompare(y.replyBy!))
+    .map((a): Thing => {
+      const on = day(a.interviewOn!, true);
+      return {
+        id: `reply ${a.jobId}`,
+        kind: 'reply',
+        app: a,
+        say: ['It’s been ', `${days(a.interviewOn!, today)} days`, ` since your interview with ${a.company}. If you haven’t heard back, a polite question is fine.`], // prettier-ignore
+        proof: { text: `Interview on ${on}`, hit: on, where: 'From your applications', own: false },
+      };
+    });
   const closing = f.jobs
     .flatMap((j) => {
       const n = j.deadline && !j.closed ? days(today, j.deadline) : -1,
@@ -266,7 +280,7 @@ export function things(f: Facts): Thing[] {
       proof: null,
     });
   const due = steps.filter((s) => s.n <= 1),
-    other = [...steps.filter((s) => s.n > 1), ...needs, ...quiet],
+    other = [...steps.filter((s) => s.n > 1), ...needs, ...reply, ...quiet],
     first = due.length ? due : other.splice(0, 1);
   return [...first, ...closing.slice(0, 1), ...fresh, ...other, ...closing.slice(1, 3)].map((t) => {
     const { n: _, ...rest } = t as Thing & { n?: number };

@@ -161,6 +161,32 @@ export function Today({
           </>
         );
       }
+      case 'reply': {
+        const a = t.app,
+          on = later(today, 7);
+        return (
+          <>
+            <Link className={main(t)} href={`/applications#reply-${a.jobId}`}>
+              See a message to copy
+            </Link>
+            <button
+              className="button"
+              onClick={() =>
+                finish(
+                  t,
+                  {
+                    text: `${a.company} will be back here around ${day(on, true)}.`,
+                    undo: () => change(a.jobId, { nextStep: a.nextStep, nextOn: a.nextOn }),
+                  },
+                  change(a.jobId, { nextStep: a.nextStep || 'Check for a reply', nextOn: on }),
+                )
+              }
+            >
+              Remind me in a week
+            </button>
+          </>
+        );
+      }
       case 'closing': {
         const j = t.job;
         return (
@@ -309,7 +335,7 @@ export function Today({
         const light = () => t.proof && setLit(t.id);
         return (
           <section key={t.id} className="leaf-row thing" onMouseEnter={light} onFocus={light} onClick={light}>
-            <div className="thing-say">
+            <div className="leaf-edge" data-edge>
               <p className="big-words">
                 {t.say[0]}
                 {t.proof ? <End id={`say ${t.id}`}>{t.say[1]}</End> : t.say[1]}
@@ -355,6 +381,9 @@ export function Today({
           ) : (
             'No jobs are here yet. Workterm checks for new ones every hour.'
           )}
+          <Link className="learn-link" href="/learn">
+            What should I learn next?
+          </Link>
         </p>
       </footer>
     </Threads>

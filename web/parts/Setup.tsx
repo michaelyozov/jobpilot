@@ -274,7 +274,7 @@ export function FirstRun({
       lit={offer ? 'graduates' : null}
     >
       <div className="leaf-row">
-        <section className="one-ask">
+        <section className="one-ask leaf-edge" data-edge>
           {!q ? (
             <>
               <p className="muted">About two minutes</p>
