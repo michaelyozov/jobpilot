@@ -277,3 +277,12 @@ test('only a full "have it" counts, and lines to judge are left out', () => {
   const rows = match(LINES.map(ask), SAM, NOTHING_SAID, NOW);
   assert.deepEqual(tally(rows), { met: rows.filter((r) => r.state === 'have').length, of: LINES.length - 1 });
 });
+test('earlier work terms and "several years" are asked about', () => {
+  assert.equal(
+    row('Must be enrolled in a co-op program and have completed 2 work terms', { coop: true }).state,
+    'check',
+  );
+  assert.deepEqual(row('Several years of Python experience').check, ['several years of Python']);
+});
+test('a study permit is not a citizenship question', () =>
+  assert.equal(part('Must hold a valid study permit', 'status', { status: 'citizen' })?.answer, 'ask'));

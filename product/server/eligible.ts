@@ -37,7 +37,7 @@ const WORTH =
   /year|graduat|co-?op|intern|degree|bachelor|master|ph\.?d|M\.?Sc|diploma|undergrad|citizen|resident|permit|sponsor|visa|legal|entitled|authori[sz]|eligib|clearance|reliability|controlled|licen[cs]e|permis|french|english|français|anglais|bilingu|fluen|language|mandarin|spanish|gpa|grade|average|standing|return|enrol/i;
 /** Outside the lists of requirements, a sentence only counts when it speaks about who can apply. */
 const ASKS =
-  /\b(?:must|required?|requires|requirements?|only|eligib\w*|need(?:s|ed)? to|minimum|at least|candidates?|applicants?|you(?:['’]re| are)|your|education:|qualifications?:|current(?:ly)? (?:enrol\w+|pursuing|studying|an?|in|at)|enrol\w*|pursuing|open to|looking for|seeking|suited for|legally|ability|able|valid|fluen\w+|proficien\w+|bilingu\w+|obligatoire|requise?)\b/i;
+  /\b(?:must|required?|requires|requirements?|only|eligib\w*|need(?:s|ed)? to|minimum|at least|candidates?|applicants?|you(?:['’]re| are)|your|education:|qualifications?:|current(?:ly)? (?:enrol\w+|pursuing|studying|an?|in|at)|enrol\w*|pursuing|open to|looking for|seeking|suited for|legally|sponsor\w*|visas?|ability|able|valid|fluen\w+|proficien\w+|bilingu\w+|obligatoire|requise?)\b/i;
 /** What the company says about itself, its other people, or how it treats everyone. */
 const ABOUT_THEM =
   /\b(?:equal opportunity|regardless|without regard|discriminat\w+|accommodat\w+|our (?:team|company|clients|customers|employees|interns|researchers|engineers)|we (?:offer|provide|value|believe)|you(?:['’]ll| will) (?:work|join|learn|receive|gain|collaborate|be working|partner|support)|mentor\w*|founded|benefits|pathway|opportunity to|working with|alongside|if you)\b/i;
@@ -189,7 +189,5 @@ function placeOf(
   if (only && !places.length) return null;
   const at = placeFit(me, remote ? [...areas, 'Remote'] : areas).answer;
   const answer = at === 'no' && only ? 'ask' : at;
-  return answer === 'yes'
-    ? null
-    : { name: list(locations.slice(0, 3)), answer, quote: exact(locations.join('; ')).slice(0, 280) };
+  return answer === 'yes' ? null : { name: list(locations.slice(0, 3)), answer, quote: exact(locations[0]!) };
 }

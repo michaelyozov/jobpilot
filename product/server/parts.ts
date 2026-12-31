@@ -259,9 +259,9 @@ const ORD = String.raw`(?:first|second|third|fourth|fifth|final|penultimate|1st|
     'gi',
   ),
   YEARS_DONE =
-    /\b(?:(at least|minimum(?: of)?|over)\s+)?(\d|one|two|three|four)(\+?)\s*(?:\(\d\)\s*)?(?:full |academic )?years?\s+(?:completed|of (?:an? |their |your |the )?(?:university|post-?\s?secondary|college|undergrad\w*|bachelor\S*|academic|study|studies|education|school\w*|degree|program))/gi,
+    /\b(?:(at least|minimum(?: of)?|over)\s+)?(\d|one|two|three|four)(\+?)\s*(?:\(\d\)\s*)?(?:full |academic )?years?\s+(?:completed|of (?:an? |their |your |the )?(?:[\p{L}-]+ ){0,3}?(?:university|post-?\s?secondary|college|undergrad\w*|bachelor\S*|academic|study|studies|education|school\w*|degree|program))/giu,
   STUDENT =
-    /stud(?:y|ies|ent)|enrol|program|degree|universit|college|undergrad|school|co-?op|bachelor|diploma|standing|sophomore|academic/i;
+    /stud(?:y|ies|ent)|enrol|program|degree|universit|college|undergrad|school|co-?op|bachelor|diploma|standing|sophomore|academic|complet|applicants?|candidates?|\bin (?:your |their )?(?:first|second|third|fourth|final|[1-5](?:st|nd|rd|th)) /i;
 function yearLimits(t: string): Raw[] {
   if (!/years?\b/i.test(t) || !STUDENT.test(t)) return [];
   const out: Raw[] = [];
@@ -341,6 +341,20 @@ function yearLimits(t: string): Raw[] {
       },
     });
   }
+  const upper = /\b(?:upper|senior)[- ]year\b/i.exec(t);
+  if (upper)
+    out.push({
+      kind: 'year',
+      name: 'an upper year',
+      at: upper.index,
+      end: upper.index + upper[0].length,
+      ask: (me) => {
+        const y = me.year;
+        if (!y) return { answer: 'ask' };
+        // Schools don't agree on second year.
+        return { answer: y.from >= 3 ? 'yes' : y.to < 2 ? 'no' : 'ask', proof: [y.proof] };
+      },
+    });
   for (const m of t.matchAll(YEARS_DONE)) {
     const n = count(m[2]!);
     out.push({
@@ -544,7 +558,7 @@ function levelLimits(t: string): Raw[] {
   };
   add(
     'bachelor',
-    /\bbachelor\S*(?: degrees?)?|\bundergrad(?:uate)?s?\b(?: degrees?)?|\bB\.?(?:Sc|Eng|ASc|Com)\b\.?|\bB\.?S\b\.?(?=,| or|\/| degree|;)|\bB\.?A\b\.?(?=,| or| degree)/gi,
+    /\bbachelor\S*(?: of \w+(?= in\b))?(?: degrees?)?|\bundergrad(?:uate)?s?\b(?: degrees?)?|\bB\.?(?:Sc|Eng|ASc|Com)\b\.?|\bB\.?S\b\.?(?=,| or|\/| degree|;)|\bB\.?A\b\.?(?=,| or| degree)/gi,
   );
   add(
     'master',
@@ -597,9 +611,9 @@ function statusLimits(t: string): Raw[] {
     resident = /\bpermanent(?:ly)? residen\w+|\blanded immigrant/i.exec(t),
     permit =
       /\b(?:work(?:ing)?|study|employment)[ -](?:permit|visa|authori[sz]ation)s?\b|\bvalid (?:permit|visa)\b/i.exec(t),
-    refugee = /\brefugee|\bprotected person/i.test(t),
+    refugee = /\brefugee\w*(?: protection)?|\bprotected persons?/i.exec(t),
     legal =
-      /\b(?:legal(?:ly)?|eligib\w+|entitled|authori[sz]ed|authori[sz]ation|permitted|allowed|right)(?: \w+)?(?: \w+)? to (?:\w+ ){0,2}(?:work|be employed)\b|\blegally able to\b|\bwork legally\b|\b(?:l[ée]galement|autoris[ée]e?s?) (?:autoris[ée]e?s? )?à travailler/i.exec(
+      /\b(?:legal(?:ly)?|eligib\w+|entitled|authori[sz]ed|authori[sz]ation|permitted|allowed|right)(?: \w+)?(?: \w+)? to (?:\w+ ){0,2}(?:work|be employed)\b|\blegally able to\b|\bable to (?:legally )?work in canada\b|\bwork legally\b|\b(?:l[ée]galement|autoris[ée]e?s?) (?:autoris[ée]e?s? )?à travailler/i.exec(
         t,
       ),
     alone =
@@ -631,7 +645,9 @@ function statusLimits(t: string): Raw[] {
   ) {
     const american = /\bU\.?S\.?(?:A\.?)? (?:citizen|person)|\bUnited States citizen|\bAmerican citizen/i.test(t),
       first = Math.min(...names.map((x) => x.index)),
-      lastOne = [...names, ...(permit ? [permit] : [])].sort((a, b) => b.index - a.index)[0]!;
+      lastOne = [...names, ...(permit ? [permit] : []), ...(refugee ? [refugee] : [])].sort(
+        (a, b) => b.index - a.index,
+      )[0]!;
     const ways = [
       ...(citizen ? [`${american ? 'US' : 'Canadian'} citizenship`] : []),
       ...(resident ? ['permanent residence'] : []),
@@ -655,6 +671,7 @@ function statusLimits(t: string): Raw[] {
       },
     ];
   }
+  const study = !!permit && /study/i.test(permit[0]) && !legal;
   const hit = foreign ?? legal ?? alone ?? (permit && /\b(?:valid|must|hold|possess|require)/i.test(t) ? permit : null);
   if (!hit) return [];
   return [
@@ -664,11 +681,14 @@ function statusLimits(t: string): Raw[] {
         ? 'not being an international student'
         : alone
           ? 'the right to work in Canada without sponsorship'
-          : 'the right to work in Canada',
+          : study
+            ? 'a study permit'
+            : 'the right to work in Canada',
       at: hit.index,
       end: hit.index + hit[0].length,
       ask: (me) => {
         const s = me.setup.status;
+        if (study) return you('ask', me);
         return you(
           s === 'citizen' || s === 'resident'
             ? 'yes'
@@ -727,7 +747,7 @@ function licenceLimits(t: string): Raw[] {
   if (!m || /\blicen[cs]e suspen/i.test(m[0])) return [];
   const near = t.slice(Math.max(0, m.index - 25), m.index + m[0].length + 60),
     full =
-      (/\b(?:class |full |ontario )G\b(?!\s?2)/i.test(near) && !/G2/i.test(near)) ||
+      (/\b(?:full|G)\b(?!\s?2)/.test(near) && !/G2/i.test(near)) ||
       (/without restrictions|unrestricted/i.test(near) && !/learner/i.test(near));
   const out: Raw[] = [
     {
@@ -865,7 +885,7 @@ function gradeLimits(t: string): Raw[] {
       kind: 'grades',
       name: want
         ? want[1] === 100
-          ? `a ${want[0]}% average`
+          ? `an average of ${want[0]}%`
           : `a ${want[0].toFixed(want[1] === 4 ? 1 : 0)} GPA`
         : /good standing/i.test(m[0])
           ? 'good standing at school'
@@ -893,7 +913,7 @@ const EXPERIENCE =
 function experienceLimits(t: string): Raw[] {
   const out: Raw[] = [];
   const about =
-      /experience|expérience|professional|industry|hands-on|background|working (?:with|in|as|on)|proficien|knowledge/i.test(
+      /experience|expérience|professional|industry|hands-on|background|working (?:with|in|as|on)|proficien|knowledge|(?:work|co-?op) terms?|internships?/i.test(
         t,
       ),
     named = skillsIn(t);
@@ -950,11 +970,21 @@ function experienceLimits(t: string): Raw[] {
       },
     });
   }
+  const some = /\b(?:several|many|multiple|a few|some) years\b(?: of)?(?: [\p{L}-]+){0,3}? ?(?:experience)?/iu.exec(t);
+  if (some && !out.length)
+    out.push({
+      kind: 'years',
+      name: `several years of ${named.length && named.length < 3 ? list(named) : 'experience'}`,
+      at: some.index,
+      end: some.index + /^.*?years(?: of)?/i.exec(some[0])![0].length,
+      minor: true,
+      ask: () => ({ answer: 'ask' }),
+    });
   const terms =
-    /\b(?:previous|prior|past|earlier|completed (?:one|two|\d)[^.;]{0,12}|at least (?:one|two|\d)) (?:co-?op|internship|work)(?: (?:or|and|\/) ?(?:co-?op|internship))? (?:terms?|experiences?|placements?|internships?)\b/i.exec(
+    /\b(?:previous|prior|past|earlier|one|two|three|\d)(?: or more| previous| prior| successful)* (?:co-?op|internship|work)(?:\s?(?:or|and|\/)\s?(?:co-?op|internship))? (?:terms?|experiences?|placements?|internships?)\b/i.exec(
       t,
     );
-  if (terms && !out.length)
+  if (terms && !out.length && /complet|previous|prior|past|earlier|minimum|at least/i.test(t))
     out.push({
       kind: 'years',
       name: 'an earlier co-op or work experience',
@@ -1106,12 +1136,13 @@ export function limitsOf(t: string): Limit[] {
   const around = AROUND.test(t),
     // Something else can stand in for a degree or for years of work, but not for a graduation date.
     equal = EQUIVALENT.test(t),
-    year = /year/i.test(t);
+    // "Third year of a program, or a master's program" takes both, so the master's isn't needed.
+    either = /year[^.;]*\bor\b[^.;]*(?:master|graduate)/i.test(t) && t.search(YEARS_OF_STUDY) >= 0;
   return [
     ...yearLimits(t),
     ...graduationLimits(t),
     ...schoolLimits(t),
-    ...levelLimits(t),
+    ...(either ? [] : levelLimits(t)),
     ...statusLimits(t),
     ...clearanceLimits(t),
     ...licenceLimits(t),
@@ -1123,12 +1154,8 @@ export function limitsOf(t: string): Limit[] {
   ].map((l) => ({
     minor: false,
     ...l,
-    loose:
-      around ||
-      !!l.loose ||
-      (equal && ['level', 'year', 'years', 'licence', 'program'].includes(l.kind)) ||
-      // "Third year of a program, or a master's program" takes both.
-      (l.kind === 'level' && year && /\bor\b/i.test(t) && t.search(YEARS_OF_STUDY) >= 0),
+    loose: around || !!l.loose || (equal && ['level', 'year', 'years', 'licence', 'program'].includes(l.kind)),
+
     soft: !!l.soft || softAt(t, l.at, l.end),
   }));
 }
@@ -1259,7 +1286,7 @@ function subjectsIn(text: string): Subjects {
   let engineering = false,
     technical = false;
   for (const m of rest.matchAll(
-    /\bengineering\b|\b(?:technical|technology|STEM|quantitative) (?:field|discipline|program|degree|diploma)s?\b|\bSTEM\b/gi,
+    /\bengineering\b|(?<!related |similar )\b(?:technical|STEM|quantitative) (?:field|discipline|degree)s?\b|\bSTEM\b/gi,
   )) {
     if (/^eng/i.test(m[0])) engineering = true;
     else if (!/quantitative/i.test(m[0])) technical = true;
@@ -1304,7 +1331,7 @@ const FILLER = new Set(
   experience experienced experiences knowledge knowledgeable understanding understand familiar familiarity familiarities proficiency proficient proficiencies skill skills skilled ability abilities able capable capability comfortable comfort competent competence competency background exposure expertise use used uses using usage work works worked working hands-on hands practical basic basics fundamental fundamentals foundational foundation foundations general generally good great strong solid excellent sound sufficient intermediate beginner introductory entry-level level prior previous past relevant demonstrated demonstrable proven some coursework courses course academic professional personal school class classroom internship internships co-op coop industry project projects portfolio learn learning learned taught self-taught interest interested interests willingness willing eager eagerness desire passion passionate curious curiosity enthusiasm confident confidence ideally preferably preferred prefer preference required require requires requirement requirements asset assets plus bonus nice considered desirable desired helpful essential necessary mandatory highly very well especially particularly specifically mainly primarily including include includes included like similar equivalent related comparable relevant applicable common popular modern current currently new
   programming program programs programme programmes programmer coding code develop developing developed development developer software application applications app apps tool tools tooling toolset toolsets toolkit suite suites platform platforms technology technologies tech technical technically system systems language languages framework frameworks library libraries package packages environment environments product products solution solutions service services scripting script scripts write writing written read reading build building built create creating created design designing designed implement implementing implemented concept concepts principle principles method methods methodology methodologies technique techniques practice practices best standard standards process processes procedure procedures pipeline pipelines workflow workflows database databases data query queries querying web website websites backend back-end frontend front-end full-stack stack server side object-oriented object oriented computer computers computing cloud based ms microsoft google amazon apache adobe atlassian version control source vcs repository repositories spreadsheet spreadsheets office operating os command line via within across through into over under between during about around toward towards e.g. set sets area areas aspect aspects key core main specific different variety range wide broad types type kind kinds high low large small
   please note candidate candidates applicant applicants student students individual person people someone member team teams ideal successful day daily regular regularly also well-versed versed fluency fluent spoken oral verbal verbally both reasonable reasonably quickly effectively efficiently effective efficient independently clear clearly valid
-  understanding: we're you're you'll you've i.e. etc. per nice-to-have must-have yrs year years month months`.split(
+  bilingual bilingualism bilinguisme minimum understanding: we're you're you'll you've i.e. etc. per nice-to-have must-have yrs year years month months`.split(
     /\s+/,
   ),
 );
@@ -1506,7 +1533,7 @@ function skillParts({ groups, names }: Asked, me: Me): Found[] {
   return out;
 }
 const STUDY_WORDS = new Set(
-  `canada canadian maintaining entering possess located continue finishing available availability later earlier onward onwards hybrid on-site onsite in-person location locations street duration entire commit week weeks weekly days hours hour legal legally full valid possess hold obtain record overall minimum maximum anticipated presently seeking looking following country hire position role opportunity internship internships co-ops placement placements employment work-term student's whole period dates speak spoken fluently level citizen citizens status province sophomore junior senior freshman upper entry cumulative scale oral native candidates must actively preferred currently current presently actively enrolled enrolment enrollment enrol enrolling registered pursuing pursing pursuit completing completion complete completed towards degree degrees diploma diplomas certificate certification college colleges university universities post-secondary postsecondary secondary post institution institutions institute accredited recognized approved field fields discipline disciplines area areas major majors faculty studies study studying students undergraduate graduate graduating graduation graduated bachelor bachelor's bachelor’s bachelors master master's master’s masters phd continuing intend intention intent returning return expected expect anticipated date obtain higher formal full-time full time co-op internship intern term terms season summer winter fall spring start starting begin beginning after following duration entire throughout associated closely specialization semester standing status good academic education eligible eligibility recent recently canada canadian ongoing related discipline-related advanced credited part fulfillment aimed first second third fourth final next one january february march april may june july august september october november december sept oct nov dec jan feb mar apr jun jul aug`.split(
+  `live lives living reside resides canada canadian maintaining entering possess located continue finishing available availability later earlier onward onwards hybrid on-site onsite in-person location locations street duration entire commit week weeks weekly days hours hour legal legally full valid possess hold obtain record overall minimum maximum anticipated presently seeking looking following country hire position role opportunity internship internships co-ops placement placements employment work-term student's whole period dates speak spoken fluently level citizen citizens status province sophomore junior senior freshman upper entry cumulative scale oral native candidates must actively preferred currently current presently actively enrolled enrolment enrollment enrol enrolling registered pursuing pursing pursuit completing completion complete completed towards degree degrees diploma diplomas certificate certification college colleges university universities post-secondary postsecondary secondary post institution institutions institute accredited recognized approved field fields discipline disciplines area areas major majors faculty studies study studying students undergraduate graduate graduating graduation graduated bachelor bachelor's bachelor’s bachelors master master's master’s masters phd continuing intend intention intent returning return expected expect anticipated date obtain higher formal full-time full time co-op internship intern term terms season summer winter fall spring start starting begin beginning after following duration entire throughout associated closely specialization semester standing status good academic education eligible eligibility recent recently canada canadian ongoing related discipline-related advanced credited part fulfillment aimed first second third fourth final next one january february march april may june july august september october november december sept oct nov dec jan feb mar apr jun jul aug`.split(
     /\s+/,
   ),
 );
