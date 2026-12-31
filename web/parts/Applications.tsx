@@ -6,12 +6,16 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { api, take, type Application, type Tracked } from '../lib/api.ts';
 import {
   comesNext,
+  days,
   history,
+  later,
+  overdue,
   reminders,
   SORTS,
   sorted,
   STAGE,
   STAGES,
+  waiting,
   type Reminder,
   type Sort,
   type StageName,
@@ -20,11 +24,17 @@ import { day, place } from '../lib/words.ts';
 import { KeptPost } from './KeptPost.tsx';
 import { Logo, tint } from './Logo.tsx';
 import { useSay } from './Providers.tsx';
+import { AskInterview, Reply, ReplyLine } from './Reply.tsx';
 
-type Change = Partial<Pick<Application, 'stage' | 'appliedOn' | 'nextStep' | 'nextOn' | 'notes' | 'seenCount'>>;
+type Change = Partial<
+  Pick<Application, 'stage' | 'appliedOn' | 'nextStep' | 'nextOn' | 'notes' | 'seenCount' | 'interviewOn'>
+>;
 /** The same line the engine will write, so the timeline doesn't wait for it. */
 function moved(a: Application, x: Change, today: string): Application {
   const to = x.stage;
+  // Whether the job is in Ontario is for the engine to say. A date it already gave moves along at once.
+  if (x.interviewOn !== undefined)
+    a = { ...a, replyBy: a.replyBy && x.interviewOn ? later(x.interviewOn, days(a.interviewOn!, a.replyBy)) : null };
   if (!to || to === a.stage) return { ...a, ...x };
   const last = a.timeline.at(-1),
     slip = last?.what === a.stage && last.detail === to && Date.now() - Date.parse(last.at) < 60_000;
@@ -97,7 +107,7 @@ function StagePick({ a, set }: { a: Application; set: (s: StageName) => void }) 
       <span className="sr">
         Stage for {a.title} at {a.company}
       </span>
-      <select value={a.stage} onChange={(e) => set(e.target.value as StageName)}>
+      <select data-stage={a.jobId} value={a.stage} onChange={(e) => set(e.target.value as StageName)}>
         {STAGES.map((s) => (
           <option key={s} value={s}>
             {STAGE[s]}
@@ -144,7 +154,7 @@ const Due = ({ all, show }: { all: Reminder[]; show: (id: number) => void }) => 
     ))}
   </ul>
 );
-export function Applications({ first }: { first: Tracked }) {
+export function Applications({ first, name }: { first: Tracked; name: string }) {
   const { data } = useQuery({
       queryKey: ['applications'],
       queryFn: () => take(api.applications.$get()),
@@ -156,26 +166,52 @@ export function Applications({ first }: { first: Tracked }) {
     [open, setOpen] = useState<number | null>(null),
     [post, setPost] = useState<Application | null>(null),
     [over, setOver] = useState<StageName | null>(null),
+    // The question about an interview, by job, with the day in its box. Two moves in a row are two questions.
+    [asking, setAsking] = useState<Record<number, string>>({}),
+    [reply, setReply] = useState<number | null>(null),
     // What was typed and not saved, so closing the details or going to the board never loses it.
-    drafts = useRef(new Map<number, Draft>());
-  const show = (id: number) => {
-    setBoard(false);
-    setOpen(id);
-    requestAnimationFrame(() =>
-      document.getElementById(`job-${id}`)?.scrollIntoView({ block: 'nearest', behavior: 'auto' }),
-    );
-  };
+    drafts = useRef(new Map<number, Draft>()),
+    letters = useRef(new Map<number, string>());
+  const find = (id: number) => {
+      setBoard(false);
+      requestAnimationFrame(() =>
+        document.getElementById(`job-${id}`)?.scrollIntoView({ block: 'nearest', behavior: 'auto' }),
+      );
+    },
+    show = (id: number) => {
+      setOpen(id);
+      find(id);
+    },
+    showReply = (id: number) => {
+      setReply(id);
+      find(id);
+    },
+    ask = (id: number, on: string | null) =>
+      setAsking(({ [id]: _, ...rest }) => (on === null ? rest : { ...rest, [id]: on }));
   // Today links here with the job it means.
   useEffect(() => {
-    const id = /^#job-(\d+)$/.exec(location.hash)?.[1];
-    if (id) show(Number(id));
+    const [, what, id] = /^#(job|reply)-(\d+)$/.exec(location.hash) ?? [];
+    if (what === 'job') show(Number(id));
+    else if (what) showReply(Number(id));
   }, []);
   const move = (a: Application, stage: StageName) => {
     if (stage === a.stage) return;
-    void change(a.jobId, { stage }).then(
-      (ok) =>
-        ok && say(`Moved to ${STAGE[stage]}`, () => void change(a.jobId, { stage: a.stage, appliedOn: a.appliedOn })),
-    );
+    // The question comes with the move and leaves with it, if the move is undone or can't be saved.
+    ask(a.jobId, stage === 'interview' ? (a.interviewOn ?? data.today) : null);
+    void change(a.jobId, { stage }).then((ok) => {
+      if (!ok) return ask(a.jobId, null);
+      say(`Moved to ${STAGE[stage]}`, () => {
+        ask(a.jobId, null);
+        void change(a.jobId, { stage: a.stage, appliedOn: a.appliedOn, interviewOn: a.interviewOn });
+      });
+    });
+  };
+  /** A screening call starts nothing, so there is nothing to save. */
+  const answer = (a: Application, on: string | null) => {
+    const was = asking[a.jobId];
+    ask(a.jobId, null);
+    document.querySelector<HTMLElement>(`[data-stage="${a.jobId}"]`)?.focus();
+    if (on) void change(a.jobId, { interviewOn: on }).then((ok) => ok || ask(a.jobId, was ?? on));
   };
   const drop = (a: Application) => {
     setOpen(null);
@@ -192,18 +228,23 @@ export function Applications({ first }: { first: Tracked }) {
               nextOn: a.nextOn,
               notes: a.notes,
               seenCount: a.seenCount,
+              interviewOn: a.interviewOn,
             }),
         ),
     );
   };
   // One steady object, so changing one application draws one row again and not four hundred.
-  const latest = useRef({ move, drop, change, say });
-  latest.current = { move, drop, change, say };
+  const latest = useRef({ move, drop, change, say, answer });
+  latest.current = { move, drop, change, say, answer };
   const [act] = useState<Act>(() => ({
     move: (a, s) => latest.current.move(a, s),
     drop: (a) => latest.current.drop(a),
     open: (id) => setOpen((was) => (was === id ? null : id)),
     post: setPost,
+    ask,
+    answer: (a, on) => latest.current.answer(a, on),
+    reply: (id) => setReply((was) => (was === id ? null : id)),
+    showReply,
     save: async (a, x) => {
       setOpen(null);
       if (await latest.current.change(a.jobId, x)) {
@@ -311,7 +352,7 @@ export function Applications({ first }: { first: Tracked }) {
                     {STAGE[s]} <span className="muted num">{here.length}</span>
                   </h2>
                   {here.map((a) => (
-                    <Ticket key={a.jobId} a={a} today={data.today} move={(x) => move(a, x)} post={() => setPost(a)} />
+                    <Ticket key={a.jobId} a={a} today={data.today} asking={asking[a.jobId]} act={act} />
                   ))}
                 </section>
               );
@@ -320,7 +361,18 @@ export function Applications({ first }: { first: Tracked }) {
         ) : (
           <ul className="apps" aria-label="Applications">
             {rows.map((a) => (
-              <Row key={a.jobId} a={a} today={data.today} open={open === a.jobId} drafts={drafts.current} act={act} />
+              <Row
+                key={a.jobId}
+                a={a}
+                today={data.today}
+                open={open === a.jobId}
+                asking={asking[a.jobId]}
+                reply={reply === a.jobId}
+                name={name}
+                drafts={drafts.current}
+                letters={letters.current}
+                act={act}
+              />
             ))}
           </ul>
         )}
@@ -334,19 +386,32 @@ interface Act {
   drop: (a: Application) => void;
   open: (id: number) => void;
   post: (a: Application) => void;
+  ask: (id: number, on: string | null) => void;
+  answer: (a: Application, on: string | null) => void;
+  reply: (id: number) => void;
+  showReply: (id: number) => void;
   save: (a: Application, x: Change) => void;
 }
 const Row = memo(function Row({
   a,
   today,
   open,
+  asking,
+  reply,
+  name,
   drafts,
+  letters,
   act,
 }: {
   a: Application;
   today: string;
   open: boolean;
+  /** The day in the question about their interview, while it waits for an answer. */
+  asking: string | undefined;
+  reply: boolean;
+  name: string;
   drafts: Map<number, Draft>;
+  letters: Map<number, string>;
   act: Act;
 }) {
   const t = tint(a.hue);
@@ -363,7 +428,13 @@ const Row = memo(function Row({
       </div>
       <div className="app-went">
         <Timeline a={a} today={today} />
+        {waiting(a) && <ReplyLine a={a} today={today} open={reply} toggle={() => act.reply(a.jobId)} />}
         <p className="app-links">
+          {a.stage === 'interview' && !a.interviewOn && asking === undefined && (
+            <button className="link" onClick={() => act.ask(a.jobId, today)}>
+              Add the interview day
+            </button>
+          )}
           {a.hasPost && (
             <button className="link" onClick={() => act.post(a)}>
               The post you applied to
@@ -387,21 +458,15 @@ const Row = memo(function Row({
           {open ? 'Close' : 'Details'}
         </button>
       </div>
+      {asking !== undefined && (
+        <AskInterview on={asking} set={(on) => act.ask(a.jobId, on)} answer={(on) => act.answer(a, on)} />
+      )}
+      {reply && waiting(a) && a.replyBy && <Reply a={a} today={today} name={name} letters={letters} />}
       {open && <Details a={a} drafts={drafts} save={(x) => act.save(a, x)} drop={() => act.drop(a)} />}
     </li>
   );
 });
-function Ticket({
-  a,
-  today,
-  move,
-  post,
-}: {
-  a: Application;
-  today: string;
-  move: (s: StageName) => void;
-  post: () => void;
-}) {
+function Ticket({ a, today, asking, act }: { a: Application; today: string; asking: string | undefined; act: Act }) {
   const t = tint(a.hue),
     next = comesNext(a, today),
     last = history(a).at(-1)!;
@@ -425,11 +490,19 @@ function Ticket({
           : `${STAGE[last.what]} ${day(last.on)}`}
       </p>
       {a.hasPost && (
-        <button className="link small" onClick={post}>
+        <button className="link small" onClick={() => act.post(a)}>
           The post you applied to
         </button>
       )}
-      <StagePick a={a} set={move} />
+      {overdue(a, today) && (
+        <button className="link small" onClick={() => act.showReply(a.jobId)}>
+          Over 45 days since your interview
+        </button>
+      )}
+      <StagePick a={a} set={(x) => act.move(a, x)} />
+      {asking !== undefined && (
+        <AskInterview on={asking} set={(on) => act.ask(a.jobId, on)} answer={(on) => act.answer(a, on)} />
+      )}
     </div>
   );
 }
@@ -439,6 +512,8 @@ interface Draft {
   nextOn: string;
   notes: string;
   seen: string;
+  /** Left out until they touch it, because the question in the row can set it while this is open. */
+  interviewOn?: string;
 }
 function Details({
   a,
@@ -477,6 +552,7 @@ function Details({
           nextOn: x.nextOn || null,
           notes: x.notes,
           seenCount: x.seen === '' ? null : Number(x.seen),
+          ...(x.interviewOn !== undefined && { interviewOn: x.interviewOn || null }),
         });
       }}
     >
@@ -492,6 +568,10 @@ function Details({
         <label className="field">
           Date applied
           <input type="date" value={x.appliedOn} onChange={put('appliedOn')} />
+        </label>
+        <label className="field">
+          Last interview, not a screening call
+          <input type="date" value={x.interviewOn ?? a.interviewOn ?? ''} onChange={put('interviewOn')} />
         </label>
         <label className="field">
           Applicants, if you saw a number

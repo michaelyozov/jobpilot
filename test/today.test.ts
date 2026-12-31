@@ -329,3 +329,17 @@ test('what comes next is a date someone gave, or clearly only a suggestion', () 
   assert.equal(next({})?.sure, false);
   assert.equal(next({ stage: 'closed', nextStep: 'Call' }), null);
 });
+test('45 days after an interview it is fair to ask, from the day after, and only while nothing is decided', () => {
+  const at = (more: Partial<Application>) =>
+      lines(facts({ applications: [app(1, { stage: 'interview', interviewOn: '2026-11-15', ...more })] })),
+    asks = [
+      'It’s been 46 days since your interview with Company 1. If you haven’t heard back, a polite question is fine.',
+    ];
+
+  assert.deepEqual(at({ replyBy: '2026-12-30' }), asks);
+  assert.deepEqual(at({ replyBy: TODAY }), [], 'day 45 itself is still theirs');
+  assert.deepEqual(at({ replyBy: null }), [], 'outside Ontario there is no date');
+  assert.deepEqual(at({ replyBy: '2026-12-30', stage: 'offer' }), []);
+  assert.deepEqual(at({ replyBy: '2026-12-30', stage: 'closed' }), []);
+  assert.deepEqual(at({ replyBy: '2026-12-30', nextOn: '2027-01-20' }), [], 'they have a plan already');
+});

@@ -192,6 +192,34 @@
   overflow-wrap: anywhere;
 }
 
+/* The question after a move to Interview, and the 45 days it can start */
+.ask-kind {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--s3);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+.ask-day {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--ink2);
+}
+.ask-day input {
+  width: auto;
+}
+.reply-line {
+  color: var(--ink2);
+}
+.reply-rule {
+  max-width: 68ch;
+}
+.reply-text {
+  min-height: 200px;
+  max-width: 68ch;
+}
+
 /* The post you applied to */
 .kept {
   width: min(760px, 100vw);
@@ -293,6 +321,13 @@
   }
   .app-links {
     gap: 0 var(--s5);
+  }
+  .ask-kind .button,
+  .ask-day input {
+    min-height: 44px;
+  }
+  .reply-line .link {
+    min-height: 40px;
   }
   .app-links > * {
     display: inline-flex;

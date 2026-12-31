@@ -156,6 +156,15 @@
   width: 40%;
 }
 
+/* What to learn next */
+.learn-next > * + * {
+  margin-top: var(--s5);
+}
+.learn-steps {
+  display: grid;
+  gap: var(--s4);
+}
+
 /* Questions, all of them or one at a time */
 .answers .ask {
   align-items: baseline;
