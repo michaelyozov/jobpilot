@@ -316,10 +316,7 @@
   font-size: var(--t3);
 }
 .pair {
-  padding-bottom: var(--s5);
-}
-.pair .leaf-note {
-  margin-bottom: calc(var(--s3) * -1);
+  padding-bottom: 20px;
 }
 .pair .big-words {
   font-size: var(--t4);

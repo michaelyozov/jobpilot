@@ -26,11 +26,12 @@ export default async function Front() {
           </h1>
           <div className="line">
             <Link className="button main-action big" href="/jobs">
-              {total > 1 ? `See ${total.toLocaleString('en-CA')} open jobs` : 'See open jobs'}
+              See open jobs
             </Link>
             <Link className="button big" href="/sign-in?new=1">
               Make an account
             </Link>
+            {total > 1 && <span className="muted">{total.toLocaleString('en-CA')} open in Canada right now</span>}
           </div>
         </section>
         {real && <Pitch job={real.job} pairs={real.pairs} />}
