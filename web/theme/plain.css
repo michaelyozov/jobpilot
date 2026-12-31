@@ -1,0 +1,31 @@
+/* Privacy, terms and the report policy: words on one page. */
+.plain-page {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 56px var(--s5) 96px;
+  font-size: 17px;
+  line-height: 1.6;
+}
+.plain-page h1 {
+  margin: var(--s2) 0 var(--s5);
+}
+.plain-page h2 {
+  margin: var(--s6) 0 var(--s2);
+}
+.plain-page ul {
+  display: grid;
+  gap: var(--s2);
+  padding-left: var(--s4);
+  list-style: disc;
+}
+.plain-draft {
+  font-size: var(--t2);
+  color: var(--ink2);
+}
+.plain-page nav {
+  display: flex;
+  gap: var(--s4);
+  margin-top: var(--s7);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
