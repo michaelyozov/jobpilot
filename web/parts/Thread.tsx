@@ -15,19 +15,21 @@ interface Bit {
 }
 type Point = [number, number];
 /** The lines of words inside an end, one bit per line of text, measured from the box. */
-function bits(el: Element, box: DOMRect): Bit[] {
-  const range = document.createRange();
-  range.selectNodeContents(el);
-  const all = [...range.getClientRects()],
-    out: Bit[] = [];
-  for (const r of all.length ? all : [...el.getClientRects()]) {
-    if (r.width < 1) continue;
-    const now = { l: r.left - box.left, r: r.right - box.left, y: Math.round(r.bottom - box.top) + 0.5 },
-      same = out.find((b) => Math.abs(b.y - now.y) < 6);
-    if (same) Object.assign(same, { l: Math.min(same.l, now.l), r: Math.max(same.r, now.r) });
-    else out.push(now);
-  }
-  return out;
+function bits(ends: Element[], box: DOMRect): Bit[] {
+  return ends.flatMap((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const all = [...range.getClientRects()],
+      out: Bit[] = [];
+    for (const r of all.length ? all : [...el.getClientRects()]) {
+      if (r.width < 1) continue;
+      const now = { l: r.left - box.left, r: r.right - box.left, y: Math.round(r.bottom - box.top) + 0.5 },
+        same = out.find((b) => Math.abs(b.y - now.y) < 6);
+      if (same) Object.assign(same, { l: Math.min(same.l, now.l), r: Math.max(same.r, now.r) });
+      else out.push(now);
+    }
+    return out;
+  });
 }
 /** A line through the points, with small round corners. */
 function path(points: Point[]): string {
@@ -45,7 +47,8 @@ function path(points: Point[]): string {
   }
   return d;
 }
-const find = (root: Element, id: string) => root.querySelector(`[data-end="${CSS.escape(id)}"]`);
+/** Usually one element. When the words are in two places, like "SQL" and "Python", both carry the same id. */
+const find = (root: Element, id: string) => [...root.querySelectorAll(`[data-end="${CSS.escape(id)}"]`)];
 
 /** Every line, measured from the real words, so none of them can come loose. */
 function draw(root: HTMLElement, links: Link[], lit: string | null | undefined): [d: string, name: string][] {
@@ -74,13 +77,15 @@ function draw(root: HTMLElement, links: Link[], lit: string | null | undefined):
   const strong = (l: Link) => lit != null && (l.from === lit || l.to === lit);
   // Strong ones first, so an end that two links share gets the strong underline.
   for (const link of [...links].sort((a, b) => Number(strong(b)) - Number(strong(a)))) {
-    const from = find(root, link.from),
-      to = find(root, link.to),
-      a = from ? bits(from, box) : [];
+    const starts = find(root, link.from),
+      ends = find(root, link.to),
+      from = starts.at(-1),
+      to = ends[0],
+      a = bits(starts, box);
     if (!from || !a.length) continue;
     const on = strong(link),
       name = `${link.state} ${on ? 'lit' : 'quiet'}`,
-      b = to ? bits(to, box) : [],
+      b = bits(ends, box),
       first = a[0]!,
       last = a.at(-1)!,
       end = b[0];
