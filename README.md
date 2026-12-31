@@ -121,17 +121,15 @@ Open **http://localhost:4400**. The first jobs take a moment to arrive, and deta
 ## How it works
 
 ```mermaid
-flowchart LR
-  A[Job lists and<br>employers' own feeds] --> B[Worker<br>checks every hour]
-  B --> C[Rules read the facts<br>and keep the sentence]
-  C --> D[(Database)]
-  D --> E[Website]
-  F[Your resume] --> G[You check<br>every line]
-  G --> D
-  D --> H[Claude writes<br>a draft]
+flowchart TD
+  A[Job lists and employers' own feeds] -->|checked every hour| B[Rules read the facts<br>and keep the sentence]
+  F[Your resume] -->|you check every line| D
+  B --> D[(Database)]
+  D --> E[Jobs with your match]
+  D --> H[Claude writes a draft]
   H --> I{Can each line<br>be backed up?}
-  I -- yes --> J[One page PDF]
-  I -- no --> K[Your own words,<br>or taken out]
+  I -->|yes| J[One page PDF]
+  I -->|no| K[Your own words,<br>or taken out]
   K --> J
 ```
 
