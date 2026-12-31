@@ -39,10 +39,10 @@ const FIRM = new Set<PartKind>([
 ]);
 /** Only sentences that could hold a limit are read closely. Everything else is skipped, which keeps 3,000 jobs quick. */
 const WORTH =
-  /year|graduat|co-?op|intern|degree|bachelor|master|ph\.?d|M\.?Sc|diploma|undergrad|citizen|resident|permit|sponsor|visa|legal|entitled|authori[sz]|eligib|clearance|reliability|controlled|licen[cs]e|permis|french|english|français|anglais|bilingu|fluen|language|mandarin|spanish|gpa|grade|average|standing|return|enrol|identif|indigenous|autochtone|premières nations|\bDEC\b|\bAEC\b|\bDEP\b|diplôm|année/i;
+  /year|graduat|co-?op|intern|degree|bachelor|master|ph\.?d|M\.?Sc|diploma|undergrad|citizen|resident|permit|sponsor|visa|legal|entitled|authori[sz]|eligib|clearance|reliability|controlled|licen[cs]e|permis|french|english|français|anglais|bilingu|fluen|language|mandarin|spanish|gpa|grade|average|standing|return|enrol|identif|indigenous|autochtone|premières nations|\bDEC\b|\bAEC\b|\bDEP\b|diplôm|année|transportation|vehicle/i;
 /** Outside the lists of requirements, a sentence only counts when it speaks about who can apply. */
 const ASKS =
-  /\b(?:must|required?|requires|requirements?|only|eligib\w*|need(?:s|ed)? to|minimum|at least|candidates?|applicants?|you(?:['’]re| are)|your|education:|qualifications?:|current(?:ly)? (?:enrol\w+|pursuing|studying|an?|in|at)|enrol\w*|pursuing|open to|looking for|seeking|suited for|legally|sponsor\w*|visas?|ability|able|valid|fluen\w+|proficien\w+|bilingu\w+|obligatoire|hiring|for an? (?:new|recent) graduate|job type|(?:position|role|job|program|internship) is for)\b|(?<!\p{L})(?:requise?|exigée?|connaissance|ma[îi]tris\p{L}*|communiqu\p{L}*|inscrite?|complété|en voie d['’]obtenir|type de poste|s['’]adresse|tu devras|vous devez)(?!\p{L})/iu;
+  /\b(?:must|required?|requires|requirements?|only|eligib\w*|need(?:s|ed)? to|minimum|at least|candidates?|applicants?|you(?:['’]re| are)|your|education:|qualifications?:|current(?:ly)? (?:enrol\w+|pursuing|studying|an?|in|at)|enrol\w*|pursuing|open to|looking for|seeking|suited for|legally|sponsor\w*|visas?|ability|able|valid|fluen\w+|proficien\w+|bilingu\w+|obligatoire|hiring|(?:co-?op|intern(?:ship)?) [-–|] (?:the )?\p{Lu}[\p{L} ]*|for an? (?:new|recent) graduate|job type|(?:position|role|job|program|internship) is for)\b|(?<!\p{L})(?:requise?|exigée?|connaissance|ma[îi]tris\p{L}*|communiqu\p{L}*|inscrite?|complété|en voie d['’]obtenir|type de poste|s['’]adresse|tu devras|vous devez)(?!\p{L})/iu;
 /** What the company says about itself, its other people, or how it treats everyone. */
 const ABOUT_THEM =
   /\b(?:equal opportunity|regardless|without regard|discriminat\w+|accommodat\w+|our (?:team|company|clients|customers|employees|interns|researchers|engineers)|we (?:offer|provide|value|believe)|you(?:['’]ll| will) (?:work|join|learn|receive|gain|collaborate|be working|partner|support)|mentor\w*|founded|benefits|pathway|opportunity to|working with|alongside|if you)\b/i;
@@ -173,6 +173,9 @@ function judge(job: Job, rules: Rule[], me: Me, resume: boolean): Verdict {
   }
   const term = terms.length ? termAnswer(terms, me) : null;
   if (term && inPost(job, job.facts.term!.quote)) add('dates', list(terms), term, exact(job.facts.term!.quote));
+  // Old posts stay up. Someone who hasn't said when they are free still has to know.
+  else if (terms.length && inPost(job, job.facts.term!.quote) && terms.every((t) => seasonOf(t) + 4 <= me.now))
+    add('dates', `${list(terms)}, which is over`, 'ask', exact(job.facts.term!.quote));
   if (months.length && me.setup.months.length && inPost(job, job.facts.length!.quote)) {
     const quote = exact(job.facts.length!.quote);
     add('length', job.facts.length!.value, lengthFit(me.setup, months, OR_MORE.test(quote)).answer, quote);
@@ -203,11 +206,16 @@ function judge(job: Job, rules: Rule[], me: Me, resume: boolean): Verdict {
     reasons,
   };
 }
-const fieldName = (name: string) => (name.startsWith('if ') ? name : `a degree in ${name}`);
+const fieldName = (name: string) => (/^(?:if|a) /.test(name) ? name : `a degree in ${name}`);
 const areasAt = remember(5_000, (locations: string[]) => locations.join('\n'), areasOf);
 const AT_WORK =
   /\b(?:locat\w+|based|offices?|on-?\s?site|in[- ]person|hybrid|remote\w*|relocat\w+|commut\w+|work(?:ing)? (?:from|in|at|out of)|reside|live in|lieu|bureaux?)\b/i;
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** Where the company sits, next to words that are about this job. */
+const OFFICES =
+    /\bheadquartered\b|\bfounded (?:in|and)\b|\bwe have (?:\w+ )?offices\b|\b(?:with|and) (?:\w+ )?offices (?:in|across|around)\b/i,
+  THIS_JOB =
+    /\blocation\s*:|\b(?:this|the) (?:role|position|job|internship)\b|\b(?:students?|interns?) (?:for|at|in)\b/i;
 /** The sentence that says where the job is. The list of jobs has a place too, but that isn't something to quote. */
 const placeSentence = remember(
   6_000,
@@ -218,7 +226,12 @@ const placeSentence = remember(
       ),
       found: { quote: string; cities: string[]; work: boolean }[] = [];
     if (!names.length) return [];
+    // The list only says "Canada". A line like "Location: Vancouver, BC" says more.
+    const wide = names.every((n) => /^(?:canada|remote)$/.test(n));
     for (const s of [job.title.replace(/\s+/g, ' ').trim(), ...sentences(job.description)]) {
+      if (OFFICES.test(s) && !THIS_JOB.test(s)) continue;
+      if (wide && /^\W*(?:job |work |primary )?location\s*:/i.test(s) && placesNamed(s).length)
+        return [{ quote: quoteOf(s, 0), cities: placesNamed(s) }];
       const low = plain(s),
         name = names.find((n) => low.includes(n));
       if (!name) continue;

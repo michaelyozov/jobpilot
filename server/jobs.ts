@@ -100,10 +100,22 @@ export function listed(
   return { answer: reasons.some((r) => r.answer === 'no') ? 'cannot' : 'check', reasons };
 }
 /** A post nobody has read can still rule a person out by its title, but it can never say yes. */
-function verdict(l: Line, v: Viewer): Verdict | null {
+export function verdict<L extends Pick<Line, 'detail' | 'facts'>>(
+  l: L,
+  v: { take: ((l: L) => Verdict) | null },
+): Verdict | null {
   const said = v.take?.(l) ?? null;
-  return said?.answer === 'can' && l.detail !== 'read' ? { answer: 'check', reasons: [] } : said;
+  if (said?.answer !== 'can') return said;
+  if (l.detail !== 'read') return { answer: 'check', reasons: [] };
+  return l.facts.requirements.length ? said : { answer: 'check', reasons: [NO_LIST] };
 }
+/** Finding nothing isn't the same as nothing being asked. Like "Listed as", the quote is Workterm's own words. */
+const NO_LIST: Reason = {
+  kind: 'level',
+  name: 'what they ask for',
+  answer: 'ask',
+  quote: 'Workterm found no list of requirements it could read in this post.',
+};
 function card(l: Line, v: Viewer, unsure: string[] = []): CardOut {
   const t = v.match && tally(v.match(l.facts.requirements));
   return {

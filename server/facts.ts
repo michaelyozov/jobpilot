@@ -329,7 +329,9 @@ const ASKS =
 const STUDY =
   /\b(degree(?! of)|diploma|bachelor['’]?s?|undergraduate|master['’]?s?|ph\.?d|enrol+(?:ed|ment)|post-?\s?secondary|university|college|pursuing|student(?! organi| satellite| club| team| group| leader| life))\b/i;
 const REQUIRED =
-  /\b(requirements?|qualifications?|you(?:'ll| will)? (?:have|need|bring|are)|you(?:’ll|'re|’re)?(?: have| need| bring)|must[- ]haves?|what (?:we(?:’re|'re| are)? (?:looking|need)|you)|looking for|who you are|skills?|experience|eligib|about you|your background|bring to|need to succeed|candidates?|education|experience)\b/i;
+    /\b(requirements?|qualifications?|you(?:'ll| will)? (?:have|need|bring|are)|you(?:’ll|'re|’re)?(?: have| need| bring)|must[- ]haves?|what (?:we(?:’re|'re| are)? (?:looking|need)|you)|looking for|who you are|skills?|experience|eligib|about you|your background|bring to|need to succeed|candidates?|education|experience|ideal (?:intern|student)|ask that you)\b/i,
+  /** A heading that a site turned into one more bullet. */
+  STRAY = /^(?:who you are|about you|what you(?:['’]ll)? (?:bring|need)|requirements|qualifications):?$/i;
 const NICE = /\b(nice[- ]to[- ]haves?|preferred|assets?|bonus|plus(?:es)?|desirable|desired|good to have|extra)\b/i;
 const OTHER =
   /\b(responsibilit|what you(?:’ll|'ll| will)? (?:do|be doing|learn|get|gain)|you will do|duties|day[- ]to[- ]day|benefits?|perks|we offer|offer you|why (?:join|work|you)|about (?:us|the (?:team|company|role))|how to apply|compensation|equal|accommodat|our (?:values|culture)|your impact|(?:about|in) (?:the|this) role|role overview|assignments|opportunity|next steps?)\b/i;
@@ -341,10 +343,17 @@ const BACKGROUND =
 const BONUS =
     /\b(?:is|are|would be|considered) (?:an? )?(?:strong |definite |big |great )?(?:asset|plus|bonus|preferred|nice to have)|\bpreferred\b|\(asset\)|\bnice to have\b/i,
   NEEDED = /(?<!\bnot )\b(?:required|mandatory|must)\b/i;
+/** Who the job is for, said outside of any list. */
+const OWN =
+    /^\W*(?:education\s*:(?=.*\b(?:enrol\w*|pursuing|degree|program|diploma)\b)|you(?: are|['’]re) (?:currently |presently )?enrolled\b|your (?:program|degree|major) is in\b)/i,
+  /** Being in a program, or getting a clearance, is needed even under "Desired education". */
+  FIRMLY =
+    /^\W*(?:must\b|(?:currently |presently )?enrolled\b|working towards?\b|able to obtain\b[^.;]*\bclearance\b)/i;
 /** What the post asks for, one entry per line, in its own words. */
 export function requirementsIn(description: string): Requirement[] {
   const out: Requirement[] = [];
-  let mode: 'must' | 'nice' | null = null;
+  let mode: 'must' | 'nice' | null = null,
+    school = false;
   const add = (raw: string, must: boolean) => {
     const text = raw.replace(/\s+/g, ' ').trim();
     const skills = skillsIn(text);
@@ -353,6 +362,7 @@ export function requirementsIn(description: string): Requirement[] {
     if (text.length < (skills.length ? 1 : 8) || text.length > 420 || out.some((r) => r.text === text)) return;
     const study =
       BACKGROUND.test(text) ||
+      OWN.test(text) ||
       (STUDY.test(text) &&
         /\b(degree(?! of)|diploma|bachelor|enrol|pursuing (?!an? (?:\w+ )?(?:career|role|job))|student(?! organi| satellite| club| team| group| leader| life)|program(?!ming)|graduat|master['’]?s|ph\.?d|studying)/i.test(
           text,
@@ -368,7 +378,8 @@ export function requirementsIn(description: string): Requirement[] {
       any: /\bor\b|such as|e\.g\.|\blike\b|for example|one of|similar|and\/or|including/i.test(text),
     });
   };
-  for (const b of blocks(description)) {
+  // Some sites put the dot on one line and its words on the next.
+  for (const b of blocks(description.replace(/^[ \t]*[•·][ \t]*\n\s*/gm, '• '))) {
     if (b.kind === 'heading') {
       mode = NICE.test(b.text)
         ? 'nice'
@@ -377,10 +388,13 @@ export function requirementsIn(description: string): Requirement[] {
           : REQUIRED.test(b.text)
             ? 'must'
             : null;
+      school = mode === 'nice' && /\beducation\b/i.test(b.text);
       continue;
     }
     if (b.kind === 'list') {
-      if (mode) for (const i of b.items) add(i, mode === 'must');
+      for (const i of b.items)
+        if (STRAY.test(i.trim())) mode = 'must';
+        else if (mode) add(i, mode === 'must' || (school && FIRMLY.test(i)));
       continue;
     }
     // A short line on its own is a heading, even when the site didn't mark it as one.
@@ -413,8 +427,9 @@ export function requirementsIn(description: string): Requirement[] {
             : null;
       continue;
     }
-    if (mode)
-      for (const s of b.text.split('\n').flatMap((l) => l.split(/(?<=[.!?])\s+(?=\p{Lu})/u)))
+    for (const s of b.text.split('\n').flatMap((l) => l.split(/(?<=[.!?])\s+(?=\p{Lu})/u)))
+      if (OWN.test(s)) add(s, true);
+      else if (mode)
         if (skillsIn(s).length || (STUDY.test(s) && /pursuing|enrol|degree|diploma/i.test(s))) add(s, mode === 'must');
   }
   return out.slice(0, 40);

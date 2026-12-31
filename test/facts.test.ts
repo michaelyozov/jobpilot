@@ -282,3 +282,15 @@ test('a line with one bonus in it can still ask for something', () => {
   assert.equal(must('Experience with SQL is an asset.'), false);
   assert.equal(must('Third year standing preferred'), false);
 });
+test('a list is found when each bullet sits on its own line, or its heading is worded another way', () => {
+  const texts = (d: string) =>
+    readFacts({ title: 'Intern', locations: [], description: d }).requirements.map((r) => r.text);
+  const lines = ['Enrolled in a computer science degree', 'Strong writing skills'];
+  const bullets = lines.map((l) => `• ${l}`).join('\n');
+  assert.deepEqual(texts(`## WHAT YOU WILL BRING TO US:\n\n•\n${lines.join('\n\n•\n')}`), lines);
+  assert.deepEqual(texts(`## WHAT MAKES YOU AN IDEAL INTERN?\n\n${bullets}`), lines);
+  assert.deepEqual(texts(`On your resume, we ask that you demonstrate the following:\n\n${bullets}`), lines);
+  assert.deepEqual(texts(`## What You’ll Do\n\n• Draw maps\n• Who You Are\n${bullets}`), lines);
+  // What someone will do is still not asked of them.
+  assert.deepEqual(texts('## RESPONSIBILITIES:\n\n•\nDraw maps in Python\n\n•\nTalk to people'), []);
+});
