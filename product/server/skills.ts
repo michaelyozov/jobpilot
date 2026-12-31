@@ -97,8 +97,26 @@ export const SKILLS: Skill[] = LIST.flatMap(([group, all]) =>
     };
   }),
 );
+/** Money, not drawing software: "$25 CAD", "CAD $53" and "20-30 CAD/hr". */
+const DOLLARS = /\bCAD\s?\$|\$\s?[\d.,]+k?\s?CAD\b|\d\s?CAD\b|\bCAD\s?(?=\d)|\bCAD\s?(?=\/|per\b)/g;
+const noMoney = (text: string) => (text.includes('CAD') ? text.replace(DOLLARS, (m) => ' '.repeat(m.length)) : text);
 /** The words "R&D" and "C-suite" aren't languages, and "excel in school" isn't software. */
 export function skillsIn(text: string): string[] {
-  return SKILLS.filter((s) => s.test.some((t) => t.test(text))).map((s) => s.name);
+  const t = noMoney(text);
+  return SKILLS.filter((s) => s.test.some((re) => re.test(t))).map((s) => s.name);
+}
+/** The same skills with every place they are named. A name inside a longer one doesn't count twice. */
+export function skillsAt(text: string): { name: string; at: number; end: number }[] {
+  const t = noMoney(text),
+    all = SKILLS.flatMap((s) =>
+      s.test.flatMap((re) =>
+        [...t.matchAll(new RegExp(re.source, `g${re.flags}`))].map((m) => ({
+          name: s.name,
+          at: m.index,
+          end: m.index + m[0].length,
+        })),
+      ),
+    ).sort((a, b) => a.at - b.at || b.end - a.end);
+  return all.filter((x, i) => !all.slice(0, i).some((y) => y.end >= x.end));
 }
 export const skillGroup = (name: string): string => SKILLS.find((s) => s.name === name)?.group ?? 'Other';
