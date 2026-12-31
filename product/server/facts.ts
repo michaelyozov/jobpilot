@@ -189,12 +189,14 @@ const DOCS: [string, RegExp][] = [
 const ASKS =
   /\b(submit|attach|include|upload|provide|send|along with|must (?:have|be accompanied)|(?:required|following) (?:documents?|materials)|application (?:package|must|should)|apply with|with your)\b/i;
 const STUDY =
-  /\b(degree|diploma|bachelor'?s?|undergraduate|master'?s?|ph\.?d|enrol+ed|post-secondary|university|college|pursuing|student)\b/i;
+  /\b(degree(?! of)|diploma|bachelor['’]?s?|undergraduate|master['’]?s?|ph\.?d|enrol+(?:ed|ment)|post-?\s?secondary|university|college|pursuing|student(?! organi| satellite| club| team| group| leader| life))\b/i;
 const REQUIRED =
   /\b(requirements?|qualifications?|you(?:'ll| will)? (?:have|need|bring|are)|you(?:’ll|'re|’re)?(?: have| need| bring)|must[- ]haves?|what (?:we(?:’re|'re| are)? (?:looking|need)|you)|looking for|who you are|skills?|experience|eligib|about you|your background|bring to|need to succeed|candidates?|education|experience)\b/i;
 const NICE = /\b(nice[- ]to[- ]haves?|preferred|assets?|bonus|plus(?:es)?|desirable|desired|good to have|extra)\b/i;
 const OTHER =
   /\b(responsibilit|what you(?:’ll|'ll| will)? (?:do|be doing|learn|get|gain)|you will do|duties|day[- ]to[- ]day|benefits?|perks|we offer|offer you|why (?:join|work|you)|about (?:us|the (?:team|company|role))|how to apply|compensation|equal|accommodat|our (?:values|culture)|your impact|(?:about|in) (?:the|this) role|role overview|assignments|opportunity|next steps?)\b/i;
+const PROSE =
+  /^(?:you(?:['’]ll| will) (?!have|need|bring|be\b)|we(?:['’]re| are| have|['’]ve| offer| provide)\b|this data\b|our \w+ (?:is|are|has|have)\b)/i;
 /** What the post asks for, one entry per line, in its own words. */
 export function requirementsIn(description: string): Requirement[] {
   const out: Requirement[] = [];
@@ -202,10 +204,14 @@ export function requirementsIn(description: string): Requirement[] {
   const add = (raw: string, must: boolean) => {
     const text = raw.replace(/\s+/g, ' ').trim();
     const skills = skillsIn(text);
+    // Pay, and what the company does or promises, ask for nothing.
+    if (payIn([text]) || (PROSE.test(text) && !/\byou(?:['’]ll| will)? (?:have|need|bring|are)\b/i.test(text))) return;
     if (text.length < (skills.length ? 1 : 8) || text.length > 420 || out.some((r) => r.text === text)) return;
     const study =
       STUDY.test(text) &&
-      /\b(degree|diploma|bachelor|enrol|pursuing|student|program|graduat|master|ph\.?d|studying)/i.test(text);
+      /\b(degree(?! of)|diploma|bachelor|enrol|pursuing (?!an? (?:\w+ )?(?:career|role|job))|student(?! organi| satellite| club| team| group| leader| life)|program(?!ming)|graduat|master['’]?s|ph\.?d|studying)/i.test(
+        text,
+      );
     out.push({
       text,
       must:
