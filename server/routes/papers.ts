@@ -1,3 +1,4 @@
+import { swapTest } from '../swap.ts';
 import type { Context } from 'hono';
 import { createRoute, z } from '@hono/zod-openapi';
 import type { Job as CoreJob } from '../../src/core/types.ts';
@@ -47,7 +48,13 @@ const ResumeOut = z.object({
       .object({ draft: DraftShape, profile: Profile, cut: z.number().int(), warnings: Warn, updatedAt: z.string() })
       .nullable(),
   }),
-  LetterOut = z.object({ work: Doing, letter: LetterShape.nullable() });
+  Swap = z.object({
+    text: z.string(),
+    /** It would still work with another company's name in it. */
+    anyone: z.boolean(),
+    because: z.array(z.string()),
+  }),
+  LetterOut = z.object({ work: Doing, letter: LetterShape.nullable(), swap: z.array(Swap) });
 const Ok = z.object({ ok: z.literal(true) }),
   start = {
     202: json(Ok),
@@ -108,6 +115,22 @@ export const paperRoutes = ({ db, desk, now }: Parts) => {
         ),
       )
     )[0];
+  /** Each sentence of a letter, and whether it could go to any company. */
+  const swap = async (id: number, letter: Letter) => {
+    const [job] = await db.q<{ company: string; title: string; description: string }>(
+      'SELECT company, title, description FROM jobs WHERE id = $1',
+      [id],
+    );
+    const others = await db.q<{ description: string }>(
+      "SELECT description FROM jobs WHERE company <> $1 AND description <> '' ORDER BY id DESC LIMIT 80",
+      [job!.company],
+    );
+    return swapTest(
+      letter.paragraphs.flatMap((p) => p.split(/(?<=[.!?])\s+/)).filter(Boolean),
+      job!,
+      others.map((o) => o.description),
+    );
+  };
   /** Writing something for a job also saves the job, so it can be found again. */
   const keep = (
     person: string,
@@ -274,8 +297,9 @@ export const paperRoutes = ({ db, desk, now }: Parts) => {
         const p = c.var.person;
         if (!p) return c.json(SIGN_IN, 401);
         const { id } = c.req.valid('param');
+        const letter = (await letterOf(p.id, id))?.letter ?? null;
         return c.json(
-          { work: await doing(p.id, 'letter', id), letter: (await letterOf(p.id, id))?.letter ?? null },
+          { work: await doing(p.id, 'letter', id), letter, swap: letter ? await swap(id, letter) : [] },
           200,
         );
       },

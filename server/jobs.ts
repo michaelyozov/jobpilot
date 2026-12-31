@@ -3,6 +3,8 @@ import type { Requirement } from './facts.ts';
 import type { Profile } from '../src/resume/profile.ts';
 import { daysSince } from './days.ts';
 import { compete } from './competition.ts';
+import type { OpenJob } from './learn.ts';
+import { says } from './ontario.ts';
 import type { Db } from './db.ts';
 import type { Facts } from './facts.ts';
 import { taker } from './eligible.ts';
@@ -210,6 +212,27 @@ export async function countFresh(db: Db, person: string, f: Asked, since: Date, 
   const v = await viewer(db, person, now);
   return rows.filter((l) => verdict(l, v)?.answer !== 'cannot').length;
 }
+/** Open jobs this person can take, with the skills each still needs. This feeds learnNext(). */
+export async function almost(db: Db, v: Viewer): Promise<OpenJob[]> {
+  const { match } = v;
+  if (!match) return [];
+  const rows = await db.q<Line>(
+    `SELECT ${CARD} FROM jobs j JOIN companies c ON c.id = j.company_id WHERE j.closed_at IS NULL`,
+  );
+  return rows
+    .filter((l) => verdict(l, v)?.answer !== 'cannot')
+    .map((l) => ({
+      id: l.id,
+      missing: [
+        ...new Set(
+          match(l.facts.requirements)
+            .filter((r) => r.must && r.state !== 'have')
+            .flatMap((r) => r.missing.filter((s) => r.skills.includes(s))),
+        ),
+      ],
+    }))
+    .filter((x) => x.missing.length > 0);
+}
 export async function listJobs(
   db: Db,
   f: Query,
@@ -280,6 +303,7 @@ export async function getJob(db: Db, id: number, v: Viewer, now: Date): Promise<
     url: l.url,
     post: blocks(l.description),
     detail: l.detail,
+    says: says(l),
     firstSeen: l.first_seen,
     closedAt: l.closed_at,
     facts,

@@ -102,4 +102,13 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON searches TO person;
 -- A job taken off the list waits an hour before it's really gone, so undo can bring back its notes, post and timeline.
 ALTER TABLE applications ADD COLUMN removed_at timestamptz;
 `,
+  `
+-- The last real interview. In Ontario many employers then have 45 days to say if a decision was made.
+ALTER TABLE applications ADD COLUMN interview_on date;
+-- Someone said a post looks wrong. It doesn't record who, and it stays after the job closes.
+CREATE TABLE reports (
+  id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY, job_id int REFERENCES jobs ON DELETE SET NULL, title text NOT NULL, company text NOT NULL, url text NOT NULL,
+  why text NOT NULL, note text NOT NULL, at timestamptz NOT NULL, handled_at timestamptz, outcome text NOT NULL DEFAULT ''
+);
+`,
 ];

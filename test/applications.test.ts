@@ -64,6 +64,8 @@ const app = (jobId: number, x: Partial<Application>): Application => ({
   seenCount: null,
   hasResume: false,
   hasLetter: false,
+  interviewOn: null,
+  replyBy: null,
   hasPost: false,
   timeline: [],
   savedAt: '2026-12-01',

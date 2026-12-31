@@ -1,6 +1,6 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { body, json, problem, router, SIGN_IN, type Parts } from '../http.ts';
-import { today } from '../days.ts';
+import { later, today } from '../days.ts';
 import { Block, Stage } from '../schemas.ts';
 import { blocks } from '../../src/core/blocks.ts';
 import type { Q } from '../db.ts';
@@ -15,6 +15,8 @@ const Change = z
     nextOn: real,
     notes: z.string().max(5000),
     seenCount: z.number().int().min(0).max(1_000_000).nullable(),
+    /** The last real interview, not a first screening call. */
+    interviewOn: real,
   })
   .partial();
 const Application = z
@@ -33,6 +35,9 @@ const Application = z
     nextOn: z.string().nullable(),
     notes: z.string(),
     seenCount: z.number().int().nullable(),
+    interviewOn: z.string().nullable(),
+    /** 45 days after the last interview, for jobs in Ontario only. Many employers there have to answer by then. */
+    replyBy: z.string().nullable(),
     hasResume: z.boolean(),
     hasLetter: z.boolean(),
     /** The post was kept on the day they applied. */
@@ -56,6 +61,8 @@ interface Line {
   next_on: string | null;
   notes: string;
   seen_count: number | null;
+  interview_on: string | null;
+  areas: string[];
   r: boolean;
   l: boolean;
   k: boolean;
@@ -68,6 +75,8 @@ const clear = (q: Q, now: Date, job: number | null = null) =>
     new Date(now.getTime() - 3_600_000),
     job,
   ]);
+/** O. Reg. 476/24, section 5. */
+const REPLY_DAYS = 45;
 const WENT = ['applied', 'test', 'interview', 'offer'];
 /** Write down one thing that happened. Pressing undo soon after takes it back, so the timeline shows what is true. */
 async function happened(q: Q, person: string, job: number, at: Date, was: string | null, stage: string): Promise<void> {
@@ -105,7 +114,7 @@ export const applicationRoutes = ({ db, now }: Parts) =>
         const rows = await db.as(p.id, async (q) => {
           await clear(q, now());
           return q<Line>(
-            `SELECT a.*, j.title, j.company, c.logo, c.hue, j.locations, j.deadline, j.closed_at, EXISTS (SELECT FROM resumes r WHERE r.job_id = a.job_id) AS r, EXISTS (SELECT FROM letters l WHERE l.job_id = a.job_id) AS l, EXISTS (SELECT FROM kept_posts k WHERE k.job_id = a.job_id) AS k, (SELECT json_agg(json_build_object('at', e.at, 'what', e.what, 'detail', e.detail) ORDER BY e.at, e.id) FROM events e WHERE e.job_id = a.job_id) AS timeline FROM applications a JOIN jobs j ON j.id = a.job_id JOIN companies c ON c.id = j.company_id WHERE a.removed_at IS NULL ORDER BY a.created_at DESC, a.job_id`,
+            `SELECT a.*, j.title, j.company, c.logo, c.hue, j.areas, j.locations, j.deadline, j.closed_at, EXISTS (SELECT FROM resumes r WHERE r.job_id = a.job_id) AS r, EXISTS (SELECT FROM letters l WHERE l.job_id = a.job_id) AS l, EXISTS (SELECT FROM kept_posts k WHERE k.job_id = a.job_id) AS k, (SELECT json_agg(json_build_object('at', e.at, 'what', e.what, 'detail', e.detail) ORDER BY e.at, e.id) FROM events e WHERE e.job_id = a.job_id) AS timeline FROM applications a JOIN jobs j ON j.id = a.job_id JOIN companies c ON c.id = j.company_id WHERE a.removed_at IS NULL ORDER BY a.created_at DESC, a.job_id`,
           );
         });
         return c.json(
@@ -126,6 +135,8 @@ export const applicationRoutes = ({ db, now }: Parts) =>
               nextOn: a.next_on,
               notes: a.notes,
               seenCount: a.seen_count,
+              interviewOn: a.interview_on,
+              replyBy: a.interview_on && a.areas.includes('Ontario') ? later(a.interview_on, REPLY_DAYS) : null,
               hasResume: a.r,
               hasLetter: a.l,
               hasPost: a.k,
@@ -174,6 +185,7 @@ export const applicationRoutes = ({ db, now }: Parts) =>
             next_on: x.nextOn,
             notes: x.notes,
             seen_count: x.seenCount,
+            interview_on: x.interviewOn,
           }).filter(([, v]) => v !== undefined);
           await q(
             `UPDATE applications SET ${[...set.map(([k], i) => `${k} = $${i + 3}`), 'updated_at = $2'].join(', ')} WHERE job_id = $1`,

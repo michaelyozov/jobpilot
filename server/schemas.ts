@@ -98,6 +98,14 @@ export const Job = Card.extend({
   }),
   asks: z.number().int(),
   rows: z.array(MatchRow).nullable(),
+  /** What an Ontario post says about pay, AI and the opening. Null when it isn't fair to say. */
+  says: z
+    .object({
+      pay: z.object({ quote: z.string() }).nullable(),
+      ai: z.object({ used: z.boolean(), quote: z.string() }).nullable(),
+      vacancy: z.object({ open: z.boolean(), quote: z.string() }).nullable(),
+    })
+    .nullable(),
   sources: z.array(z.object({ name: z.string(), credit: z.string().nullable() })),
   changes: z.array(
     z.object({ at: z.string(), what: z.string(), was: z.string().nullable(), now: z.string().nullable() }),

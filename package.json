@@ -11,7 +11,8 @@
     "pretest": "npm run build --silent",
     "pictures": "node design/pictures.ts",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "learn": "node --test 'test/learn/*.test.ts'"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
