@@ -37,7 +37,14 @@ const MIGRATIONS = [`
   ALTER TABLE jobs ADD COLUMN checked_at INTEGER;
   ALTER TABLE jobs ADD COLUMN closes_at INTEGER;
   CREATE TABLE logos (domain TEXT PRIMARY KEY, found INTEGER NOT NULL, checked_at INTEGER NOT NULL) STRICT;
+`, `
+  CREATE TABLE sightings (job_id INTEGER NOT NULL REFERENCES jobs(id), scope TEXT NOT NULL, misses INTEGER NOT NULL DEFAULT 0, missed_at INTEGER, PRIMARY KEY (job_id, scope)) STRICT, WITHOUT ROWID;
+  INSERT INTO sightings (job_id, scope) SELECT id, CASE source WHEN 'simplify' THEN 'simplify:' || kind WHEN 'coawp' THEN 'coawp' ELSE source || ':' || company END
+    FROM jobs WHERE source IN ('simplify','coawp','greenhouse','lever','ashby');
 `];
+/** Shown on jobs JobPilot closed because their lists dropped them. A job closed for another reason has other words. */
+export const UNLISTED = 'No longer listed. It was missing the last two times JobPilot looked.';
+const MISSES = 2, APART = 30 * 60_000, OPEN = `('discovered','described','scored','tailored','ready','needs_description','failed')`;
 /** What the list needs, without descriptions or whole resumes. */
 export interface Row { id: number; company: string; title: string; url: string; source: string; locations: string[]; kind: Job['kind']; lengths: number[]; postedAt: number | null; status: JobStatus; statusReason: string | null;
   score: number | null; estimate: number | null; appliedAt: number | null; kept: boolean; checkedAt: number | null; closesAt: number | null; described: boolean; resumeAt: number | null; working: 'describe' | 'score' | 'tailor' | null }
@@ -68,6 +75,21 @@ export class Store {
     try { const r = fn(); this.db.exec('COMMIT'); return r; } catch (e) { this.db.exec('ROLLBACK'); throw e; }
   }
 
+  /**
+   * Record one complete look at one list. Returns the jobs that have now been missing from every list they were on
+   * for two looks in a row. Looks within half an hour count as one, because the site may send the same copy twice.
+   */
+  sighted(scope: string, ids: Iterable<number>): { gone: number[]; back: number[] } {
+    const t = this.now(), here = JSON.stringify([...ids]);
+    const back = this.db.prepare(`SELECT id FROM jobs WHERE status='closed' AND status_reason=? AND id IN (SELECT value FROM json_each(?))`).all(UNLISTED, here) as Raw[];
+    this.db.prepare(`INSERT INTO sightings (job_id, scope) SELECT value, ? FROM json_each(?) WHERE true ON CONFLICT DO UPDATE SET misses=0, missed_at=NULL WHERE misses>0`).run(scope, here);
+    const missed = this.db.prepare(`UPDATE sightings SET misses=misses+1, missed_at=? WHERE scope=? AND (missed_at IS NULL OR missed_at<=?) AND job_id NOT IN (SELECT value FROM json_each(?)) RETURNING job_id, misses`).all(t, scope, t - APART, here) as Raw[];
+    // Only the look that reaches two closes a job, so one he brings back himself stays open.
+    return { back: back.map((r) => r.id), gone: missed.filter((m) => m.misses === MISSES && this.unlisted(m.job_id) && this.db.prepare(`SELECT 1 FROM jobs WHERE id=? AND status IN ${OPEN}`).get(m.job_id)).map((m) => m.job_id) };
+  }
+  /** Every list this job was on has dropped it. */
+  unlisted(id: number): boolean { return !!(this.db.prepare('SELECT min(misses)>=? AS gone FROM sightings WHERE job_id=?').get(MISSES, id) as Raw).gone; }
+
   /** Insert a posting, or refresh one already seen. Never resets progress on it. */
   upsertJob(l: Listing, key = jobKey(l.url)): { id: number; isNew: boolean } {
     const t = this.now(), lengths = l.lengths?.length ? l.lengths : lengthsIn(l.title);
@@ -87,6 +109,7 @@ export class Store {
     return { id, isNew: true };
   }
 
+  idOf(key: string): number | undefined { return (this.db.prepare('SELECT id FROM jobs WHERE key=?').get(key) as Raw | undefined)?.id; }
   job(id: number): Job | undefined {
     const r = this.db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as Raw | undefined;
     return r && toJob(r);

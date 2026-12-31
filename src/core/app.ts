@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { HttpClient, ListingSource, SearchConfig } from './types.ts';
-import { Store } from './db.ts';
+import { Store, UNLISTED } from './db.ts';
 import { Permanent, Worker } from './worker.ts';
 import { describeHandler, scan, type ScanResult } from './discovery.ts';
 import { WORK_LENGTHS } from './lengths.ts';
@@ -56,7 +56,7 @@ export function checkSettings(v: any): Settings {
 /** Names a resume line by the facts behind it, so it survives reordering. */
 export const lineKey = (sources: string[]): string => sources.join('+');
 export interface EmailStatus { address: string; at: number | null; jobs: number; updates: number; error: string | null }
-const DAY = 86_400_000;
+const HOUR = 3_600_000;
 const sameJob = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 export class App {
@@ -80,7 +80,7 @@ export class App {
 
   scan(): Promise<ScanResult> {
     if (!this.profile) throw new Error('Add your resume before scanning');
-    return this.#scanning ??= scan(this.store, this.#http, this.#sources, this.settings.search).finally(() => { this.#scanning = null; this.tick(); });
+    return this.#scanning ??= scan(this.store, this.#http, this.#sources, this.settings.search, (id) => this.restart(id)).finally(() => { this.#scanning = null; this.tick(); });
   }
 
   /** Save settings and re-sort existing jobs under the new rules, leaving anything the user acted on alone. */
@@ -90,7 +90,7 @@ export class App {
     for (const j of this.store.jobs()) {
       const v = matchListing(j, s.search);
       if (!v.ok && ['discovered', 'described', 'scored', 'needs_description', 'failed'].includes(j.status)) this.store.setStatus(j.id, 'filtered', v.reason);
-      else if (v.ok && j.status === 'filtered') this.restart(j.id);
+      else if (v.ok && j.status === 'filtered') { if (this.store.unlisted(j.id)) this.store.setStatus(j.id, 'closed', UNLISTED); else this.restart(j.id); }
     }
   }
 
@@ -171,7 +171,7 @@ export class App {
     return this.#estimate();
   }
 
-  /** Regular work while the app is open: reminders, email every 30 minutes, one scan a day. */
+  /** Regular work while the app is open: reminders, email every 30 minutes, new jobs every hour. */
   tick(): void {
     const now = this.store.now(), e = this.email, last = this.store.get<{ at: number }>('lastScan');
     if (this.profile && this.store.db.prepare(`SELECT 1 FROM jobs WHERE status='needs_description' AND estimate IS NULL LIMIT 1`).get()) this.store.enqueue('estimate', 'guess', null, true);
@@ -179,7 +179,7 @@ export class App {
     if (this.profile) this.pickForTailoring();
     for (const r of this.tracker.takeDue()) this.#notify(`${r.company}: ${r.text}`);
     if (e && !this.checkingEmail && now - (e.at ?? 0) > 30 * 60_000) void this.checkEmail();
-    if (last && this.profile && !this.scanning && now - last.at > DAY) this.scan().catch(() => {});
+    if (last && this.profile && !this.scanning && now - last.at > HOUR) this.scan().catch(() => {});
   }
 
   /** Put a job back at the furthest step its saved data supports. */

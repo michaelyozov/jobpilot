@@ -19,6 +19,8 @@ export interface Listing {
   postedAt: number | null;
   /** Present when the listing source already includes the full text. */
   description?: string;
+  /** Which list this came from, when one source reads several. Each is checked for missing jobs by itself. */
+  scope?: string;
 }
 
 export interface JobDetail { description: string; title?: string }
@@ -51,7 +53,8 @@ export interface SearchConfig {
 
 export interface HttpClient {
   text(url: string, init?: { accept?: string }): Promise<string>;
-  json<T = unknown>(url: string): Promise<T>;
+  /** `keep` remembers the answer, and asks the site whether it changed before downloading it again. */
+  json<T = unknown>(url: string, keep?: boolean): Promise<T>;
 }
 
 export interface ListingSource { id: string; list(http: HttpClient, config: SearchConfig, report?: (problem: string) => void): AsyncIterable<Listing> }

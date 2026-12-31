@@ -26,7 +26,7 @@ export const boards: ListingSource = {
   async *list(http, config, report): AsyncIterable<Listing> {
     for (const ref of config.boards) {
       try {
-        yield* await readBoard(http, ref);
+        for (const l of await readBoard(http, ref)) yield { ...l, scope: `${ref.provider}:${ref.board}` };
       } catch (e) {
         const problem = `Couldn’t read the job page for “${ref.board}” on ${SITE[ref.provider]}. ${plain(e instanceof Error ? e.message : String(e))} Check the link under Me, More choices.`;
         if (!report) throw new Error(problem);

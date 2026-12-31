@@ -27,6 +27,6 @@ export const coawp: ListingSource = {
   id: 'coawp',
   async *list(http, config) {
     if (config.kinds.length && !config.kinds.includes('internship')) return;
-    yield* parseCoawp(await http.json(URL_));
+    yield* parseCoawp(await http.json(URL_, true));
   },
 };

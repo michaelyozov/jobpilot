@@ -23,7 +23,7 @@ export const simplify: ListingSource = {
   async *list(http, config) {
     for (const l of LISTS) {
       if (config.kinds.length && !config.kinds.includes(l.kind)) continue;
-      yield* parseSimplify(await http.json<Row[]>(l.url), l.kind);
+      for (const x of parseSimplify(await http.json<Row[]>(l.url, true), l.kind)) yield { ...x, scope: `simplify:${l.kind}` };
     }
   },
 };

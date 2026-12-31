@@ -73,6 +73,8 @@ interface Lane { tail: Promise<unknown>; nextAt: number; cooldownUntil: number; 
 export class PoliteHttp implements HttpClient {
   #lanes = new Map<string, Lane>();
   #cache = new Map<string, { at: number; got: Got }>();
+  /** Whole job lists, with the tag that says which version they are. */
+  #kept = new Map<string, { tag: string; got: Got }>();
   #fetch; #now; #sleep; #random; #check;
 
   constructor(o: PoliteOptions = {}) {
@@ -83,24 +85,24 @@ export class PoliteHttp implements HttpClient {
     this.#check = o.checkAddress ?? assertPublic;
   }
 
-  async json<T>(url: string): Promise<T> {
-    return JSON.parse(await this.text(url, { accept: 'application/json' })) as T;
+  async json<T>(url: string, keep = false): Promise<T> {
+    return JSON.parse((await this.#queue(url, 'application/json', MAX_BYTES, keep)).body.toString('utf8')) as T;
   }
 
   async text(url: string, init: { accept?: string } = {}): Promise<string> { return (await this.#queue(url, init.accept ?? 'text/html', MAX_BYTES)).body.toString('utf8'); }
   /** Raw bytes with a size limit, and the address they finally came from. */
   bytes(url: string, max: number): Promise<Got> { return this.#queue(url, '*/*', max); }
 
-  #queue(url: string, accept: string, max: number): Promise<Got> {
+  #queue(url: string, accept: string, max: number, keep = false): Promise<Got> {
     const provider = providerFor(url);
     let lane = this.#lanes.get(provider);
     if (!lane) this.#lanes.set(provider, lane = { tail: Promise.resolve(), nextAt: 0, cooldownUntil: 0, strikes: 0, interval: MIN_INTERVAL[provider] ?? DEFAULT_INTERVAL });
-    const run = lane.tail.then(() => this.#request(provider, lane, url, accept, max));
+    const run = lane.tail.then(() => this.#request(provider, lane, url, accept, max, keep));
     lane.tail = run.catch(() => {});
     return run;
   }
 
-  async #request(provider: string, lane: Lane, url: string, accept: string, max: number): Promise<Got> {
+  async #request(provider: string, lane: Lane, url: string, accept: string, max: number, keep: boolean): Promise<Got> {
     const cacheKey = `${accept} ${url}`;
     const hit = this.#cache.get(cacheKey);
     if (hit && this.#now() - hit.at < CACHE_TTL) return hit.got;
@@ -109,12 +111,12 @@ export class PoliteHttp implements HttpClient {
     if (wait > 0) await this.#sleep(wait);
 
     try {
-      let current = new URL(url);
+      let current = new URL(url); const kept = keep ? this.#kept.get(url) : undefined;
       for (let hop = 0; hop < 6; hop++) {
         if (NEVER.test(current.hostname)) throw new BlockedAddress('This site does not allow automated reading');
         await this.#check(current);
         const res = await this.#fetch(current, {
-          headers: { accept, 'user-agent': 'JobPilot/0.1 (personal job search tool)' },
+          headers: { accept, 'user-agent': 'JobPilot/0.1 (personal job search tool)', ...(kept && { 'if-none-match': kept.tag }) },
           redirect: 'manual', signal: AbortSignal.timeout(45_000),
         });
         const location = res.headers.get('location');
@@ -132,8 +134,10 @@ export class PoliteHttp implements HttpClient {
           lane.cooldownUntil = this.#now() + Math.max(this.#backoff(lane.strikes), retryAfter(res.headers.get('retry-after'), this.#now()));
           throw new RetryLater(provider, lane.cooldownUntil);
         }
-        if (!res.ok) { await res.body?.cancel(); throw new HttpError(res.status, url); }
-        const got = { body: await readLimited(res, max), url: current.href };
+        const same = res.status === 304 && kept;
+        if (!res.ok && !same) { await res.body?.cancel(); throw new HttpError(res.status, url); }
+        const got = same ? kept.got : { body: await readLimited(res, max), url: current.href }, tag = res.headers.get('etag');
+        if (keep && tag && !same) this.#kept.set(url, { tag, got });
         lane.strikes = 0;
         lane.interval = Math.max(lane.interval * 0.98, MIN_INTERVAL[provider] ?? DEFAULT_INTERVAL);
         this.#cache.set(cacheKey, { at: this.#now(), got });

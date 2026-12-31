@@ -1,5 +1,5 @@
 import type { HttpClient, JobStatus, Listing, ListingSource, SearchConfig } from './types.ts';
-import type { Store, Task } from './db.ts';
+import { UNLISTED, type Store, type Task } from './db.ts';
 import { BlockedAddress, HttpError, HumanOnly, providerFor } from './http.ts';
 import { lengthsIn } from './lengths.ts';
 import { jobKey, matchListing, postingId } from './matching.ts';
@@ -10,17 +10,18 @@ export interface ScanResult { seen: number; matched: number; added: number; erro
 
 const LISTS: Record<string, string> = { simplify: 'SimplifyJobs', coawp: 'coawp.com' };
 
-export async function scan(store: Store, http: HttpClient, sources: ListingSource[], config: SearchConfig): Promise<ScanResult> {
+export async function scan(store: Store, http: HttpClient, sources: ListingSource[], config: SearchConfig, reopen = (id: number) => store.setStatus(id, store.job(id)!.description ? 'described' : 'discovered')): Promise<ScanResult> {
   // Links to the same posting differ between sources, so match on the platform's own ID first.
   const known = new Map(store.jobs().flatMap((j) => { const id = URL.canParse(j.url) ? postingId(j.url) : null; return id ? [[id, j.key] as const] : []; }));
   const out: ScanResult = { seen: 0, matched: 0, added: 0, errors: [] };
   for (const s of sources) {
-    const found: Listing[] = [];
+    const found: Listing[] = [], listed = new Map<string, string[]>(); let complete = false;
     try {
       for await (const l of s.list(http, config, (problem) => out.errors.push(problem))) {
-        out.seen++;
+        out.seen++; const scope = l.scope ?? s.id; if (!listed.has(scope)) listed.set(scope, []); listed.get(scope)!.push(l.url);
         if (matchListing(l.lengths?.length ? l : { ...l, lengths: lengthsIn(l.title) }, config).ok) found.push(l);
       }
+      complete = true;
     } catch (e) { out.errors.push(`Couldn’t read the ${LISTS[s.id] ?? s.id} job list. ${plain(e instanceof Error ? e.message : String(e))} Jobs you already have are fine.`); }
     // Saved even after a failure, so a source that breaks halfway keeps what it already gave us.
     out.matched += found.length;
@@ -33,6 +34,16 @@ export async function scan(store: Store, http: HttpClient, sources: ListingSourc
         out.added++;
         if (l.description) { store.setStatus(id, 'described'); store.enqueue('score', 'model', id); }
         else store.enqueue('describe', `web:${providerFor(l.url)}`, id);
+      }
+      // Only a list read to its end can say a job is missing. An empty one is more likely broken than out of jobs, so it says nothing.
+      if (complete) for (const [scope, urls] of listed) {
+        const ids = urls.flatMap((u) => {
+          // One broken link in a list of thousands must not lose the rest.
+          try { const posting = postingId(u), id = store.idOf((posting && known.get(posting)) || jobKey(u)); return id ? [id] : []; } catch { return []; }
+        });
+        const { gone, back } = store.sighted(scope, new Set(ids));
+        for (const id of gone) store.setStatus(id, 'closed', UNLISTED);
+        for (const id of back) if (matchListing(store.job(id)!, config).ok) reopen(id);
       }
     });
   }

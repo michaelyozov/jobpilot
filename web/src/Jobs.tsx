@@ -96,7 +96,7 @@ function Nothing({ ui, scanning, any, clear, elsewhere }: { elsewhere: { label: 
   if (ui.view === 'kept') return <Special title="Nothing kept yet"><p>Press <kbd>K</kbd> on a job to keep it for later.</p></Special>;
   if (ui.view === 'skipped') return <Special title="Nothing skipped yet"><p>Jobs you skip wait here, in case you change your mind.</p></Special>;
   if (scanning) return <Special title="Looking for jobs"><p>The first ones show up in about a minute.</p><Bar label="Looking for jobs" /></Special>;
-  return any ? <Special title="You’re through the pile"><p>No new jobs right now. JobPilot looks again once a day while it’s open.</p></Special> : <Special title="No jobs found yet"><p>Nothing fits what you’re looking for. Under Me, try more places or any length.</p></Special>;
+  return any ? <Special title="You’re through the pile"><p>No new jobs right now. JobPilot looks again every hour while it’s open.</p></Special> : <Special title="No jobs found yet"><p>Nothing fits what you’re looking for. Under Me, try more places or any length.</p></Special>;
 }
 
 type Does = Record<'skip' | 'keep' | 'restore' | 'applied', (j: JobRow) => void>;
