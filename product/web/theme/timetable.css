@@ -1,0 +1,17 @@
+/* Timetable: ruled lines, square corners, condensed type. Dense, and time runs down one side. */
+@font-face { font-family: Plex; src: url(../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: Plex; src: url(../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2) format('woff2'); font-weight: 600 700; font-display: swap; }
+@font-face { font-family: 'Plex Condensed'; src: url(../../node_modules/@fontsource/ibm-plex-sans-condensed/files/ibm-plex-sans-condensed-latin-600-normal.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
+[data-design='timetable'] {
+  --font: Plex, system-ui, sans-serif; --font-title: 'Plex Condensed', system-ui, sans-serif;
+  --t1: 12px; --t2: 13px; --t3: 14px; --t4: 17px; --t5: 21px; --t6: 34px; --t7: 56px; --bold: 600; --title-gap: -0.005em;
+  --page: light-dark(#ffffff, #0f1113); --surface: light-dark(#ffffff, #0f1113); --sunken: light-dark(#f1f2f3, #1c1f22); --line: light-dark(#c9cdd1, #3a3f45);
+  --ink: light-dark(#0c0e10, #f3f4f5); --ink2: light-dark(#43494f, #b6bcc2); --ink3: light-dark(#5f666d, #969da4);
+  --accent: light-dark(#a8261c, #ff9b8c); --accent-ink: light-dark(#ffffff, #38100b); --accent-soft: light-dark(#fae9e7, #40201c);
+  --ok: light-dark(#1c6b3a, #7ecf9b); --part: light-dark(#3d5f8c, #9dbce6); --alert: light-dark(#a8261c, #ff9b8c); --alert-soft: light-dark(#fae9e7, #40201c);
+  --r1: 0px; --r2: 0px; --r3: 0px; --round: 0px; --row: 50px; --list: 520px; --logo: 26px; --lift: none; --tint-c: 0.05;
+}
+[data-design='timetable'] :is(.list, .detail) { border: 0; border-top: 3px solid var(--ink); }
+[data-design='timetable'] .main { gap: var(--s6); }
+[data-design='timetable'] .row + .row { border-top: 1px solid var(--line); }
+[data-design='timetable'] .row { margin: 0; }

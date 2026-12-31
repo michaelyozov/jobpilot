@@ -1,0 +1,12 @@
+/* Evening: large friendly headlines, generous space, a deep plum. Calm, and shows fewer jobs at once. */
+@font-face { font-family: Bricolage; src: url(../../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2) format('woff2'); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: Figtree; src: url(../../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2) format('woff2'); font-weight: 300 900; font-display: swap; }
+[data-design='evening'] {
+  --font: Figtree, system-ui, sans-serif; --font-title: Bricolage, system-ui, sans-serif;
+  --t1: 13px; --t2: 14px; --t3: 16px; --t4: 18px; --t5: 24px; --t6: 38px; --t7: 60px; --bold: 650; --title-gap: -0.025em;
+  --page: light-dark(#f6f3f5, #171215); --surface: light-dark(#ffffff, #211a1e); --sunken: light-dark(#f4eff2, #2c2328); --line: light-dark(#e8dfe4, #3e3238);
+  --ink: light-dark(#231820, #f6eef2); --ink2: light-dark(#5e4d57, #c6b5be); --ink3: light-dark(#75626d, #a8959f);
+  --accent: light-dark(#7a2553, #f0a3c8); --accent-ink: light-dark(#ffffff, #3d0f28); --accent-soft: light-dark(#f7e6ee, #45202f);
+  --ok: light-dark(#25694a, #86d2ab); --part: light-dark(#4a5c94, #aebdf0); --alert: light-dark(#ad3a1f, #f2957d); --alert-soft: light-dark(#fbeae5, #40231b);
+  --r1: 10px; --r2: 16px; --r3: 26px; --round: 999px; --row: 82px; --list: 450px; --logo: 48px; --lift: 0 2px 30px light-dark(#4a1d3510, #0005); --tint-c: 0.04;
+}
