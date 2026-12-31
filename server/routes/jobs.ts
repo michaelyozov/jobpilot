@@ -1,9 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRoute, z } from '@hono/zod-openapi';
-import { getJob, listJobs, nobody, viewer } from '../jobs.ts';
+import { countJobs, getJob, listJobs, nobody, viewer } from '../jobs.ts';
 import { json, LOGO, problem, router, type Parts } from '../http.ts';
-import { Card, Job, JobQuery } from '../schemas.ts';
+import { Card, Counts, Filters, Job, JobQuery } from '../schemas.ts';
 
 export const Id = z.object({
   id: z.coerce
@@ -29,6 +29,20 @@ export const jobRoutes = ({ db, logos, now }: Parts) =>
       async (c) =>
         c.json(
           await listJobs(db, c.req.valid('query'), c.var.person ? await viewer(db, c.var.person.id, now()) : nobody),
+          200,
+        ),
+    )
+    .openapi(
+      createRoute({
+        method: 'get',
+        path: '/counts',
+        summary: 'How many open jobs say each thing, for the filters',
+        request: { query: Filters },
+        responses: { 200: json(Counts), 400: problem('A filter is not valid') },
+      }),
+      async (c) =>
+        c.json(
+          await countJobs(db, c.req.valid('query'), c.var.person ? await viewer(db, c.var.person.id, now()) : nobody),
           200,
         ),
     )

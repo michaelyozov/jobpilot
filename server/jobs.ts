@@ -10,7 +10,7 @@ import { forOrder, matcher, tally, type Row } from './match.ts';
 import { lengthFit } from './parts.ts';
 import { NOTHING_SAID, type Reason, type Setup, type Verdict } from './setup.ts';
 import type { z } from '@hono/zod-openapi';
-import type { Card, Job, JobQuery, Stage } from './schemas.ts';
+import type { Card, Counts, Filters, Job, JobQuery, Stage } from './schemas.ts';
 import { SKILLS } from './skills.ts';
 
 type CardOut = z.infer<typeof Card>;
@@ -134,14 +134,13 @@ function words(text: string): { skill: string | null; ts: string } {
   // "C++" and "R" as plain words would match everything that starts with that letter.
   return { skill, ts: skill && parts.some((w) => w.length === 1) ? '' : parts.map((w) => `${w}:*`).join(' & ') };
 }
-export async function listJobs(
-  db: Db,
-  f: Query,
-  v: Viewer,
-): Promise<{ jobs: CardOut[]; total: number; checkedAt: string | null }> {
+type Asked = z.infer<typeof Filters>;
+/** The filters as conditions for the database. A job that doesn't say still fits, except for pay. */
+function asked(f: Asked, without?: keyof Asked) {
   const where = ['j.closed_at IS NULL'],
     p: unknown[] = [],
-    arg = (x: unknown) => `$${p.push(x)}`;
+    arg = (x: unknown) => `$${p.push(x)}`,
+    on = <K extends keyof Asked>(k: K) => (k === without ? undefined : f[k]);
   if (f.q?.trim()) {
     const w = words(f.q),
       any = [];
@@ -149,25 +148,82 @@ export async function listJobs(
     if (w.skill) any.push(`j.skills @> ARRAY[${arg(w.skill)}]::text[]`);
     where.push(any.length ? `(${any.join(' OR ')})` : 'false');
   }
-  if (f.place) where.push(`j.areas && ARRAY[${arg(f.place)}, ${arg(`?${f.place}`)}]::text[]`);
-  if (f.term) where.push(`(j.term IS NULL OR j.term LIKE '%' || ${arg(f.term)} || '%')`);
-  if (f.months) {
-    const [lo, hi] = block(f.months);
-    where.push(
-      `(j.months = '{}' OR EXISTS (SELECT FROM unnest(j.months) m WHERE m BETWEEN ${arg(lo)} AND ${arg(hi)}))`,
+  const { place, term, months, work } = {
+    place: on('place'),
+    term: on('term'),
+    months: on('months'),
+    work: on('work'),
+  };
+  if (place?.length) where.push(`j.areas && ${arg(place.flatMap((a) => [a, `?${a}`]))}::text[]`);
+  if (term?.length) where.push(`(j.term IS NULL OR ${TERMS} && ${arg(term)}::text[])`);
+  if (months?.length) where.push(`(j.months = '{}' OR ${lengths(months, arg)})`);
+  if (work?.length) where.push(`(j.work IS NULL OR j.work = ANY(${arg(work)}::text[]))`);
+  if (on('pay')) where.push('j.paid');
+  return { where, p, arg };
+}
+const TERMS = "string_to_array(j.term, ', ')";
+const lengths = (months: number[], arg: (x: unknown) => string) =>
+  `EXISTS (SELECT FROM unnest(j.months) m WHERE ${months
+    .map((n) => `m BETWEEN ${block(n).map(arg).join(' AND ')}`)
+    .join(' OR ')})`;
+/** How many jobs say each thing. Each filter is counted with all the others on, so no choice is a dead end. */
+export async function countJobs(db: Db, f: Asked, v: Viewer): Promise<z.infer<typeof Counts>> {
+  // Whether a job can be taken is worked out per person, so it's done once here and not in the database.
+  const mine = v.take
+    ? (await db.q<Line>(`SELECT ${CARD} FROM jobs j JOIN companies c ON c.id = j.company_id WHERE j.closed_at IS NULL`))
+        .filter((l) => verdict(l, v)?.answer !== 'cannot')
+        .map((l) => l.id)
+    : null;
+  const count = async (k: keyof Asked, name: string, more = '') => {
+    const { where, p, arg } = asked(f, k);
+    if (mine && (f.take || k === 'take')) where.push(`j.id = ANY(${arg(mine)}::int[])`);
+    const rows = await db.q<{ name: string; n: number }>(
+      `SELECT ${name} AS name, count(DISTINCT j.id)::int AS n FROM jobs j ${more} WHERE ${where.join(' AND ')} GROUP BY 1`,
+      p,
     );
-  }
-  if (f.work) where.push(`(j.work IS NULL OR j.work = ${arg(f.work)})`);
-  if (f.pay) where.push('j.paid');
+    return Object.fromEntries(rows.filter((r) => r.name && !r.name.startsWith('?')).map((r) => [r.name, r.n]));
+  };
+  const [place, term, months, work, pay, take] = [
+    await count('place', 'a', 'CROSS JOIN unnest(j.areas) a'),
+    await count('term', 't', `CROSS JOIN unnest(${TERMS}) t`),
+    await count(
+      'months',
+      'b.n::text',
+      'CROSS JOIN (VALUES (4), (8), (12), (16)) b(n) JOIN LATERAL (SELECT 1 FROM unnest(j.months) m WHERE m BETWEEN greatest(1, b.n - 3) AND b.n LIMIT 1) x ON true',
+    ),
+    await count('work', 'j.work'),
+    await count('pay', "CASE WHEN j.paid THEN 'yes' END"),
+    mine && (await count('take', "'yes'")),
+  ];
+  return { place, term, months, work, pay: pay.yes ?? 0, take: take && (take.yes ?? 0) };
+}
+/** Open jobs that fit a kept search and were first seen after a moment. */
+export async function countFresh(db: Db, person: string, f: Asked, since: Date, now: Date): Promise<number> {
+  const { where, p, arg } = asked(f);
+  where.push(`j.first_seen > ${arg(since)}`);
+  const rows = await db.q<Line>(
+    `SELECT ${CARD} FROM jobs j JOIN companies c ON c.id = j.company_id WHERE ${where.join(' AND ')}`,
+    p,
+  );
+  if (!f.take || !rows.length) return rows.length;
+  const v = await viewer(db, person, now);
+  return rows.filter((l) => verdict(l, v)?.answer !== 'cannot').length;
+}
+export async function listJobs(
+  db: Db,
+  f: Query,
+  v: Viewer,
+): Promise<{ jobs: CardOut[]; total: number; checkedAt: string | null }> {
+  const { where, p, arg } = asked(f);
   const from = `FROM jobs j JOIN companies c ON c.id = j.company_id WHERE ${where.join(' AND ')}`,
     [n] = await db.q<{ n: number }>(`SELECT count(*)::int AS n ${from}`, p),
     [s] = await db.q<{ at: string | null }>('SELECT max(checked_at) AS at FROM sources');
   // Jobs that state what was asked for come before the ones that don't say.
   const sure = [
-    f.term && 'j.term IS NULL',
-    f.months && "j.months = '{}'",
-    f.work && 'j.work IS NULL',
-    f.place && `NOT j.areas @> ARRAY[${arg(f.place)}]::text[]`,
+    f.term?.length && 'j.term IS NULL',
+    f.months?.length && "j.months = '{}'",
+    f.work?.length && 'j.work IS NULL',
+    f.place?.length && `NOT j.areas && ${arg(f.place)}::text[]`,
   ]
     .filter(Boolean)
     .map((x) => `(${x})::int`)
@@ -179,10 +235,10 @@ export async function listJobs(
     order = `${sure ? `${sure}, ` : ''}${f.sort === 'closing' ? 'j.deadline ASC NULLS LAST,' : ''} coalesce(j.posted_at, j.first_seen) DESC, j.id DESC`;
   const unsure = (l: Line) =>
     [
-      f.place && !l.areas.includes(f.place) && 'place',
-      f.term && !l.term && 'term',
-      f.months && !l.months.length && 'length',
-      f.work && !l.work && 'work type',
+      f.place?.length && !f.place.some((a) => l.areas.includes(a)) && 'place',
+      f.term?.length && !l.term && 'term',
+      f.months?.length && !l.months.length && 'length',
+      f.work?.length && !l.work && 'work type',
     ].filter((x): x is string => !!x);
   const rows = await db.q<Line>(
     `SELECT ${CARD} ${from} ORDER BY ${order} ${whole ? '' : `LIMIT ${f.count} OFFSET ${f.from}`}`,

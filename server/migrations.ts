@@ -89,4 +89,13 @@ END LOOP; END $$;
 CREATE TABLE versions (id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY, job_id int NOT NULL REFERENCES jobs ON DELETE CASCADE, at timestamptz NOT NULL, title text NOT NULL, description text NOT NULL);
 CREATE INDEX versions_job ON versions (job_id, at);
 `,
+  `
+-- Searches a person kept, and when they last opened each, so new jobs can be counted.
+CREATE TABLE searches (
+  id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY, user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, name text NOT NULL, query text NOT NULL, seen_at timestamptz NOT NULL, UNIQUE (user_id, query)
+);
+ALTER TABLE searches ENABLE ROW LEVEL SECURITY;
+CREATE POLICY own ON searches TO person USING (user_id = nullif(current_setting('app.person', true), '')::uuid) WITH CHECK (user_id = nullif(current_setting('app.person', true), '')::uuid);
+GRANT SELECT, INSERT, UPDATE, DELETE ON searches TO person;
+`,
 ];

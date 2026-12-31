@@ -107,17 +107,58 @@ export const Job = Card.extend({
     reasons: z.array(z.object({ text: z.string(), more: z.boolean() })),
   }),
 }).openapi('Job');
-export const JobQuery = z.object({
+/** One or more choices, with commas between them. */
+const some = <T>(one: z.ZodType<T, string>) =>
+  z
+    .string()
+    .max(300)
+    .transform((s) => [
+      ...new Set(
+        s
+          .split(',')
+          .map((x) => x.trim())
+          .filter(Boolean),
+      ),
+    ])
+    .pipe(z.array(one).max(20))
+    .optional()
+    .openapi({ type: 'string', example: 'Hybrid,Remote' });
+/** What someone is looking for. Within one filter any choice will do, and every filter has to fit. */
+export const Filters = z.object({
   q: z.string().max(200).optional(),
-  sort: z.enum(['new', 'closing', 'match']).default('new'),
-  place: z.string().max(40).optional(),
-  term: z.string().max(20).optional(),
-  months: z.coerce.number().int().min(1).max(24).optional(),
-  work: z.enum(['Remote', 'Hybrid', 'In person']).optional(),
+  place: some(z.string().max(40)),
+  term: some(z.string().max(20)),
+  months: some(z.coerce.number<string>().int().min(1).max(24)),
+  work: some(z.enum(['Remote', 'Hybrid', 'In person'])),
   pay: z.enum(['yes']).optional(),
   /** Leave out jobs this person clearly can't take. One that needs checking always stays. */
   take: z.enum(['yes']).optional(),
+});
+export const JobQuery = Filters.extend({
+  sort: z.enum(['new', 'closing', 'match']).default('new'),
   from: z.coerce.number().int().min(0).default(0),
   count: z.coerce.number().int().min(1).max(100).default(50),
 });
 export const Me = z.object({ email: z.string(), hasProfile: z.boolean(), hasSetup: z.boolean() }).openapi('Me');
+/** How many jobs say each thing, with every other filter still on. */
+export const Counts = z
+  .object({
+    place: z.record(z.string(), z.number().int()),
+    term: z.record(z.string(), z.number().int()),
+    months: z.record(z.string(), z.number().int()),
+    work: z.record(z.string(), z.number().int()),
+    pay: z.number().int(),
+    /** Null until this person has told us something. */
+    take: z.number().int().nullable(),
+  })
+  .openapi('Counts');
+export const Search = z
+  .object({
+    id: z.number().int(),
+    name: z.string(),
+    /** The filters as they stand in the address, like "place=Ontario&work=Hybrid,Remote". */
+    query: z.string(),
+    /** Jobs that fit and were first seen since this search was last opened. */
+    fresh: z.number().int(),
+  })
+  .openapi('Search');

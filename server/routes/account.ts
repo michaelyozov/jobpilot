@@ -112,6 +112,7 @@ export const accountRoutes = ({ db }: Parts) => {
             'SELECT a.*, j.title, j.company, j.url FROM applications a JOIN jobs j ON j.id = a.job_id',
           ),
           setup: (await q('SELECT setup, updated_at FROM setups'))[0] ?? null,
+          searches: await q('SELECT name, query, seen_at FROM searches'),
           keptPosts: await q('SELECT job_id, title, company, description, kept_at FROM kept_posts'),
           timeline: await q('SELECT job_id, at, what, detail FROM events ORDER BY at, id'),
           usage: await q('SELECT day, kind, n FROM usage'),

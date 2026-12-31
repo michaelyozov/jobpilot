@@ -70,6 +70,7 @@ test('the database itself hides other people, even from a careless query', async
     letters: "INSERT INTO letters (user_id, job_id, letter, profile) VALUES ($1, 1, '{}', '{}')",
     applications: "INSERT INTO applications (user_id, job_id, stage) VALUES ($1, 1, 'saved')",
     usage: "INSERT INTO usage (user_id, day, kind, n) VALUES ($1, '2026-12-30', 'resume', 1)",
+    searches: "INSERT INTO searches (user_id, name, query, seen_at) VALUES ($1, 'x', '', now())",
     setups: "INSERT INTO setups (user_id, setup) VALUES ($1, '{}')",
     kept_posts:
       "INSERT INTO kept_posts (user_id, job_id, title, company, description, facts, kept_at) VALUES ($1, 1, '', '', '', '{}', now())",
@@ -97,7 +98,7 @@ test('the database itself hides other people, even from a careless query', async
   const personal = await db.q<{ t: string; on: boolean }>(
     "SELECT c.relname AS t, c.relrowsecurity AS on FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid WHERE a.attname = 'user_id' AND c.relkind = 'r' AND c.relname <> 'sessions'",
   );
-  assert.equal(personal.length, 9);
+  assert.equal(personal.length, 10);
   assert.ok(
     personal.every((p) => p.on),
     'every table with a person in it is locked',
