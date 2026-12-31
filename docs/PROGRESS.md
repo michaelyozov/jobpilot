@@ -98,7 +98,7 @@ Branch `next-level`, not pushed. The plan is `prompts/workterm-plan.md`. Stages 
 |---|---|
 | A: tests for a false "You have it" | Added, and seen failing: 6 of 7 |
 | A: the fix, and the rules for "Can I take this job?" | Being written |
-| A: 150 labeled lines and separate tests | Being written |
+| A: 150 labeled lines and separate tests | Added. Today's "You have it" is right 18 of 47 times on them. They were picked to be hard |
 | A: setup questions, verdict line, filter, kept posts, post history | Written, not finished. Not run in a browser yet |
 | B: three clickable tries | Done. Margin notes picked. Not built into the app yet |
 | C: Ontario study | Done, `docs/product/ONTARIO.md` |
