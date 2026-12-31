@@ -219,8 +219,8 @@ export function Applications({ first }: { first: Tracked }) {
           <div>
             <h1>Nothing here yet</h1>
             <p className="big-words">
-              Save a job or press “I applied”, and it shows up here. The post is kept too, because posts often disappear
-              before the interview.
+              Save a job or press “I applied”, and it shows up here. When you apply, Workterm keeps a copy of the post
+              if it can, because posts often disappear before the interview.
             </p>
             <div className="line gap-top">
               <Link className="button main-action" href="/jobs">
