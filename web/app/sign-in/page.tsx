@@ -8,7 +8,8 @@ import { NAME } from '../../lib/brand.ts';
 export const metadata: Metadata = { title: `Sign in · ${NAME}`, robots: { index: false } };
 export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string; new?: string }> }) {
   const { next, new: fresh } = await searchParams,
-    to = (next && inside(next)) || '/jobs';
-  if (await (await (await engine()).me.$get()).json()) redirect(to);
-  return <SignIn next={to} fresh={!!fresh || !!next} />;
+    to = next ? inside(next) : null;
+  if (await (await (await engine()).me.$get()).json()) redirect(to ?? '/today');
+  // Someone sent here from a job is likely new. Someone sent here from their own pages has an account.
+  return <SignIn next={to} fresh={!!fresh || /^\/(?:jobs|write)\b/.test(to ?? '')} />;
 }

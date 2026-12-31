@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { api, take } from '../lib/api.ts';
 import { Brand } from './Bar.tsx';
 
-export function SignIn({ next, fresh }: { next: string; fresh: boolean }) {
+/** `next` is where they were going. Someone new who wasn't going anywhere starts with their resume. */
+export function SignIn({ next, fresh }: { next: string | null; fresh: boolean }) {
   const [isNew, setNew] = useState(fresh),
     [email, setEmail] = useState(''),
     [password, setPassword] = useState('');
@@ -15,25 +16,20 @@ export function SignIn({ next, fresh }: { next: string; fresh: boolean }) {
         ? take(api.account.$post({ json: { email, password } }))
         : take(api.session.$post({ json: { email, password } })));
     },
-    onSuccess: () => location.assign(next),
+    onSuccess: () => location.assign(next ?? (isNew ? '/setup?new=1' : '/today')),
   });
   return (
     <main className="door">
       <Brand />
       <form
-        className="stack"
+        className="stack door-leaf"
         onSubmit={(e) => {
           e.preventDefault();
           go.mutate();
         }}
       >
         <h1>{isNew ? 'Make an account' : 'Sign in'}</h1>
-        {isNew && (
-          <p className="muted">
-            So your resume and applications are here next time. Only you can see them, and you can delete everything in
-            one step.
-          </p>
-        )}
+        {isNew && <p className="muted">Only you can see what you add, and you can delete it all in one step.</p>}
         <label className="field">
           Email
           <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -52,7 +48,7 @@ export function SignIn({ next, fresh }: { next: string; fresh: boolean }) {
         </label>
         {isNew && (
           <p id="rule" className="small muted">
-            At least 10 characters. A few random words work well.
+            10 characters or more. A few random words work well.
           </p>
         )}
         {go.isError && (
@@ -60,7 +56,7 @@ export function SignIn({ next, fresh }: { next: string; fresh: boolean }) {
             {go.error.message}
           </p>
         )}
-        <button className="button main-action" disabled={go.isPending || go.isSuccess}>
+        <button className="button big main-action" disabled={go.isPending || go.isSuccess}>
           {isNew ? 'Make my account' : 'Sign in'}
         </button>
         <p className="muted">

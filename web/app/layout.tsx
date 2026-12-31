@@ -6,6 +6,8 @@ import { DESIGN, DESIGNS, MODES, NAME } from '../lib/brand.ts';
 import '../theme/base.css';
 import '../theme/verdict.css';
 import '../theme/paper.css';
+import '../theme/today.css';
+import '../theme/track.css';
 import '../theme/daylight.css';
 import '../theme/timetable.css';
 import '../theme/evening.css';

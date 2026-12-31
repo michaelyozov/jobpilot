@@ -28,6 +28,12 @@ test('save, apply with undo, add a next step, use the board, remove with undo', 
   assert.deepEqual(await accessible(p), []);
   await p.reload();
   assert.equal(await p.getByLabel(/^Stage for/).inputValue(), 'interview');
+  const line = p.getByRole('list', { name: /^Timeline for/ }).getByRole('listitem');
+  assert.deepEqual(
+    (await line.allInnerTexts()).map((x) => x.split('\n')[0]),
+    ['Saved', 'Applied', 'Interview', 'Phone interview'],
+    'what happened in order, then what comes next, and no trace of the undone slip',
+  );
   await p.getByRole('button', { name: /^Details for/ }).click();
   await p.getByRole('button', { name: 'Take off my list' }).click();
   await p.getByText('Nothing here yet').waitFor();
@@ -37,4 +43,67 @@ test('save, apply with undo, add a next step, use the board, remove with undo', 
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(await accessible(p), []);
   assert.deepEqual(s.problems, []);
+});
+test('the post you applied to stays, even after the company changes it', async (t) => {
+  const s = await site(t),
+    p = await s.open();
+  await s.signUp(p, 'ana');
+  await p.goto(`${s.url}/jobs/1`);
+  await p.getByRole('button', { name: 'Save', exact: true }).click();
+  await p.goto(`${s.url}/applications`);
+  await p.getByLabel(/^Stage for/).waitFor();
+  assert.equal(await p.getByRole('button', { name: 'The post you applied to' }).count(), 0, 'saving keeps no copy');
+  await p.getByLabel(/^Stage for/).selectOption('applied');
+  const opener = p.getByRole('button', { name: 'The post you applied to' });
+  await opener.waitFor();
+  await s.db.q("UPDATE jobs SET description = 'Something else entirely', title = 'Another job' WHERE id = 1");
+
+  await opener.focus();
+  await p.keyboard.press('Enter');
+  const kept = p.getByRole('dialog');
+  await kept.getByText('We build robots that sort recycling.').waitFor();
+  assert.equal(await kept.getByRole('heading', { level: 2 }).innerText(), 'Robotics Software Co-op');
+  assert.deepEqual(await accessible(p), []);
+  await p.keyboard.press('Escape');
+
+  await kept.waitFor({ state: 'detached' });
+  assert.match((await p.evaluate(() => document.activeElement?.textContent)) ?? '', /The post you applied to/);
+  assert.deepEqual(s.problems, []);
+});
+test('a kept post that can’t load says so and can be tried again', async (t) => {
+  const s = await site(t),
+    p = await s.open();
+  await s.signUp(p, 'ana');
+  await p.request.put(`${s.url}/api/applications/1`, { data: { stage: 'applied' }, headers: { origin: s.url } });
+  await p.route('**/api/applications/1/post', (r) => r.fulfill({ status: 500, json: { problem: 'It broke.' } }));
+  await p.goto(`${s.url}/applications`);
+
+  await p.getByRole('button', { name: 'The post you applied to' }).click();
+  await p.getByText('It broke.').waitFor();
+  await p.unroute('**/api/applications/1/post');
+  await p.getByRole('button', { name: 'Try again' }).click();
+
+  await p.getByRole('dialog').getByText('We build robots that sort recycling.').waitFor();
+});
+test('a stage that can’t be saved goes back, and typed notes survive closing the details', async (t) => {
+  const s = await site(t),
+    p = await s.open();
+  await s.signUp(p, 'ana');
+  await p.request.put(`${s.url}/api/applications/1`, { data: { stage: 'saved' }, headers: { origin: s.url } });
+  await p.goto(`${s.url}/applications`);
+  await p.route('**/api/applications/1', (r) => r.fulfill({ status: 500, json: { problem: 'Not saved. Try again.' } }));
+
+  await p.getByLabel(/^Stage for/).selectOption('interview');
+  await p.getByText('Not saved. Try again.').waitFor();
+  assert.equal(await p.getByLabel(/^Stage for/).inputValue(), 'saved');
+  await p.getByRole('button', { name: /^Details for/ }).click();
+  await p.getByLabel('Notes').fill('Asked for Priya');
+  await p.getByRole('button', { name: /^Details for/ }).click();
+  await p.getByRole('button', { name: 'Board' }).click();
+  await p.getByRole('button', { name: 'List' }).click();
+  await p.getByRole('button', { name: /^Details for/ }).click();
+  assert.equal(await p.getByLabel('Notes').inputValue(), 'Asked for Priya');
+  await p.getByRole('button', { name: 'Save', exact: true }).click();
+  await p.getByText('Not saved. Try again.').waitFor();
+  assert.equal(await p.getByLabel('Notes').inputValue(), 'Asked for Priya', 'a failed save keeps them too');
 });

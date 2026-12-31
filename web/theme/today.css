@@ -1,0 +1,490 @@
+/* The desk: a sheet of paper for the words, and a margin for where they come from.
+   Used by Today, the first five minutes, the front page and settings. */
+.desk,
+.door,
+.kept {
+  /* These three belong in the design files. Until they are there, they are made from what is. */
+  --paper-edge: var(--edge, color-mix(in oklab, var(--line) 86%, var(--ink3)));
+  --thin: var(--rest, color-mix(in oklab, var(--line) 50%, var(--ink3)));
+  --own-font: var(--own, Charter, 'Bitstream Charter', 'Iowan Old Style', Georgia, serif);
+}
+.desk {
+  --gap: 64px;
+  --side: 320px;
+  --pad: 72px;
+  display: block;
+  max-width: 1184px;
+  margin: 0 auto;
+  padding: var(--s5) var(--s6) var(--s8);
+}
+/* The paper is drawn behind everything, so a thread can lie on it and still be under the words. */
+.leaf {
+  position: relative;
+  isolation: isolate;
+}
+.leaf::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(var(--gap) + var(--side)) 0 0;
+  background: var(--surface);
+  border: 1px solid var(--paper-edge);
+  border-radius: 2px;
+  box-shadow: 0 1px 0 var(--paper-edge);
+}
+.leaf-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--side);
+  column-gap: calc(var(--gap) + var(--pad));
+  align-items: start;
+  padding-left: var(--pad);
+}
+.leaf-note {
+  grid-column: 2;
+  min-width: 0;
+}
+.plain-leaf {
+  --gap: 0px;
+  --side: 0px;
+  max-width: 860px;
+  margin: 0 auto;
+}
+.letter-top h1 + .big-words {
+  margin-top: var(--s4);
+}
+.plain-leaf .leaf-row {
+  display: block;
+  padding-right: var(--pad);
+}
+
+/* Their words are always in the resume's type, wherever they turn up. The post's words never are. */
+.own-words {
+  font: 400 var(--t4)/1.42 var(--own-font);
+  overflow-wrap: anywhere;
+}
+.post-words {
+  overflow-wrap: anywhere;
+}
+.from {
+  margin-top: 3px;
+  font-size: var(--t2);
+  color: var(--ink2);
+}
+.big-words {
+  font-size: var(--t5);
+  line-height: 1.5;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+/* Today */
+.letter h1,
+.plain-leaf .letter-top h1 {
+  font-size: var(--t7);
+  letter-spacing: -0.03em;
+  line-height: 1.06;
+  margin-top: var(--s2);
+}
+.letter h1:focus {
+  outline: 0;
+}
+.letter-top {
+  padding-top: 56px;
+  padding-bottom: var(--s6);
+}
+.thing {
+  padding-bottom: var(--s6);
+}
+.thing-act {
+  grid-column: 1;
+  margin-top: var(--s4);
+}
+.thing .leaf-note {
+  grid-row: 1 / span 2;
+  padding-top: 4px;
+}
+.did {
+  color: var(--ink2);
+}
+.did a {
+  margin-left: var(--s2);
+}
+.letter-end {
+  padding-bottom: 56px;
+}
+.named {
+  margin-top: var(--s3);
+  display: grid;
+  gap: 2px;
+}
+.named a {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin: 0 calc(var(--s2) * -1);
+  padding: 6px var(--s2);
+  border-radius: 2px;
+  color: inherit;
+  text-decoration: none;
+}
+.named a:hover {
+  background: var(--tint, var(--sunken));
+}
+.named a > span:last-child {
+  display: grid;
+  min-width: 0;
+  line-height: 1.35;
+}
+.named a > span:last-child > span {
+  font-size: var(--t2);
+}
+.waiting {
+  min-height: 480px;
+  padding: 88px var(--pad);
+  display: grid;
+  gap: var(--s5);
+  align-content: start;
+}
+.waiting i {
+  height: 28px;
+  width: 52%;
+  background: var(--sunken);
+}
+.waiting i:first-of-type {
+  height: 48px;
+  width: 40%;
+}
+
+/* Questions, all of them or one at a time */
+.answers .ask {
+  align-items: baseline;
+  scroll-margin-top: calc(var(--bar) + var(--s4));
+  padding-bottom: var(--s6);
+}
+.answers .ask legend,
+.answers .ask .field {
+  font-size: var(--t4);
+  font-weight: var(--bold);
+  color: var(--ink);
+}
+.answers .ask .field > span {
+  margin-bottom: var(--s1);
+}
+.desk .short {
+  width: 240px;
+  max-width: 100%;
+}
+.why-asked {
+  color: var(--ink2);
+}
+.ask-end {
+  padding-bottom: 56px;
+}
+.desk .lead {
+  margin-top: var(--s3);
+}
+.first-run .leaf-row {
+  min-height: 440px;
+}
+.one-ask {
+  display: grid;
+  gap: var(--s4);
+  align-content: start;
+  padding: 56px 0;
+}
+.one-ask h1 {
+  margin-top: calc(var(--s3) * -1);
+}
+.one-ask .choice {
+  margin-top: var(--s3);
+}
+.one-ask .choice .button {
+  min-height: 46px;
+  padding: 0 var(--s5);
+}
+.one-ask .thumb {
+  margin-top: var(--s4);
+}
+.end-early {
+  margin-left: auto;
+  color: var(--ink2);
+}
+.offer {
+  display: grid;
+  gap: var(--s3);
+  justify-items: start;
+  font-size: var(--t4);
+}
+.known {
+  padding-top: 60px;
+  display: grid;
+  gap: var(--s3);
+}
+.known h2 {
+  font-size: var(--t3);
+  margin-top: var(--s3);
+}
+.known ul {
+  display: grid;
+  gap: var(--s2);
+}
+.known .own-words {
+  font-size: var(--t3);
+}
+.known .count {
+  font-size: var(--t4);
+}
+.known .count b {
+  font-size: var(--t6);
+  letter-spacing: -0.02em;
+}
+.told {
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+  text-decoration: underline dotted transparent 1px;
+  text-underline-offset: 4px;
+}
+.told {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  gap: var(--s2);
+  align-items: baseline;
+  width: 100%;
+}
+.told .muted {
+  font-size: var(--t2);
+}
+.told:hover {
+  text-decoration-color: var(--ink3);
+}
+
+/* Front page */
+.front-page {
+  --pad: 56px;
+  padding-top: var(--s7);
+}
+.pitch-say {
+  display: grid;
+  gap: var(--s5);
+  margin-bottom: var(--s7);
+}
+.pitch-say h1 {
+  font-size: calc(var(--t7) * 1.24);
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+.pitch-top {
+  align-items: end;
+  padding-top: var(--s6);
+}
+.pitch-job {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s4) var(--s3);
+  color: inherit;
+  text-decoration: none;
+}
+.pitch-job > span > span {
+  display: block;
+}
+.pitch-company {
+  font-weight: 600;
+  color: var(--tint-ink, var(--ink));
+}
+.pitch-job > b {
+  grid-column: 1 / -1;
+  font: var(--bold) var(--t6) / 1.18 var(--font-title);
+  letter-spacing: var(--title-gap);
+  overflow-wrap: anywhere;
+}
+.pitch-job:hover > b {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+}
+.pitch-sam .own-words {
+  display: block;
+  font-size: var(--t5);
+  font-weight: 700;
+}
+.pitch-say h1 > span {
+  display: block;
+}
+.pitch-asks {
+  margin-top: var(--s5);
+  padding-bottom: var(--s3);
+  font-size: var(--t3);
+}
+.pair {
+  padding-bottom: 20px;
+}
+.pair .big-words {
+  font-size: var(--t4);
+}
+.pitch .pair:last-child {
+  padding-bottom: 48px;
+}
+.front-foot {
+  display: grid;
+  gap: var(--s1);
+  margin-top: var(--s5);
+  font-size: var(--t2);
+  color: var(--ink2);
+}
+
+/* Settings and signing in */
+.rules {
+  padding: 48px var(--pad);
+}
+.rules h1 {
+  font-size: var(--t7);
+  letter-spacing: -0.03em;
+  margin-bottom: var(--s5);
+}
+.rules > section {
+  position: relative;
+  display: grid;
+  gap: var(--s3);
+  justify-items: start;
+  padding: var(--s5) 0 var(--s5) 204px;
+  border-top: 1px solid var(--line);
+}
+.rules > section > h2 {
+  position: absolute;
+  left: 0;
+  top: var(--s5);
+  width: 180px;
+  font-size: var(--t4);
+}
+.door-leaf {
+  padding: var(--s6);
+  background: var(--surface);
+  border: 1px solid var(--paper-edge);
+  border-radius: 2px;
+  box-shadow: 0 1px 0 var(--paper-edge);
+}
+.door .door-leaf {
+  width: min(440px, calc(100vw - 32px));
+}
+
+@media (max-width: 1100px) {
+  .desk {
+    --gap: 40px;
+    --side: 232px;
+    --pad: 36px;
+    padding-left: var(--s4);
+    padding-right: var(--s4);
+  }
+}
+/* On a phone the paper fills the screen, and each note sits under its own line.
+   The left edge stays free, because that is where a thread runs. */
+@media (max-width: 820px) {
+  .desk {
+    --gap: 0px;
+    --side: 0px;
+    --pad: 28px;
+    padding: 0 0 60px;
+  }
+  .leaf::before {
+    border-width: 0 0 1px;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .leaf-row,
+  .plain-leaf .leaf-row {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding-right: 20px;
+  }
+  .leaf-note {
+    padding-left: 14px;
+  }
+  .letter h1,
+  .plain-leaf .letter-top h1,
+  .rules h1 {
+    font-size: calc(var(--t6) * 1.2);
+  }
+  .letter-top {
+    padding-top: var(--s6);
+    padding-bottom: var(--s5);
+  }
+  .thing .leaf-note {
+    padding-top: var(--s2);
+  }
+  .thing-act .button,
+  .choice .button,
+  .choice label {
+    min-height: 44px;
+  }
+  .big-words {
+    font-size: calc(var(--t5) * 0.92);
+  }
+  .letter-end,
+  .ask-end {
+    padding-bottom: var(--s6);
+  }
+  .answers .ask .leaf-note {
+    padding: var(--s3) 0 0;
+    font-size: var(--t2);
+  }
+  .one-ask {
+    padding: var(--s6) 0 var(--s4);
+  }
+  /* The answer's buttons stay under a thumb, above the menu. */
+  .one-ask .thumb {
+    position: sticky;
+    bottom: 60px;
+    z-index: 5;
+    margin: 0 -20px 0 0;
+    padding: var(--s3) 20px var(--s3) 0;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+  .one-ask .thumb > .button:first-child {
+    flex: 1;
+  }
+  .first-run .leaf-row {
+    min-height: calc(100dvh - var(--bar) - 60px);
+  }
+  .known {
+    padding: 0 0 var(--s6);
+  }
+  .pitch-say {
+    margin: 0;
+    padding: var(--s6) 20px var(--s6) var(--pad);
+  }
+  .front-page {
+    padding-top: 0;
+  }
+  .pitch-say h1 {
+    font-size: calc(var(--t6) * 1.35);
+    line-height: 1.04;
+  }
+  .pitch-sam {
+    margin-top: var(--s4);
+  }
+  .pair {
+    gap: 6px;
+  }
+  .front-foot {
+    margin: 0;
+    padding: var(--s5) 20px var(--s6) var(--pad);
+  }
+  .rules {
+    padding: var(--s6) 20px;
+  }
+  .rules > section {
+    padding-left: 0;
+  }
+  .rules > section > h2 {
+    position: static;
+  }
+  .door-leaf {
+    padding: var(--s5) 20px;
+  }
+}

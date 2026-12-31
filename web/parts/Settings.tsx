@@ -9,7 +9,7 @@ const SAY: Record<string, string> = {
   daylight: 'Daylight',
   timetable: 'Timetable',
   evening: 'Evening',
-  auto: 'Same as my computer',
+  auto: 'Like my computer',
   light: 'Light',
   dark: 'Dark',
 };
@@ -35,30 +35,41 @@ export function Settings({
     else if (v === 'auto') delete e.dataset.mode;
     else e.dataset.mode = v;
   };
-  const out = useMutation({ mutationFn: () => take(api.session.$delete()), onSuccess: () => location.assign('/') }),
+  // The next person on this computer starts with no last visit.
+  const leave = () => {
+    document.cookie = 'seen=; path=/; max-age=0; samesite=lax';
+    location.assign('/');
+  };
+  const out = useMutation({ mutationFn: () => take(api.session.$delete()), onSuccess: leave }),
     gone = useMutation({
       mutationFn: () => take(api.account.$delete({ json: { password } })),
-      onSuccess: () => location.assign('/'),
+      onSuccess: leave,
     });
   return (
-    <div className="settings">
+    <div className="leaf plain-leaf rules">
+      <h1>Settings</h1>
       <section>
         <h2>Account</h2>
         <p>
-          You’re signed in as <b>{me.email}</b>.
+          <b>{me.email}</b>
         </p>
         <div className="line">
-          <button className="button" onClick={() => out.mutate()}>
+          <button className="button" disabled={out.isPending || out.isSuccess} onClick={() => out.mutate()}>
             Sign out
           </button>
           <a className="button" href="/api/account/data" download>
             Download my data
           </a>
         </div>
+        {out.isError && (
+          <p className="problem" role="alert">
+            {out.error.message}
+          </p>
+        )}
       </section>
       <section>
         <h2>About you</h2>
-        <p className="muted">Your year, when you’re free and where you can work. It decides which jobs you can take.</p>
+        <p className="muted">These decide which jobs you can take.</p>
         <a className="button" href="/setup?next=/settings">
           Change my answers
         </a>
@@ -83,7 +94,7 @@ export function Settings({
         ))}
       </section>
       <section>
-        <h2>Where jobs come from</h2>
+        <h2>Job sources</h2>
         <ul className="sources">
           {sources
             .filter((s) => s.found || s.problem)
@@ -95,7 +106,7 @@ export function Settings({
                 </span>
                 <span className={s.problem ? 'alert' : 'muted'} suppressHydrationWarning>
                   {s.checkedAt ? `Checked ${ago(s.checkedAt)}` : 'Not checked yet'}
-                  {s.problem && '. The last try failed'}
+                  {s.problem && ', then failed'}
                 </span>
               </li>
             ))}
@@ -103,9 +114,7 @@ export function Settings({
       </section>
       <section>
         <h2>Delete my account</h2>
-        <p className="muted">
-          This removes your account, resume, letters and applications for good. It can’t be undone.
-        </p>
+        <p className="muted">Your resume, letters and applications go too. This can’t be undone.</p>
         {!sure ? (
           <button className="button danger" onClick={() => setSure(true)}>
             Delete my account

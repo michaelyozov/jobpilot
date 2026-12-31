@@ -1,4 +1,5 @@
 import type { Application } from './api.ts';
+import { today as dayOf } from '../../server/days.ts';
 
 export const STAGE = {
   saved: 'Saved',
@@ -12,7 +13,8 @@ export type StageName = keyof typeof STAGE;
 export const STAGES = Object.keys(STAGE) as StageName[];
 export const SORTS = { applied: 'Date applied', next: 'Next date', stage: 'Stage', company: 'Company' } as const;
 export type Sort = keyof typeof SORTS;
-const days = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+/** Whole days from one date to another. */
+export const days = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 const last = <T>(a: T | null, b: T | null, by: (a: T, b: T) => number) =>
   a === null ? (b === null ? 0 : 1) : b === null ? -1 : by(a, b);
 /** Newest application first, soonest date first. Rows without a date go last. */
@@ -36,7 +38,10 @@ export interface Reminder {
   late: boolean;
   when: number;
 }
-const when = (n: number) =>
+/** A date some days later, like "2027-01-07". */
+export const later = (date: string, n: number): string =>
+  new Date(Date.parse(`${date}T12:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+export const when = (n: number) =>
   n < -1 ? `${-n} days ago` : n === -1 ? 'yesterday' : n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`;
 /** What needs attention this week: next steps, saved jobs about to close, and silence for two weeks. */
 export function reminders(all: Application[], today: string): Reminder[] {
@@ -67,4 +72,57 @@ export function reminders(all: Application[], today: string): Reminder[] {
       return [];
     })
     .sort((a, b) => a.when - b.when);
+}
+
+export interface Step {
+  what: StageName;
+  on: string;
+}
+/** What happened, oldest first, with days as they are where the students are. */
+export function history(a: Application): Step[] {
+  const steps = a.timeline.flatMap(({ at, what }): Step[] =>
+    what in STAGE ? [{ what: what as StageName, on: dayOf(new Date(at)) }] : [],
+  );
+  // Jobs from before the timeline was kept still have the day they were saved.
+  if (!steps.length) {
+    steps.push({ what: 'saved', on: dayOf(new Date(a.savedAt)) });
+    if (!['saved', 'applied'].includes(a.stage)) steps.push({ what: a.stage, on: steps[0]!.on });
+  }
+  if (a.appliedOn) {
+    // The day they say they applied is right, even when they wrote it down later.
+    const applied = steps.filter((s) => s.what === 'applied');
+    if (applied.length === 1) applied[0]!.on = a.appliedOn;
+    else if (!applied.length && a.stage !== 'saved') {
+      const i = steps.findIndex((s) => s.what !== 'saved');
+      steps.splice(i < 0 ? steps.length : i, 0, { what: 'applied', on: a.appliedOn });
+    }
+    if (steps[0]!.what === 'saved' && steps[0]!.on > a.appliedOn && steps.length > 1) steps.shift();
+  }
+  return steps;
+}
+export interface Next {
+  text: string;
+  /** Set only when there is a real date for it. */
+  on: string | null;
+  late: boolean;
+  /** The person wrote it, or the post says so. Anything else is only a suggestion. */
+  sure: boolean;
+}
+/** What comes after the last thing that happened. Null once it is over. */
+export function comesNext(a: Application, today: string): Next | null {
+  const idea = (text: string): Next => ({ text, on: null, late: false, sure: false });
+  if (a.stage === 'closed') return null;
+  if (a.nextStep || a.nextOn)
+    return { text: a.nextStep || 'Next step', on: a.nextOn, late: !!a.nextOn && a.nextOn < today, sure: true };
+  if (a.stage === 'saved')
+    return a.closed
+      ? idea('The post has closed')
+      : a.deadline && a.deadline >= today
+        ? { text: 'Apply by', on: a.deadline, late: false, sure: true }
+        : idea('Apply when you’re ready');
+  if (a.stage === 'applied') {
+    const n = a.appliedOn ? days(a.appliedOn, today) : 0;
+    return idea(n >= 14 ? `Quiet for ${n} days. A short follow up is fine` : 'Waiting to hear back');
+  }
+  return idea(a.stage === 'offer' ? 'Add the day they need an answer' : 'Add the date, and Today will remind you');
 }

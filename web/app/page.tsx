@@ -1,48 +1,29 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Bar } from '../parts/Bar.tsx';
-import { JobView } from '../parts/JobView.tsx';
-import { Logo } from '../parts/Logo.tsx';
+import { Pitch } from '../parts/Pitch.tsx';
+import { example } from '../lib/example.ts';
 import { engine } from '../lib/server.ts';
-import { place } from '../lib/words.ts';
 
-/** For visitors: the real product with real jobs, and nothing to sign up for yet. */
+/** For visitors: one real job, one invented student, and the threads between them. */
 export default async function Front() {
   const api = await engine(),
-    [me, list] = await Promise.all([
-      api.me.$get().then((r) => r.json()),
-      api.jobs.$get({ query: { pay: 'yes', count: '24' } as never }).then((r) => (r.ok ? r.json() : null)),
-    ]);
-  if (me) redirect('/jobs');
-  const jobs = list && 'jobs' in list ? list.jobs : [],
-    all = await api.jobs.$get({ query: { count: '1' } as never }).then((r) => (r.ok ? r.json() : null)),
+    me = await api.me.$get().then((r) => r.json());
+  if (me) redirect('/today');
+  const [all, real] = await Promise.all([
+      api.jobs.$get({ query: { count: '1' } as never }).then((r) => (r.ok ? r.json() : null)),
+      example(api).catch(() => null),
+    ]),
     total = all && 'total' in all ? all.total : 0;
-  const star = [...jobs].sort(
-      (a, b) =>
-        Number(!!b.logo) +
-        Number(b.hue !== null) +
-        Number(!!b.term) +
-        Number(!!b.work) -
-        Number(!!a.logo) -
-        Number(a.hue !== null) -
-        Number(!!a.term) -
-        Number(!!a.work),
-    )[0],
-    got = star
-      ? await api.jobs[':id'].$get({ param: { id: String(star.id) } }).then((r) => (r.ok ? r.json() : null))
-      : null;
   return (
     <>
       <Bar me={null} />
-      <main className="front">
-        <section className="front-top">
-          <h1>Find a co-op that is really open. Send a resume that is really you.</h1>
-          <p>
-            {total
-              ? `${total.toLocaleString('en-CA')} open student jobs in Canada, checked every hour.`
-              : 'Student jobs in Canada, checked every hour.'}{' '}
-            Every fact shows the sentence it came from. Every resume line traces back to something you did.
-          </p>
+      <main className="desk front-page">
+        <section className="pitch-say">
+          <h1>
+            <span>Find a co-op you can take. </span>
+            <span>Prove every line you send.</span>
+          </h1>
           <div className="line">
             <Link className="button main-action big" href="/jobs">
               See open jobs
@@ -50,38 +31,25 @@ export default async function Front() {
             <Link className="button big" href="/sign-in?new=1">
               Make an account
             </Link>
+            {total > 1 && <span className="muted">{total.toLocaleString('en-CA')} open in Canada right now</span>}
           </div>
         </section>
-        {got && !('problem' in got) && (
-          <section className="front-real" aria-label="A real job from today">
-            <div className="front-list">
-              {jobs
-                .filter((j) => j.id !== got.id)
-                .slice(0, 7)
-                .map((j) => (
-                  <Link key={j.id} className="row" href={`/jobs/${j.id}`}>
-                    <Logo src={j.logo} name={j.company} />
-                    <span className="row-main">
-                      <span className="row-title">{j.title}</span>
-                      <span className="row-sub">
-                        {j.company} · {place(j.locations)}
-                      </span>
-                    </span>
-                    <span className="row-end">{j.pay?.replace(' an hour', '/h').replace(/ \(.*/, '')}</span>
-                  </Link>
-                ))}
-              <Link className="link more" href="/jobs?pay=yes">
-                All jobs that state their pay
-              </Link>
-            </div>
-            <div className="front-job">
-              <JobView job={got} />
-            </div>
-          </section>
-        )}
-        <footer className="front-end muted small">
-          Jobs come from <a href="https://coawp.com">coawp.com</a> (CC BY 4.0) and employers’ own job pages. Workterm
-          never applies for you, and never shows a number it can’t explain.
+        {real && <Pitch job={real.job} pairs={real.pairs} />}
+        <footer className="front-foot">
+          {real && (
+            <p>
+              This is a public job post from{' '}
+              <a href={real.job.url} target="_blank" rel="noreferrer">
+                {real.job.company}
+              </a>
+              , found on {real.job.sources.map((s) => s.name).join(' and ') || 'their own site'}. They have nothing to
+              do with Workterm.
+            </p>
+          )}
+          <p>
+            Jobs come from <a href="https://coawp.com">coawp.com</a> (CC BY 4.0) and employers’ own pages. Workterm
+            never applies for you.
+          </p>
         </footer>
       </main>
     </>

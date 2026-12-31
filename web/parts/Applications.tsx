@@ -1,23 +1,55 @@
 'use client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, ChevronDown, Kanban, Rows3 } from 'lucide-react';
+import { ChevronDown, Kanban, Rows3 } from 'lucide-react';
 import Link from 'next/link';
-import { Fragment, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { api, take, type Application, type Tracked } from '../lib/api.ts';
-import { reminders, SORTS, sorted, STAGE, STAGES, type Sort, type StageName } from '../lib/tracking.ts';
+import {
+  comesNext,
+  history,
+  reminders,
+  SORTS,
+  sorted,
+  STAGE,
+  STAGES,
+  type Reminder,
+  type Sort,
+  type StageName,
+} from '../lib/tracking.ts';
 import { day, place } from '../lib/words.ts';
-import { Logo } from './Logo.tsx';
+import { KeptPost } from './KeptPost.tsx';
+import { Logo, tint } from './Logo.tsx';
 import { useSay } from './Providers.tsx';
 
 type Change = Partial<Pick<Application, 'stage' | 'appliedOn' | 'nextStep' | 'nextOn' | 'notes' | 'seenCount'>>;
-/** Changes show at once. If saving fails, they go back and say so. */
+/** The same line the engine will write, so the timeline doesn't wait for it. */
+function moved(a: Application, x: Change, today: string): Application {
+  const to = x.stage;
+  if (!to || to === a.stage) return { ...a, ...x };
+  const last = a.timeline.at(-1),
+    slip = last?.what === a.stage && last.detail === to && Date.now() - Date.parse(last.at) < 60_000;
+  return {
+    ...a,
+    appliedOn: a.appliedOn ?? (to === 'saved' || to === 'closed' ? null : today),
+    ...x,
+    timeline: slip
+      ? a.timeline.slice(0, -1)
+      : [...a.timeline, { at: new Date().toISOString(), what: to, detail: a.stage }],
+  };
+}
+/** Changes show at once. If saving fails, they go back and say so. Each one answers whether it was saved. */
 export function useTracking() {
   const client = useQueryClient(),
     say = useSay(),
     key = ['applications'],
     after = () => {
       for (const k of ['applications', 'job', 'jobs']) void client.invalidateQueries({ queryKey: [k] });
-    };
+    },
+    ok = (saving: Promise<unknown>) =>
+      saving.then(
+        () => true,
+        () => false,
+      );
   const change = useMutation({
     scope: { id: 'track' },
     mutationFn: ({ id, x }: { id: number; x: Change }) =>
@@ -26,7 +58,10 @@ export function useTracking() {
       await client.cancelQueries({ queryKey: key });
       const was = client.getQueryData<Tracked>(key);
       if (was)
-        client.setQueryData<Tracked>(key, { ...was, all: was.all.map((a) => (a.jobId === id ? { ...a, ...x } : a)) });
+        client.setQueryData<Tracked>(key, {
+          ...was,
+          all: was.all.map((a) => (a.jobId === id ? moved(a, x, was.today) : a)),
+        });
       return { was };
     },
     onError: (e, _, was) => {
@@ -36,11 +71,25 @@ export function useTracking() {
     onSettled: after,
   });
   const remove = useMutation({
+    scope: { id: 'track' },
     mutationFn: (id: number) => take(api.applications[':id'].$delete({ param: { id: String(id) } })),
-    onError: (e) => say(e.message),
+    onMutate: async (id) => {
+      await client.cancelQueries({ queryKey: key });
+      const was = client.getQueryData<Tracked>(key);
+      if (was) client.setQueryData<Tracked>(key, { ...was, all: was.all.filter((a) => a.jobId !== id) });
+      return { was };
+    },
+    onError: (e, _, was) => {
+      if (was?.was) client.setQueryData(key, was.was);
+      say(e.message);
+    },
     onSettled: after,
   });
-  return { change: (id: number, x: Change) => change.mutate({ id, x }), remove: remove.mutate, say };
+  return {
+    change: (id: number, x: Change) => ok(change.mutateAsync({ id, x })),
+    remove: (id: number) => ok(remove.mutateAsync(id)),
+    say,
+  };
 }
 function StagePick({ a, set }: { a: Application; set: (s: StageName) => void }) {
   return (
@@ -59,6 +108,42 @@ function StagePick({ a, set }: { a: Application; set: (s: StageName) => void }) 
     </label>
   );
 }
+/** What happened, then what comes next, in the company's color. */
+function Timeline({ a, today }: { a: Application; today: string }) {
+  const next = comesNext(a, today);
+  return (
+    <>
+      <ol className="went" aria-label={`Timeline for ${a.title} at ${a.company}`}>
+        {history(a).map((s, i) => (
+          <li key={i}>
+            <b>{STAGE[s.what]}</b>
+            <span>{day(s.on)}</span>
+          </li>
+        ))}
+        {next?.sure && (
+          <li className={next.late ? 'next late' : 'next'}>
+            <b>{next.text}</b>
+            <span>{next.on ? `${day(next.on)}${next.late ? ', past' : ''}` : 'No date yet'}</span>
+          </li>
+        )}
+      </ol>
+      {next && !next.sure && <p className="small muted">{next.text}</p>}
+    </>
+  );
+}
+/** More than this at once is a list nobody reads. The rest are one press away. */
+const FEW = 4;
+const Due = ({ all, show }: { all: Reminder[]; show: (id: number) => void }) => (
+  <ul>
+    {all.map((r) => (
+      <li key={r.id} className={r.late ? 'alert' : ''}>
+        <button className="link" onClick={() => show(r.id)}>
+          {r.text}
+        </button>
+      </li>
+    ))}
+  </ul>
+);
 export function Applications({ first }: { first: Tracked }) {
   const { data } = useQuery({
       queryKey: ['applications'],
@@ -69,70 +154,93 @@ export function Applications({ first }: { first: Tracked }) {
     [by, setBy] = useState<Sort>('applied'),
     [board, setBoard] = useState(false),
     [open, setOpen] = useState<number | null>(null),
-    [over, setOver] = useState<StageName | null>(null);
-  const move = (a: Application, stage: StageName) => {
-    if (stage === a.stage) return;
-    change(a.jobId, { stage });
-    say(`Moved to ${STAGE[stage]}`, () => change(a.jobId, { stage: a.stage, appliedOn: a.appliedOn }));
-  };
-  const drop = (a: Application) => {
-    remove(a.jobId);
-    setOpen(null);
-    say(`Took ${a.company} off your list`, () =>
-      change(a.jobId, {
-        stage: a.stage,
-        appliedOn: a.appliedOn,
-        nextStep: a.nextStep,
-        nextOn: a.nextOn,
-        notes: a.notes,
-        seenCount: a.seenCount,
-      }),
+    [post, setPost] = useState<Application | null>(null),
+    [over, setOver] = useState<StageName | null>(null),
+    // What was typed and not saved, so closing the details or going to the board never loses it.
+    drafts = useRef(new Map<number, Draft>());
+  const show = (id: number) => {
+    setBoard(false);
+    setOpen(id);
+    requestAnimationFrame(() =>
+      document.getElementById(`job-${id}`)?.scrollIntoView({ block: 'nearest', behavior: 'auto' }),
     );
   };
+  // Today links here with the job it means.
+  useEffect(() => {
+    const id = /^#job-(\d+)$/.exec(location.hash)?.[1];
+    if (id) show(Number(id));
+  }, []);
+  const move = (a: Application, stage: StageName) => {
+    if (stage === a.stage) return;
+    void change(a.jobId, { stage }).then(
+      (ok) =>
+        ok && say(`Moved to ${STAGE[stage]}`, () => void change(a.jobId, { stage: a.stage, appliedOn: a.appliedOn })),
+    );
+  };
+  const drop = (a: Application) => {
+    setOpen(null);
+    void remove(a.jobId).then(
+      (ok) =>
+        ok &&
+        say(
+          `Took ${a.company} off your list`,
+          () =>
+            void change(a.jobId, {
+              stage: a.stage,
+              appliedOn: a.appliedOn,
+              nextStep: a.nextStep,
+              nextOn: a.nextOn,
+              notes: a.notes,
+              seenCount: a.seenCount,
+            }),
+        ),
+    );
+  };
+  // One steady object, so changing one application draws one row again and not four hundred.
+  const latest = useRef({ move, drop, change, say });
+  latest.current = { move, drop, change, say };
+  const [act] = useState<Act>(() => ({
+    move: (a, s) => latest.current.move(a, s),
+    drop: (a) => latest.current.drop(a),
+    open: (id) => setOpen((was) => (was === id ? null : id)),
+    post: setPost,
+    save: async (a, x) => {
+      setOpen(null);
+      if (await latest.current.change(a.jobId, x)) {
+        drafts.current.delete(a.jobId);
+        latest.current.say('Saved');
+      } else setOpen(a.jobId);
+    },
+  }));
   if (!data.all.length)
     return (
-      <div className="empty">
-        <h2>Nothing here yet</h2>
-        <p className="muted">
-          Save a job, make a resume for it, or press I applied. It will show up here with its dates.
-        </p>
-        <Link className="button main-action" href="/jobs">
-          Find a job
-        </Link>
+      <div className="leaf plain-leaf">
+        <div className="leaf-row letter-top">
+          <div>
+            <h1>Nothing here yet</h1>
+            <p className="big-words">
+              Save a job or press “I applied”, and it shows up here. When you apply, Workterm keeps a copy of the post
+              if it can, because posts often disappear before the interview.
+            </p>
+            <div className="line gap-top">
+              <Link className="button main-action" href="/jobs">
+                Find a job
+              </Link>
+            </div>
+          </div>
+        </div>
       </div>
     );
   const rows = sorted(data.all, by),
-    due = reminders(data.all, data.today);
+    due = reminders(data.all, data.today),
+    n = (f: (a: Application) => unknown) => data.all.filter(f).length;
   return (
     <>
-      {due.length > 0 && (
-        <section className="due" aria-label="Coming up">
-          <h2>
-            <Bell size={17} aria-hidden />
-            Coming up
-          </h2>
-          <ul>
-            {due.map((r) => (
-              <li key={r.id} className={r.late ? 'alert' : ''}>
-                <button
-                  className="link"
-                  onClick={() => {
-                    setBoard(false);
-                    setOpen(r.id);
-                  }}
-                >
-                  {r.text}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <div className="line">
-        <span className="muted">
-          {data.all.filter((a) => a.appliedOn).length} applied, {data.all.filter((a) => a.stage === 'saved').length}{' '}
-          saved
-        </span>
+      <header className="track-top">
+        <h1>Applications</h1>
+        <p className="muted">
+          {n((a) => a.appliedOn)} applied, {n((a) => a.stage === 'saved')} saved
+        </p>
         <span className="push line">
           {!board && (
             <label className="pick">
@@ -164,148 +272,203 @@ export function Applications({ first }: { first: Tracked }) {
             Board
           </button>
         </span>
+      </header>
+      <div className={board ? 'tracked wide' : 'tracked'}>
+        {due.length > 0 && (
+          <section className="coming" aria-label="Coming up">
+            <h2>Coming up</h2>
+            <Due all={due.slice(0, FEW)} show={show} />
+            {due.length > FEW && (
+              <details>
+                <summary>{due.length - FEW} more</summary>
+                <Due all={due.slice(FEW)} show={show} />
+              </details>
+            )}
+          </section>
+        )}
+        {board ? (
+          <div className="board" tabIndex={0} role="region" aria-label="Board">
+            {STAGES.map((s) => {
+              const here = rows.filter((a) => a.stage === s);
+              return (
+                <section
+                  key={s}
+                  className={over === s ? 'over' : ''}
+                  aria-label={STAGE[s]}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setOver(s);
+                  }}
+                  onDragLeave={() => setOver(null)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setOver(null);
+                    const a = rows.find((x) => String(x.jobId) === e.dataTransfer.getData('text/plain'));
+                    if (a) move(a, s);
+                  }}
+                >
+                  <h2>
+                    {STAGE[s]} <span className="muted num">{here.length}</span>
+                  </h2>
+                  {here.map((a) => (
+                    <Ticket key={a.jobId} a={a} today={data.today} move={(x) => move(a, x)} post={() => setPost(a)} />
+                  ))}
+                </section>
+              );
+            })}
+          </div>
+        ) : (
+          <ul className="apps" aria-label="Applications">
+            {rows.map((a) => (
+              <Row key={a.jobId} a={a} today={data.today} open={open === a.jobId} drafts={drafts.current} act={act} />
+            ))}
+          </ul>
+        )}
       </div>
-      {board ? (
-        <div className="board" tabIndex={0} role="region" aria-label="Board">
-          {STAGES.map((s) => {
-            const here = rows.filter((a) => a.stage === s);
-            return (
-              <section
-                key={s}
-                className={over === s ? 'over' : ''}
-                aria-label={STAGE[s]}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setOver(s);
-                }}
-                onDragLeave={() => setOver(null)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setOver(null);
-                  const a = rows.find((x) => String(x.jobId) === e.dataTransfer.getData('text/plain'));
-                  if (a) move(a, s);
-                }}
-              >
-                <h2>
-                  {STAGE[s]} <span className="muted">{here.length}</span>
-                </h2>
-                {here.map((a) => (
-                  <div
-                    key={a.jobId}
-                    className="ticket"
-                    draggable
-                    onDragStart={(e) => e.dataTransfer.setData('text/plain', String(a.jobId))}
-                  >
-                    <div className="line nowrap">
-                      <Logo src={a.logo} name={a.company} size={28} />
-                      <Link href={`/jobs/${a.jobId}`}>
-                        <b>{a.title}</b>
-                        <span>{a.company}</span>
-                      </Link>
-                    </div>
-                    {a.nextOn && (
-                      <span className="small muted">
-                        {a.nextStep || 'Next step'}, {day(a.nextOn)}
-                      </span>
-                    )}
-                    <StagePick a={a} set={(x) => move(a, x)} />
-                  </div>
-                ))}
-              </section>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="table-box">
-          <table className="track">
-            <thead>
-              <tr>
-                <th>Job</th>
-                <th>Stage</th>
-                <th>Applied</th>
-                <th>Next step</th>
-                <th>
-                  <span className="sr">Details</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((a) => (
-                <Fragment key={a.jobId}>
-                  <tr>
-                    <td>
-                      <div className="line nowrap">
-                        <Logo src={a.logo} name={a.company} />
-                        <Link href={`/jobs/${a.jobId}`}>
-                          <b>{a.title}</b>
-                          <span>
-                            {a.company} · {place(a.locations)}
-                            {a.closed && ' · Post is closed'}
-                          </span>
-                        </Link>
-                      </div>
-                    </td>
-                    <td>
-                      <StagePick a={a} set={(x) => move(a, x)} />
-                    </td>
-                    <td>{a.appliedOn ? day(a.appliedOn) : <span className="muted">Not yet</span>}</td>
-                    <td>
-                      {a.nextStep || a.nextOn ? (
-                        <>
-                          {a.nextStep || 'Next step'}
-                          {a.nextOn && <span className="muted"> {day(a.nextOn)}</span>}
-                        </>
-                      ) : (
-                        <span className="muted">None</span>
-                      )}
-                    </td>
-                    <td>
-                      <button
-                        className="button slim plain"
-                        aria-expanded={open === a.jobId}
-                        aria-label={`Details for ${a.title} at ${a.company}`}
-                        onClick={() => setOpen(open === a.jobId ? null : a.jobId)}
-                      >
-                        {open === a.jobId ? 'Close' : 'Details'}
-                      </button>
-                    </td>
-                  </tr>
-                  {open === a.jobId && (
-                    <tr className="more">
-                      <td colSpan={5}>
-                        <Details
-                          a={a}
-                          save={(x) => {
-                            change(a.jobId, x);
-                            setOpen(null);
-                            say('Saved');
-                          }}
-                          drop={() => drop(a)}
-                        />
-                      </td>
-                    </tr>
-                  )}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {post && <KeptPost a={post} close={() => setPost(null)} />}
     </>
   );
 }
-function Details({ a, save, drop }: { a: Application; save: (x: Change) => void; drop: () => void }) {
-  const [x, set] = useState({
-      appliedOn: a.appliedOn ?? '',
-      nextStep: a.nextStep,
-      nextOn: a.nextOn ?? '',
-      notes: a.notes,
-      seen: a.seenCount === null ? '' : String(a.seenCount),
-    }),
-    put = (k: keyof typeof x) => (e: { target: { value: string } }) => set({ ...x, [k]: e.target.value });
+interface Act {
+  move: (a: Application, s: StageName) => void;
+  drop: (a: Application) => void;
+  open: (id: number) => void;
+  post: (a: Application) => void;
+  save: (a: Application, x: Change) => void;
+}
+const Row = memo(function Row({
+  a,
+  today,
+  open,
+  drafts,
+  act,
+}: {
+  a: Application;
+  today: string;
+  open: boolean;
+  drafts: Map<number, Draft>;
+  act: Act;
+}) {
+  const t = tint(a.hue);
+  return (
+    <li id={`job-${a.jobId}`} style={t.style} className={`app ${t.className ?? ''} ${a.stage}`}>
+      <div className="app-job">
+        <Logo src={a.logo} name={a.company} size={44} />
+        <Link href={`/jobs/${a.jobId}`}>
+          <b>{a.title}</b>
+          <span>
+            {a.company}, {place(a.locations)}
+          </span>
+        </Link>
+      </div>
+      <div className="app-went">
+        <Timeline a={a} today={today} />
+        <p className="app-links">
+          {a.hasPost && (
+            <button className="link" onClick={() => act.post(a)}>
+              The post you applied to
+            </button>
+          )}
+          {(a.hasResume || a.stage === 'saved') && (
+            <Link href={`/write/${a.jobId}`}>{a.hasResume ? 'My resume' : 'Make a resume'}</Link>
+          )}
+          {a.hasLetter && <Link href={`/write/${a.jobId}?letter=1`}>My letter</Link>}
+          {a.closed && <span className="muted">The post is closed</span>}
+        </p>
+      </div>
+      <div className="app-act">
+        <StagePick a={a} set={(x) => act.move(a, x)} />
+        <button
+          className="button slim plain"
+          aria-expanded={open}
+          aria-label={`Details for ${a.title} at ${a.company}`}
+          onClick={() => act.open(a.jobId)}
+        >
+          {open ? 'Close' : 'Details'}
+        </button>
+      </div>
+      {open && <Details a={a} drafts={drafts} save={(x) => act.save(a, x)} drop={() => act.drop(a)} />}
+    </li>
+  );
+});
+function Ticket({
+  a,
+  today,
+  move,
+  post,
+}: {
+  a: Application;
+  today: string;
+  move: (s: StageName) => void;
+  post: () => void;
+}) {
+  const t = tint(a.hue),
+    next = comesNext(a, today),
+    last = history(a).at(-1)!;
+  return (
+    <div
+      className={`ticket ${t.className ?? ''}`}
+      style={t.style}
+      draggable
+      onDragStart={(e) => e.dataTransfer.setData('text/plain', String(a.jobId))}
+    >
+      <div className="line nowrap">
+        <Logo src={a.logo} name={a.company} size={28} />
+        <Link href={`/jobs/${a.jobId}`}>
+          <b>{a.title}</b>
+          <span>{a.company}</span>
+        </Link>
+      </div>
+      <p className={next?.late ? 'small alert' : 'small'}>
+        {next?.sure
+          ? `${next.text}${next.on ? `, ${day(next.on)}${next.late ? ', past' : ''}` : ''}`
+          : `${STAGE[last.what]} ${day(last.on)}`}
+      </p>
+      {a.hasPost && (
+        <button className="link small" onClick={post}>
+          The post you applied to
+        </button>
+      )}
+      <StagePick a={a} set={move} />
+    </div>
+  );
+}
+interface Draft {
+  appliedOn: string;
+  nextStep: string;
+  nextOn: string;
+  notes: string;
+  seen: string;
+}
+function Details({
+  a,
+  drafts,
+  save,
+  drop,
+}: {
+  a: Application;
+  drafts: Map<number, Draft>;
+  save: (x: Change) => void;
+  drop: () => void;
+}) {
+  const [x, set] = useState<Draft>(
+      () =>
+        drafts.get(a.jobId) ?? {
+          appliedOn: a.appliedOn ?? '',
+          nextStep: a.nextStep,
+          nextOn: a.nextOn ?? '',
+          notes: a.notes,
+          seen: a.seenCount === null ? '' : String(a.seenCount),
+        },
+    ),
+    put = (k: keyof Draft) => (e: { target: { value: string } }) => {
+      const n = { ...x, [k]: e.target.value };
+      drafts.set(a.jobId, n);
+      set(n);
+    };
   return (
     <form
-      className="stack"
+      className="app-more stack"
       onSubmit={(e) => {
         e.preventDefault();
         save({
@@ -346,14 +509,6 @@ function Details({ a, save, drop }: { a: Application; save: (x: Change) => void;
       </label>
       <div className="line">
         <button className="button main-action">Save</button>
-        <Link className="button" href={`/write/${a.jobId}`}>
-          {a.hasResume ? 'Open my resume' : 'Make a resume'}
-        </Link>
-        {a.hasLetter && (
-          <Link className="button" href={`/write/${a.jobId}?letter=1`}>
-            Open my letter
-          </Link>
-        )}
         <button type="button" className="button plain danger push" onClick={drop}>
           Take off my list
         </button>
