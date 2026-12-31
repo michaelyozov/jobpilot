@@ -46,9 +46,9 @@ Checked with the real lists and pages, an invented resume and a pretend model.
 
 ## The product, Workterm: in progress (30 December 2026)
 
-New work lives in `product/` on the branch `product`. The app you use now is untouched, apart from one bug fix (the list that jumped).
+New work lives in `product/`. Everything is on one branch, `main`. The app you use now is untouched, apart from one bug fix (the list that jumped).
 
-**Open it:** `cd product`, then `npm install` once, then `npm start`. It opens at http://localhost:4400.
+**Open it:** run `npm install` once in the main folder and once in `product/`. Then run `npm start` in `product/`. It opens at http://localhost:4400.
 
 | Step | State |
 |---|---|

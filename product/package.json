@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p web",
     "build": "next build web",
     "design": "node design/sample.ts",
-    "pretest": "npm run build --silent"
+    "pretest": "npm run build --silent",
+    "pictures": "node design/pictures.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
