@@ -31,7 +31,7 @@ export function Applied({ act, version }: { act: Actions; version: number }) {
   const answer = (s: Tracked['suggestions'][number], accept: boolean) => { setD({ ...d, suggestions: d.suggestions.filter((x) => x.id !== s.id) }); void change({ label: accept ? `${s.company} moved to ${STAGE[s.stage]}` : `Ignored the email from ${s.company}`, path: `/suggestions/${s.id}`, data: { accept }, back }); };
   const finish = (r: Tracked['reminders'][number]) => { setD({ ...d, reminders: d.reminders.filter((x) => x.id !== r.id) }); void change({ label: `Done with ${r.company}`, path: `/reminders/${r.id}/done`, back }); };
 
-  return <div className="page"><header className="title"><h1>Applied</h1><p className="soft">Drag a job when something changes, or use the arrow keys.</p><button onClick={() => setAdding(!adding)}>Add one yourself</button></header>
+  return <div className="page"><header className="title"><h1>Applied</h1><p className="soft">{s.shape === 'board' ? 'Drag a job when something changes, or use the arrow keys.' : 'Click a job to change its stage or add a note.'}</p><button onClick={() => setAdding(!adding)}>Add one yourself</button></header>
     {error && <p className="problem inline" role="alert">{error}</p>}
     {adding && <Add done={() => { setAdding(false); void load(); void act.refresh(); }} />}
     {(!!d.suggestions.length || !!due.length) && <section className="needs"><h2>Needs you</h2><ul>

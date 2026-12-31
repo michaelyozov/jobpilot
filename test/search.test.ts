@@ -36,6 +36,14 @@ test('remote, hybrid and on site are read only when the post says so', () => {
   for (const no of ['We build hybrid cloud software.', 'Monitor remote sensors on hybrid vehicles.', 'Hybrid mobile apps with React', 'This role is not remote.', 'Support remote teams', 'Remote work is not available']) assert.equal(at(['Toronto'], no), null, no);
 });
 
+test('remote, hybrid and on site in the words real posts use', () => {
+  const cases = { hybrid: ['Remote Position: Hybrid Region: Americas', 'This role will be in-office on a hybrid schedule. Team Members will be expected to work in the office at least 3 days per week.', 'Work hybrid from our Toronto office', 'You can work hybrid from one of our offices', 'Able to work from our Toronto office on a hybrid schedule', 'Work Location Type: Hybrid', 'Modèle de travail : Hybride Numéro de demande : 1',
+      'This role requires on-site presence (3 days per week) at our Mississauga site.', 'This position is eligible for the Hybrid Work Program, with a minimum requirement of three (3) days per week onsite.', 'Join us. #LI-SJ1 #LI-Hybrid'],
+    remote: ['Remote Position: Yes Region: Americas', 'With a fully remote workplace, we provide flexibility. We build a hybrid human + AI model.', 'Location:\u00a0Remote (Global) Type:\u00a0Internship'], onsite: ['Location: This role is on-site in Toronto, ON.', 'This role is for Fully Onsite work.', 'Reliable transportation to work onsite at our Bobcaygeon location every day'],
+    none: ['Remote Position: No', 'Our approach, supporting office, remote, and hybrid work based on business needs.', 'Participate in video and in-person interviews', 'On-site cafeteria and free refreshments', 'Location: Toronto (in person or hybrid)', 'Pay may vary in line with our hybrid working policy', '#LI-Hybrid #LI-Onsite'] };
+  for (const [want, posts] of Object.entries(cases)) for (const p of posts) assert.equal(workIn(['Toronto, ON'], 'Intern', p) ?? 'none', want, p);
+});
+
 test('headings and lists from a job page are kept', () => {
   const t = jobText('<h2>About us</h2><p>We build bridges.</p><p><strong>What you will do</strong></p><ul><li>Write code</li><li>Test <b>it</b></li></ul><p><b>Note:</b> bring lunch.</p>');
   assert.deepEqual(blocks(t), [{ kind: 'heading', text: 'About us' }, { kind: 'text', text: 'We build bridges.' }, { kind: 'heading', text: 'What you will do' }, { kind: 'list', items: ['Write code', 'Test it'] }, { kind: 'text', text: 'Note: bring lunch.' }]);

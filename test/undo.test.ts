@@ -115,6 +115,7 @@ test('a closing date is read only when the post states it clearly', () => {
   assert.equal(day('Applications are open until January 31, 2027, and we review them'), '2027-01-31');
   assert.equal(day('Closing date: 2027-02-03'), '2027-02-03');
   assert.equal(day('Apply by 5 February 2027.'), '2027-02-05');
+  assert.equal(day('Application deadline: Monday, January 18, 2027'), '2027-01-18');
   assert.equal(day('Application Deadline: 02/03/2027'), null, 'February 3 or March 2: it does not say');
   assert.equal(day('Start date: May 3, 2027'), null);
   assert.equal(day('Deadline-driven team. Founded June 1, 2010'), null);

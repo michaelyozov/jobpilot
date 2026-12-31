@@ -12,7 +12,7 @@ export const level = (n: number): Level => n >= GOOD ? 'good' : n >= OK ? 'ok' :
 export const viewOf = (j: JobRow): View | null => j.status === 'applied' || j.status === 'filtered' ? null : j.status === 'skipped' || j.status === 'closed' && !j.kept ? 'skipped' : j.kept ? 'kept' : 'new';
 
 /** How the list is put in order, and what it is narrowed to. An empty choice means any. */
-export const SORTS = { suggested: 'Suggested order', newest: 'Newest', closing: 'Closing soon', match: 'Best match' } as const;
+export const SORTS = { suggested: 'Suggested', newest: 'Newest', closing: 'Closing soon', match: 'Best match' } as const;
 export type Sort = keyof typeof SORTS;
 export interface Look { sort: Sort; place: string; length: string; work: string; match: string }
 export const PLAIN: Look = { sort: 'suggested', place: '', length: '', work: '', match: '' };
