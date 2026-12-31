@@ -190,6 +190,17 @@ test('I answer in my own words, and it’s kept as a note I can read and delete'
   assert.equal((await e.db.q('SELECT * FROM notes')).length, 0);
   assert.equal(e.model.asked.length, 0, 'questions are made by rules');
 });
+test('a skill that is only nice to have is no reason to question a line', async (t) => {
+  const { a } = await sam(t);
+
+  const { questions } = (await a('GET', '/jobs/1/questions')).data;
+
+  assert.deepEqual(
+    questions.map((q: any) => [q.where, q.why.map((w: any) => w.rule)]),
+    [['Bus Tracker', ['number', 'reworded', 'skill']]],
+    'Python is needed, and Excel is a bonus',
+  );
+});
 test('an answer joins my facts only when I say so', async (t) => {
   const { a } = await sam(t),
     [q] = (await a('GET', '/jobs/1/questions')).data.questions,
