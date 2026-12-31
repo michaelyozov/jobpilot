@@ -212,7 +212,7 @@ export function JobView({
     nice = p.rows.filter((r) => !must.includes(r));
   const rows = (all: typeof p.rows) => (
     <ul>
-      {all.map((r) => (
+      {all.map((r, at) => (
         <Beside
           as="li"
           key={r.row.text}
@@ -222,7 +222,13 @@ export function JobView({
           yours={
             <>
               {notes(r.reasons)}
-              <RowNote row={r.row} i={r.i} job={j.id} asked={r.reasons.length > 0} />
+              <RowNote
+                row={r.row}
+                i={r.i}
+                job={j.id}
+                asked={r.reasons.length > 0}
+                before={[...(all === nice ? must : []), ...all.slice(0, at)].map((x) => x.row)}
+              />
             </>
           }
         >

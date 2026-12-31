@@ -297,7 +297,20 @@ export const rowMark = ({ row, i, reasons }: Placed): Mark => ({
 });
 const drafts = new Map<string, string>();
 /** The person's side of one requirement: their own lines, and what those lines show. */
-export function RowNote({ row: r, i, job, asked }: { row: Row; i: number; job: number; asked: boolean }) {
+export function RowNote({
+  row: r,
+  i,
+  job,
+  asked,
+  before = [],
+}: {
+  row: Row;
+  i: number;
+  job: number;
+  asked: boolean;
+  /** The rows above this one, so the same gap isn't pointed out twice. */
+  before?: Row[];
+}) {
   const key = `${job} ${r.text}`,
     [adding, setAdding] = useState(() => !!drafts.get(key)),
     mine = proofs(r, asked),
@@ -309,6 +322,8 @@ export function RowNote({ row: r, i, job, asked }: { row: Row; i: number; job: n
       I have this
     </button>
   );
+  const again = r.state === 'none' && can && lacking(r).every((m) => before.some((b) => lacking(b).includes(m)));
+  if (again && !adding) return null;
   if (r.state === 'judge' || (asked && !mine.length && r.state !== 'none')) return null;
   return (
     <>

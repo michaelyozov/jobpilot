@@ -37,7 +37,7 @@ export function nameOf(q: Query): string {
       .map((m) => `${m} months`)
       .join(' or '),
     q.pay && 'pay stated',
-    q.take && 'jobs I can take',
+    q.take && 'without jobs I can’t take',
   ];
   const t = [first.filter(Boolean).join(' '), ...rest].filter(Boolean).join(', ');
   return (t.charAt(0).toUpperCase() + t.slice(1)).slice(0, 60);
@@ -99,6 +99,11 @@ export function Filters({ query, set, me }: { query: Query; set: (next: Query) =
           ))}
         </Menu.RadioGroup>
       </Pick>
+      {(me?.hasProfile || me?.hasSetup) && (
+        <button className="filter" aria-pressed={!!query.take} onClick={() => pick('take', query.take ? '' : 'yes')}>
+          Hide jobs I can’t take
+        </button>
+      )}
       {(['place', 'term', 'months', 'work'] as const).map((k) => {
         const chosen = split(query[k]),
           n = counts?.[k] ?? {},
@@ -137,11 +142,6 @@ export function Filters({ query, set, me }: { query: Query; set: (next: Query) =
       <button className="filter" aria-pressed={!!query.pay} onClick={() => pick('pay', query.pay ? '' : 'yes')}>
         Pay stated {counts && <span className="count num">{counts.pay}</span>}
       </button>
-      {counts?.take != null && (
-        <button className="filter" aria-pressed={!!query.take} onClick={() => pick('take', query.take ? '' : 'yes')}>
-          Jobs I can take <span className="count num">{counts.take}</span>
-        </button>
-      )}
       {me && <Kept query={query} set={set} narrowed={narrowed} />}
       {narrowed && (
         <button className="filter plain" onClick={() => set(sort ? { sort } : {})}>
