@@ -62,6 +62,12 @@ interface Line {
   timeline: { at: string; what: string; detail: string }[] | null;
   created_at: string;
 }
+/** Really delete what was taken off the list more than an hour ago. */
+const clear = (q: Q, now: Date, job: number | null = null) =>
+  q('DELETE FROM applications WHERE removed_at < $1 AND ($2::int IS NULL OR job_id = $2)', [
+    new Date(now.getTime() - 3_600_000),
+    job,
+  ]);
 const WENT = ['applied', 'test', 'interview', 'offer'];
 /** Write down one thing that happened. Pressing undo soon after takes it back, so the timeline shows what is true. */
 async function happened(q: Q, person: string, job: number, at: Date, was: string | null, stage: string): Promise<void> {
@@ -96,11 +102,12 @@ export const applicationRoutes = ({ db, now }: Parts) =>
       async (c) => {
         const p = c.var.person;
         if (!p) return c.json(SIGN_IN, 401);
-        const rows = await db.as(p.id, (q) =>
-          q<Line>(
-            `SELECT a.*, j.title, j.company, c.logo, c.hue, j.locations, j.deadline, j.closed_at, EXISTS (SELECT FROM resumes r WHERE r.job_id = a.job_id) AS r, EXISTS (SELECT FROM letters l WHERE l.job_id = a.job_id) AS l, EXISTS (SELECT FROM kept_posts k WHERE k.job_id = a.job_id) AS k, (SELECT json_agg(json_build_object('at', e.at, 'what', e.what, 'detail', e.detail) ORDER BY e.at, e.id) FROM events e WHERE e.job_id = a.job_id) AS timeline FROM applications a JOIN jobs j ON j.id = a.job_id JOIN companies c ON c.id = j.company_id ORDER BY a.created_at DESC, a.job_id`,
-          ),
-        );
+        const rows = await db.as(p.id, async (q) => {
+          await clear(q, now());
+          return q<Line>(
+            `SELECT a.*, j.title, j.company, c.logo, c.hue, j.locations, j.deadline, j.closed_at, EXISTS (SELECT FROM resumes r WHERE r.job_id = a.job_id) AS r, EXISTS (SELECT FROM letters l WHERE l.job_id = a.job_id) AS l, EXISTS (SELECT FROM kept_posts k WHERE k.job_id = a.job_id) AS k, (SELECT json_agg(json_build_object('at', e.at, 'what', e.what, 'detail', e.detail) ORDER BY e.at, e.id) FROM events e WHERE e.job_id = a.job_id) AS timeline FROM applications a JOIN jobs j ON j.id = a.job_id JOIN companies c ON c.id = j.company_id WHERE a.removed_at IS NULL ORDER BY a.created_at DESC, a.job_id`,
+          );
+        });
         return c.json(
           {
             today: today(now()),
@@ -153,6 +160,8 @@ export const applicationRoutes = ({ db, now }: Parts) =>
         if (!(await db.q('SELECT 1 FROM jobs WHERE id = $1', [id])).length)
           return c.json({ problem: 'That job isn’t here.' }, 404);
         await db.as(p.id, async (q) => {
+          await clear(q, now(), id);
+          await q('UPDATE applications SET removed_at = NULL WHERE job_id = $1', [id]);
           const was = (await q<{ stage: string }>('SELECT stage FROM applications WHERE job_id = $1', [id]))[0]?.stage;
           await q(
             "INSERT INTO applications (user_id, job_id, stage, created_at) VALUES ($1, $2, 'saved', $3) ON CONFLICT DO NOTHING",
@@ -177,12 +186,13 @@ export const applicationRoutes = ({ db, now }: Parts) =>
             ]);
           const stage = x.stage ?? was ?? 'saved';
           if (stage !== was) await happened(q, p.id, id, now(), was ?? null, stage);
-          // Keep the post on the way out of "saved". It often disappears before the interview.
+          // Keep the post on the way out of "saved". It often disappears before the interview. The first copy stays for
+          // good: it's the one they applied to, whatever the post says later.
           if (WENT.includes(stage) && !WENT.includes(was ?? 'saved'))
             await q(
               `INSERT INTO kept_posts (user_id, job_id, title, company, description, facts, kept_at)
               SELECT $1, id, title, company, description, facts, $3 FROM jobs WHERE id = $2 AND description <> ''
-              ON CONFLICT (user_id, job_id) DO UPDATE SET title = excluded.title, company = excluded.company, description = excluded.description, facts = excluded.facts, kept_at = excluded.kept_at`,
+              ON CONFLICT DO NOTHING`,
               [p.id, id, now()],
             );
         });
@@ -206,7 +216,7 @@ export const applicationRoutes = ({ db, now }: Parts) =>
         if (!p) return c.json(SIGN_IN, 401);
         const [k] = await db.as(p.id, (q) =>
           q<{ title: string; company: string; description: string; kept_at: string }>(
-            'SELECT title, company, description, kept_at FROM kept_posts WHERE job_id = $1',
+            'SELECT k.title, k.company, k.description, k.kept_at FROM kept_posts k JOIN applications a USING (user_id, job_id) WHERE k.job_id = $1 AND a.removed_at IS NULL',
             [c.req.valid('param').id],
           ),
         );
@@ -220,13 +230,17 @@ export const applicationRoutes = ({ db, now }: Parts) =>
         method: 'delete',
         path: '/applications/{id}',
         summary: 'Take a job off my list',
+        description: 'It is really deleted after an hour. Until then, saving it again brings everything back.',
         request: { params: Id },
         responses: { 200: json(z.object({ ok: z.literal(true) })), 401: problem('Signed out') },
       }),
       async (c) => {
         const p = c.var.person;
         if (!p) return c.json(SIGN_IN, 401);
-        await db.as(p.id, (q) => q('DELETE FROM applications WHERE job_id = $1', [c.req.valid('param').id]));
+        await db.as(p.id, async (q) => {
+          await clear(q, now());
+          await q('UPDATE applications SET removed_at = $2 WHERE job_id = $1', [c.req.valid('param').id, now()]);
+        });
         return c.json({ ok: true as const }, 200);
       },
     );

@@ -98,4 +98,8 @@ ALTER TABLE searches ENABLE ROW LEVEL SECURITY;
 CREATE POLICY own ON searches TO person USING (user_id = nullif(current_setting('app.person', true), '')::uuid) WITH CHECK (user_id = nullif(current_setting('app.person', true), '')::uuid);
 GRANT SELECT, INSERT, UPDATE, DELETE ON searches TO person;
 `,
+  `
+-- A job taken off the list waits an hour before it's really gone, so undo can bring back its notes, post and timeline.
+ALTER TABLE applications ADD COLUMN removed_at timestamptz;
+`,
 ];

@@ -58,10 +58,11 @@ export async function viewer(db: Db, person: string, now: Date): Promise<Viewer>
       rank: p ? matcher(p, forOrder(setup), now) : null,
       take: p || told ? (l) => listed(l, setup, judge(l)) : null,
       stages: new Map(
-        (await q<{ job_id: number; stage: StageName }>('SELECT job_id, stage FROM applications')).map((r) => [
-          r.job_id,
-          r.stage,
-        ]),
+        (
+          await q<{ job_id: number; stage: StageName }>(
+            'SELECT job_id, stage FROM applications WHERE removed_at IS NULL',
+          )
+        ).map((r) => [r.job_id, r.stage]),
       ),
     };
   });

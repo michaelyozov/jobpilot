@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { takeDetail } from '../server/store.ts';
 import assert from 'node:assert/strict';
 import { reminders, sorted } from '../web/lib/tracking.ts';
 import type { Application } from '../web/lib/api.ts';
@@ -100,4 +101,36 @@ test('reminders: late steps, closing jobs and two quiet weeks, nothing else', ()
   assert.match(r[0]!.text, /Interview for C1, yesterday/);
   assert.ok(r[0]!.late);
   assert.match(r[1]!.text, /closes in 3 days/);
+});
+test('the post I applied to is never replaced, and undo brings everything back', async (t) => {
+  const e = await engine(t);
+  await e.scan([listing(1)]);
+  await takeDetail(e.db, 1, 'Requirements\n\n- The first wording', e.now());
+  const a = await e.person('ana'),
+    kept = async () => JSON.stringify((await a('GET', '/applications/1/post')).data),
+    one = async () => (await a('GET', '/applications')).data.all[0];
+  await a('PUT', '/applications/1', { stage: 'applied', notes: 'Asked Priya about the team' });
+  e.pass(3_600_000);
+  await takeDetail(e.db, 1, 'Requirements\n\n- Another wording', e.now());
+
+  for (const stage of ['saved', 'applied', 'closed', 'offer']) {
+    await a('PUT', '/applications/1', { stage });
+    assert.match(await kept(), /The first wording/, `after ${stage}`);
+    e.pass(3_600_000);
+  }
+  const before = await one();
+
+  await a('DELETE', '/applications/1');
+  assert.equal(await one(), undefined);
+  assert.equal((await a('GET', '/applications/1/post')).status, 404);
+  assert.equal((await a('GET', '/jobs/1')).data.stage, null);
+  await a('PUT', '/applications/1', { stage: 'offer' });
+  assert.deepEqual(await one(), before, 'undo brings back the notes, the post and the timeline');
+  assert.match(await kept(), /The first wording/);
+
+  await a('DELETE', '/applications/1');
+  e.pass(3_700_000);
+  await a('GET', '/applications');
+  assert.deepEqual(await e.db.q('SELECT 1 FROM applications'), [], 'after an hour it is really gone');
+  assert.deepEqual(await e.db.q('SELECT 1 FROM kept_posts'), []);
 });

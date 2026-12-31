@@ -59,12 +59,13 @@ You were away, so I picked. Each one says what it would take to change it. The o
 | | Prettier ran first in Stage A, not last | Several agents were about to edit the same files | |
 | | Work from different stages ran at the same time when it didn't overlap | You said to swarm it. Stage B's three tries and the Ontario study started during Stage A | |
 | | Grades and security clearance always say "Check this" | Your setup doesn't ask for them, so the app can't know | Add a question to setup |
-| | The post is kept when a job moves out of "Saved", and again if you apply again | That is the wording you applied to | `server/routes/applications.ts` |
+| | The post is kept when a job moves out of "Saved", and that first copy is never replaced | It's the wording you applied to | `server/routes/applications.ts` |
 | | Your resume alone never says "You can't take this one". Only your own setup answers can | A resume can be old or misread | `server/eligible.ts` |
 | | "5+ years of experience" says "check", not "can't" | Posts often ask for more than they need | Same file |
 | | If you skip a setup question about term, length or place, the app stays quiet about it | Otherwise nearly every job would say "check" | Same file |
 | | A post we couldn't read never says "You can apply" | We haven't seen what it asks for | `server/jobs.ts` |
 | | Your right to work can change what a job says, but never the order of jobs | Your rule | Same file |
+| | A job you take off your list is really deleted after an hour | So Undo can bring back its notes, post and timeline | Same file |
 | | Undoing a stage within a minute also removes it from the timeline | A slip isn't part of your history | Same file |
 
 New packages in Stage A: Prettier, to format code. Nothing else.
