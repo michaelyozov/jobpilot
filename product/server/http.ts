@@ -1,10 +1,11 @@
 import { OpenAPIHono, type z } from '@hono/zod-openapi';
 import type { Db } from './db.ts';
 import { Problem } from './schemas.ts';
+import type { Desk } from './desk.ts';
 
 export interface Person { id: string; email: string }
 export type Env = { Variables: { person: Person | null } };
-export interface Parts { db: Db; logos: string; now: () => Date; webOrigins: string[] }
+export interface Parts { db: Db; logos: string; now: () => Date; webOrigins: string[]; desk: Desk }
 
 export const json = <T extends z.ZodType>(schema: T, description = 'OK') => ({ content: { 'application/json': { schema } }, description });
 export const body = <T extends z.ZodType>(schema: T) => ({ content: { 'application/json': { schema } }, required: true });

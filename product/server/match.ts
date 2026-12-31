@@ -40,9 +40,11 @@ function graduating(text: string): [from: number, to: number] | null {
 }
 const lastYear = (p: Profile) => Math.max(0, ...p.education.flatMap((e) => [...e.dates.matchAll(/\b20\d\d\b/g)].map((m) => Number(m[0]))));
 /** Compare each requirement with the resume. Every "have it" points at a real line, and nothing is inferred. */
-export function match(requirements: Requirement[], p: Profile): Row[] {
+export const match = (requirements: Requirement[], p: Profile): Row[] => matcher(p)(requirements);
+/** The same for many jobs: the resume is read only once. */
+export function matcher(p: Profile): (requirements: Requirement[]) => Row[] {
   const lines = linesOf(p), known = lines.map((l) => ({ ...l, skills: new Set(skillsIn(l.text)) }));
-  return requirements.map((r) => {
+  return (requirements) => requirements.map((r) => {
     if (r.kind === 'judge') return { ...r, state: 'judge', proof: [], missing: [] };
     if (r.kind === 'study') { const s = study(r, p), window = graduating(r.text), end = lastYear(p), outside = !!window && !!end && (end < window[0] || end > window[1]);
       const when = window && (window[1] === 9999 ? `${window[0]} or later` : !window[0] ? `by ${window[1]}` : window[0] === window[1] ? `in ${window[0]}` : `${window[0]} to ${window[1]}`);

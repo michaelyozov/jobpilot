@@ -9,3 +9,5 @@ export function age(iso: string, now = new Date()): string { const d = daysSince
 /** Days until a date, from the start of today. */
 export const daysTo = (date: string, now = new Date()): number => Math.round((new Date(`${date}T00:00`).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / DAY);
 export const place = (l: string[]): string => !l.length ? 'Place not stated' : l.length === 1 ? l[0]! : l.length === 2 ? l.join(' or ') : `${l[0]} and ${l.length - 1} more`;
+/** An address on this site to go back to, or null. Anything else could send people to a stranger's page. */
+export const inside = (to: string): string | null => /^\/(?![/\\])[\w/?=&%-]*$/.test(to) ? to : null;

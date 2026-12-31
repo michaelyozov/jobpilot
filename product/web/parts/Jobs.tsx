@@ -10,6 +10,7 @@ import { PAGE } from '../lib/brand.ts';
 import { Bar, useMe } from './Bar.tsx';
 import { Actions } from './Actions.tsx';
 import { JobView } from './JobView.tsx';
+import { Match } from './Match.tsx';
 import { Logo, tint } from './Logo.tsx';
 
 const AREAS = ['GTA', 'Ontario', 'Quebec', 'British Columbia', 'Alberta', 'Manitoba', 'Saskatchewan', 'Atlantic Canada', 'Waterloo Region', 'Greater Vancouver', 'Ottawa', 'Montreal', 'Remote'];
@@ -56,6 +57,6 @@ export function Jobs({ first, firstJob, me: firstMe }: { first: JobList; firstJo
               <Logo src={j.logo} name={j.company} /><span className="row-main"><span className="row-title">{j.title}</span><span className="row-sub">{j.company} · {place(j.locations)}{j.unsure.length > 0 && <i> · {j.unsure.join(' and ')} not stated</i>}</span></span><RowEnd j={j} /></a>; })}</div></div>}
       </section>
       <section className="detail" aria-label="Job" aria-busy={job.isPlaceholderData}><button className="button plain slim only-small" onClick={() => go(filters, null)}><ArrowLeft size={16} aria-hidden /> All jobs</button>
-        <div className="scroll" ref={pane}>{job.isError ? <div className="empty"><h2>{job.error.message}</h2><p className="muted">It may have been taken down.</p></div> : job.data && rows.length + Number(!!chosen) > 0 ? <JobView key={job.data.id} job={job.data} actions={<Actions job={job.data} me={me ?? null} />} /> : null}</div></section>
+        <div className="scroll" ref={pane}>{job.isError ? <div className="empty"><h2>{job.error.message}</h2><p className="muted">It may have been taken down.</p></div> : job.data && rows.length + Number(!!chosen) > 0 ? <JobView key={job.data.id} job={job.data} actions={<Actions job={job.data} me={me ?? null} />} match={<Match job={job.data} />} /> : null}</div></section>
     </main></>;
 }

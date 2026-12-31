@@ -1,3 +1,4 @@
+import type { Model, ModelRequest } from '../../src/core/model.ts';
 import type { Profile } from '../../src/resume/profile.ts';
 /** Invented people. Nobody real is in any test. */
 export const SAM: Profile = {
@@ -24,3 +25,13 @@ Cashier, Corner Grocer, June 2025 to present
 - Helped 100 customers a day and trained 2 new cashiers
 - Tracked weekly stock counts in Excel
 `;
+/** Stands in for Claude in tests: instant, free, and does what the test tells it. */
+export class FakeModel implements Model {
+  asked: ModelRequest[] = []; answers: Record<string, unknown> = {}; fail: Error | null = null; hold: Promise<unknown> | null = null;
+  async generate<T>(r: ModelRequest): Promise<T> {
+    this.asked.push(r); if (this.hold) await this.hold; if (this.fail) throw this.fail; const p = (r.schema as { properties: object }).properties, kind = 'contact' in p ? 'upload' : 'greeting' in p || 'paragraphs' in p ? 'letter' : 'resume';
+    const a = this.answers[kind] ?? (kind === 'upload' ? SAM_READ : null); if (!a) throw new Error(`No pretend answer for ${kind}`); return structuredClone(typeof a === 'function' ? a(r) : a) as T;
+  }
+}
+/** What Claude returns for Sam's resume: the same facts, without ids. */
+export const SAM_READ = { ...SAM, education: SAM.education.map(({ id: _, ...e }) => e), projects: SAM.projects.map(({ id: _, ...e }) => ({ ...e, bullets: e.bullets.map((b) => b.text) })), experience: SAM.experience.map(({ id: _, ...e }) => ({ ...e, bullets: e.bullets.map((b) => b.text) })) };

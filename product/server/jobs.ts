@@ -1,10 +1,11 @@
 import { blocks } from '../../src/core/blocks.ts';
+import type { Requirement } from './facts.ts';
 import type { Profile } from '../../src/resume/profile.ts';
 import { daysSince } from './days.ts';
 import { compete } from './competition.ts';
 import type { Db } from './db.ts';
 import type { Facts } from './facts.ts';
-import { match, tally } from './match.ts';
+import { matcher, tally, type Row } from './match.ts';
 import type { z } from '@hono/zod-openapi';
 import type { Card, Job, JobQuery, Stage } from './schemas.ts';
 import { SKILLS } from './skills.ts';
@@ -12,13 +13,13 @@ import { SKILLS } from './skills.ts';
 type CardOut = z.infer<typeof Card>; type JobOut = z.infer<typeof Job>; type Query = z.infer<typeof JobQuery>; type StageName = z.infer<typeof Stage>;
 interface Line { id: number; title: string; company: string; logo: string | null; hue: number | null; locations: string[]; areas: string[]; posted: string; deadline: string | null; closed_at: string | null; term: string | null; months: number[]; work: string | null; facts: Facts }
 const CARD = 'j.id, j.title, j.company, c.logo, c.hue, j.locations, j.areas, coalesce(j.posted_at, j.first_seen) AS posted, j.deadline, j.closed_at, j.term, j.months, j.work, j.facts';
-export interface Viewer { profile: Profile | null; stages: Map<number, StageName> }
-export const nobody: Viewer = { profile: null, stages: new Map() };
+export interface Viewer { match: ((r: Requirement[]) => Row[]) | null; stages: Map<number, StageName> }
+export const nobody: Viewer = { match: null, stages: new Map() };
 export async function viewer(db: Db, person: string): Promise<Viewer> {
-  return db.as(person, async (q) => ({ profile: (await q<{ profile: Profile }>('SELECT profile FROM profiles'))[0]?.profile ?? null, stages: new Map((await q<{ job_id: number; stage: StageName }>('SELECT job_id, stage FROM applications')).map((r) => [r.job_id, r.stage])) }));
+  return db.as(person, async (q) => { const p = (await q<{ profile: Profile }>('SELECT profile FROM profiles'))[0]?.profile; return { match: p ? matcher(p) : null, stages: new Map((await q<{ job_id: number; stage: StageName }>('SELECT job_id, stage FROM applications')).map((r) => [r.job_id, r.stage])) }; });
 }
 function card(l: Line, v: Viewer, unsure: string[] = []): CardOut {
-  const t = v.profile && tally(match(l.facts.requirements, v.profile));
+  const t = v.match && tally(v.match(l.facts.requirements));
   return { id: l.id, title: l.title, company: l.company, logo: l.logo && `/api/logos/${l.logo}`, hue: l.hue, locations: l.locations, postedAt: l.posted, deadline: l.deadline, closed: !!l.closed_at, term: l.term, months: l.months, work: l.work, pay: l.facts.pay?.value ?? null, unsure, match: t && t.of ? t : null, stage: v.stages.get(l.id) ?? null };
 }
 /** A length counts by its four month block, so a 3 month job shows under 4 and a 13 month one under 16. */
@@ -41,7 +42,7 @@ export async function listJobs(db: Db, f: Query, v: Viewer): Promise<{ jobs: Car
   const from = `FROM jobs j JOIN companies c ON c.id = j.company_id WHERE ${where.join(' AND ')}`, [n] = await db.q<{ n: number }>(`SELECT count(*)::int AS n ${from}`, p), [s] = await db.q<{ at: string | null }>('SELECT max(checked_at) AS at FROM sources');
   // Jobs that state what was asked for come before the ones that don't say.
   const sure = [f.term && 'j.term IS NULL', f.months && "j.months = '{}'", f.work && 'j.work IS NULL', f.place && `NOT j.areas @> ARRAY[${arg(f.place)}]::text[]`].filter(Boolean).map((x) => `(${x})::int`).join(' + ');
-  const byMatch = f.sort === 'match' && v.profile, order = `${sure ? `${sure}, ` : ''}${f.sort === 'closing' ? 'j.deadline ASC NULLS LAST,' : ''} coalesce(j.posted_at, j.first_seen) DESC, j.id DESC`;
+  const byMatch = f.sort === 'match' && v.match, order = `${sure ? `${sure}, ` : ''}${f.sort === 'closing' ? 'j.deadline ASC NULLS LAST,' : ''} coalesce(j.posted_at, j.first_seen) DESC, j.id DESC`;
   const unsure = (l: Line) => [f.place && !l.areas.includes(f.place) && 'place', f.term && !l.term && 'term', f.months && !l.months.length && 'length', f.work && !l.work && 'work type'].filter((x): x is string => !!x);
   const rows = await db.q<Line>(`SELECT ${CARD} ${from} ORDER BY ${order} ${byMatch ? '' : `LIMIT ${f.count} OFFSET ${f.from}`}`, p); let cards = rows.map((l) => card(l, v, unsure(l)));
   if (byMatch) { const worth = (c: CardOut) => c.match ? (c.match.met + 1) / (c.match.of + 2) : 0; cards = cards.sort((a, b) => a.unsure.length - b.unsure.length || worth(b) - worth(a)).slice(f.from, f.from + f.count); }
@@ -51,7 +52,7 @@ export async function getJob(db: Db, id: number, v: Viewer, now: Date): Promise<
   const [l] = await db.q<Line & { url: string; description: string; detail: JobOut['detail']; first_seen: string; skills: string[] }>(`SELECT ${CARD}, j.url, j.description, j.detail, j.first_seen, j.skills FROM jobs j JOIN companies c ON c.id = j.company_id WHERE j.id = $1`, [id]); if (!l) return null;
   const sources = await db.q<{ id: string; name: string; checked_at: string | null }>('SELECT DISTINCT s.id, s.name, s.checked_at FROM postings p JOIN sources s ON s.id = p.source WHERE p.job_id = $1 AND p.misses < 2', [id]);
   const changes = await db.q<JobOut['changes'][number]>('SELECT at, what, was, now FROM changes WHERE job_id = $1 ORDER BY at DESC, id DESC LIMIT 10', [id]), { requirements, ...facts } = l.facts;
-  return { ...card(l, v), url: l.url, post: blocks(l.description), detail: l.detail, firstSeen: l.first_seen, closedAt: l.closed_at, facts, asks: requirements.length, changes,
+  return { ...card(l, v), url: l.url, post: blocks(l.description), detail: l.detail, firstSeen: l.first_seen, closedAt: l.closed_at, facts, asks: requirements.length, rows: v.match?.(requirements) ?? null, changes,
     checkedAt: sources.map((s) => s.checked_at).filter((x): x is string => !!x).sort().at(-1) ?? null,
     sources: sources.map((s) => ({ name: s.id === 'coawp' ? s.name : `${s.name}’s own job page`, credit: s.id === 'coawp' ? 'https://coawp.com' : null })),
     guess: compete({ company: l.company, openDays: daysSince(l.posted, now), lists: sources.length, remote: l.work === 'Remote', locations: l.locations, skills: new Set(requirements.flatMap((r) => r.skills)).size }) };

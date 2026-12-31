@@ -8,6 +8,9 @@ type Api = typeof api;
 export type JobList = InferResponseType<Api['jobs']['$get'], 200>;
 export type JobCard = JobList['jobs'][number];
 export type Job = InferResponseType<Api['jobs'][':id']['$get'], 200>;
+export type SavedProfile = InferResponseType<Api['profile']['$get'], 200>;
+export type Profile = NonNullable<SavedProfile>['profile'];
+export type Reading = InferResponseType<Api['profile']['reading']['$get'], 200>;
 export type Me = InferResponseType<Api['me']['$get'], 200>;
 
 /** What to say when something fails, in the engine's own words when it has any. */

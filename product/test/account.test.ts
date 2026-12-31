@@ -24,14 +24,14 @@ test('a request from another website is refused', async (t) => {
 });
 test('the database itself hides other people, even from a careless query', async (t) => {
   const { db, person, scan } = await engine(t); await scan([listing(1)]); await person('ana'); await person('bo'); const [ana, bo] = (await db.q<{ id: string }>('SELECT id FROM users ORDER BY email')).map((u) => u.id) as [string, string];
-  const put = { profiles: "INSERT INTO profiles (user_id, profile) VALUES ($1, '{}')", resumes: "INSERT INTO resumes (user_id, job_id, draft, profile) VALUES ($1, 1, '{}', '{}')", letters: "INSERT INTO letters (user_id, job_id, letter, profile) VALUES ($1, 1, '{}', '{}')", applications: "INSERT INTO applications (user_id, job_id, stage) VALUES ($1, 1, 'saved')", usage: "INSERT INTO usage (user_id, day, kind, n) VALUES ($1, '2026-12-30', 'resume', 1)" };
+  const put = { profiles: "INSERT INTO profiles (user_id, profile) VALUES ($1, '{}')", resumes: "INSERT INTO resumes (user_id, job_id, draft, profile) VALUES ($1, 1, '{}', '{}')", letters: "INSERT INTO letters (user_id, job_id, letter, profile) VALUES ($1, 1, '{}', '{}')", applications: "INSERT INTO applications (user_id, job_id, stage) VALUES ($1, 1, 'saved')", usage: "INSERT INTO usage (user_id, day, kind, n) VALUES ($1, '2026-12-30', 'resume', 1)", work: "INSERT INTO work (user_id, kind, state, started_at) VALUES ($1, 'upload', 'running', now())" };
   for (const [table, sql] of Object.entries(put)) {
     await db.as(ana, (q) => q(sql, [ana])); assert.equal((await db.as(ana, (q) => q(`SELECT * FROM ${table}`))).length, 1, table); assert.equal((await db.as(bo, (q) => q(`SELECT * FROM ${table}`))).length, 0, `${table} leaks`);
     await db.as(bo, (q) => q(`DELETE FROM ${table}`)); assert.equal((await db.q(`SELECT * FROM ${table}`)).length, 1, `${table} can be deleted by others`); await assert.rejects(db.as(bo, (q) => q(sql, [ana])), /row-level security/, `${table} can be written by others`);
     assert.equal((await db.as('', (q) => q(`SELECT * FROM ${table}`))).length, 0, 'nobody sees nothing');
   }
-  for (const secret of ['users', 'sessions', 'tasks']) await assert.rejects(db.as(bo, (q) => q(`SELECT * FROM ${secret}`)), /permission denied/);
-  const personal = await db.q<{ t: string; on: boolean }>("SELECT c.relname AS t, c.relrowsecurity AS on FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid WHERE a.attname = 'user_id' AND c.relkind = 'r' AND c.relname <> 'sessions'"); assert.equal(personal.length, 5); assert.ok(personal.every((p) => p.on), 'every table with a person in it is locked');
+  for (const secret of ['users', 'sessions', 'tasks', 'spend']) await assert.rejects(db.as(bo, (q) => q(`SELECT * FROM ${secret}`)), /permission denied/);
+  const personal = await db.q<{ t: string; on: boolean }>("SELECT c.relname AS t, c.relrowsecurity AS on FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid WHERE a.attname = 'user_id' AND c.relkind = 'r' AND c.relname <> 'sessions'"); assert.equal(personal.length, 6); assert.ok(personal.every((p) => p.on), 'every table with a person in it is locked');
 });
 test('deleting an account removes every trace, and needs the password', async (t) => {
   const { db, person, scan } = await engine(t); await scan([listing(1)]); const a = await person('ana'), [u] = await db.q<{ id: string }>('SELECT id FROM users'); await db.as(u!.id, (q) => q("INSERT INTO applications (user_id, job_id, stage, notes) VALUES ($1, 1, 'saved', 'private note')", [u!.id]));

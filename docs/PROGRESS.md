@@ -55,6 +55,7 @@ New work lives in `product/` on the branch `product`. The app you use now is unt
 | Phase 1, requirements | Done. `docs/product/REQUIREMENTS.md`. Your approval is still needed |
 | Phase 2, design | Done. Three looks in `product/design/index.html`, Daylight picked. Your approval is still needed |
 | Slice 1, skeleton | Works on this Mac. No real web address, because that needs an account |
+| Slice 3, match | Works. Upload or paste a resume, check it, see your own line next to each requirement, add what you left out |
 | Slice 2, jobs | Works. 427 open student jobs from coawp.com and 24 employers |
 
 What I chose for you is in `docs/DECISIONS-FOR-MICHAEL.md`.
