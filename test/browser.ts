@@ -50,6 +50,8 @@ export async function start(t: TestContext, o: { fresh?: boolean; seed?: (s: Pic
   page.on('pageerror', (e) => problems.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && !o.allowErrors?.test(m.text())) problems.push(m.text()); });
   t.after(async () => { await context.close(); stop.abort(); server.closeAllConnections(); server.close(); assert.deepEqual(problems, [], 'the browser reported no errors'); });
   await page.goto(url);
+  // SLOW=6 npm test runs the pages as if the computer were six times slower, which brings out tests that depend on timing.
+  if (process.env.SLOW) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW) });
   return { app, page, url, server, opened, asked, rated, unread };
 }
-export const until = async (ok: () => boolean | Promise<boolean>, what: string) => { for (let i = 0; i < 80; i++) { if (await ok()) return; await new Promise((r) => setTimeout(r, 50)); } assert.fail(`Timed out waiting until ${what}`); };
+export const until = async (ok: () => boolean | Promise<boolean>, what: string) => { for (let i = 0; i < 300; i++) { if (await ok()) return; await new Promise((r) => setTimeout(r, 50)); } assert.fail(`Timed out waiting until ${what}`); };

@@ -11,7 +11,10 @@ const columnOf = (s: Stage): Stage => s === 'withdrawn' ? 'rejected' : s;
 
 export function Applied({ act, version }: { act: Actions; version: number }) {
   const [d, setD] = useState<Tracked>(), [error, setError] = useState(''), [open, setOpen] = useState<number>(), [adding, setAdding] = useState(false), [over, setOver] = useState<Stage>(), [drag, setDrag] = useState<number>();
-  const load = useCallback(() => get<Tracked>('/applications').then((x) => { setD(x); setError(''); }, (e) => setError((e as Error).message)), []);
+  // An answer that was asked for before the latest change is out of date. Showing it would put a card back where it was.
+  const asked = useRef(0), saving = useRef(0);
+  const load = useCallback(() => { const n = ++asked.current; return get<Tracked>('/applications').then((x) => { if (n !== asked.current || saving.current) return; setD(x); setError(''); }, (e) => setError((e as Error).message)); }, []);
+  const change: Actions['change'] = (o) => { asked.current++; saving.current++; return act.change(o).finally(() => { saving.current--; void load(); }); };
   useEffect(() => { void load(); }, [load, version]);
   if (!d) return error ? <Special title="Couldn’t open this"><p>{error}</p><button className="go" onClick={() => void load()}>Try again</button></Special> : <Special title="Opening"><Bar label="Opening" /></Special>;
 
@@ -19,11 +22,11 @@ export function Applied({ act, version }: { act: Actions; version: number }) {
   const move = (a: App, stage: Stage) => {
     if (a.stage === stage) return; const was = a.stage;
     setD((x) => x && { ...x, applications: x.applications.map((y) => y.jobId === a.jobId ? { ...y, stage } : y) });
-    void act.change({ label: `${a.company} moved to ${STAGE[stage]}`, method: 'PUT', path: `/applications/${a.jobId}`, data: { stage }, back: () => setD((x) => x && { ...x, applications: x.applications.map((y) => y.jobId === a.jobId ? { ...y, stage: was } : y) }) }).then(back);
+    void change({ label: `${a.company} moved to ${STAGE[stage]}`, method: 'PUT', path: `/applications/${a.jobId}`, data: { stage }, back: () => { asked.current++; setD((x) => x && { ...x, applications: x.applications.map((y) => y.jobId === a.jobId ? { ...y, stage: was } : y) }); } });
   };
   const due = d.reminders.filter((r) => r.dueAt <= Date.now()), logo = (id: number) => d.applications.find((a) => a.jobId === id)?.logo ?? null, shown = d.applications.find((a) => a.jobId === open);
-  const answer = (s: Tracked['suggestions'][number], accept: boolean) => { setD({ ...d, suggestions: d.suggestions.filter((x) => x.id !== s.id) }); void act.change({ label: accept ? `${s.company} moved to ${STAGE[s.stage]}` : `Ignored the email from ${s.company}`, path: `/suggestions/${s.id}`, data: { accept }, back }).then(back); };
-  const finish = (r: Tracked['reminders'][number]) => { setD({ ...d, reminders: d.reminders.filter((x) => x.id !== r.id) }); void act.change({ label: `Done with ${r.company}`, path: `/reminders/${r.id}/done`, back }).then(back); };
+  const answer = (s: Tracked['suggestions'][number], accept: boolean) => { setD({ ...d, suggestions: d.suggestions.filter((x) => x.id !== s.id) }); void change({ label: accept ? `${s.company} moved to ${STAGE[s.stage]}` : `Ignored the email from ${s.company}`, path: `/suggestions/${s.id}`, data: { accept }, back }); };
+  const finish = (r: Tracked['reminders'][number]) => { setD({ ...d, reminders: d.reminders.filter((x) => x.id !== r.id) }); void change({ label: `Done with ${r.company}`, path: `/reminders/${r.id}/done`, back }); };
 
   return <div className="page"><header className="title"><h1>Applied</h1><p className="soft">Drag a job when something changes, or use the arrow keys.</p><button onClick={() => setAdding(!adding)}>Add one yourself</button></header>
     {error && <p className="problem inline" role="alert">{error}</p>}

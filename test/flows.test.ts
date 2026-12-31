@@ -159,3 +159,18 @@ test('new jobs arriving in the background never move the list under him', async 
   app.store.db.prepare('UPDATE jobs SET score=99 WHERE id=?').run(Number(before.split(' ')[0])); await until(async () => !(await top()).startsWith(before.split(' ')[0]!), 'the top job moves away');
   const moved = await scroll.evaluate((e) => e.scrollTop); assert.ok(moved > 1000 && moved < 2200, `the list does not chase a job that was sorted elsewhere (${moved})`); assert.equal(await title(page), open, 'the open job stays open'); assert.equal(app.store.jobs().length, 86);
 });
+
+test('an answer that left before a card was moved never puts the card back', async (t) => {
+  const { page, app } = await start(t, { seed: ({ app, rated }) => { app.tracker.apply(rated(1)); } });
+  await page.getByRole('button', { name: /^Applied/ }).click(); const card = page.locator('.app', { hasText: 'Company 1' }); await card.waitFor();
+  // Hold one answer that still says "Applied", as a slow moment would.
+  let release = () => {}, asked = 0, held = false; const wait = new Promise<void>((r) => { release = r; });
+  // The sidebar asks first, then the board.
+  await page.route('**/api/applications', async (r) => { if (++asked !== 2) return r.continue(); const old = await r.fetch(); held = true; await wait; await r.fulfill({ response: old }); });
+  app.tracker.setNotes(1, 'changed elsewhere'); await until(() => held, 'the board asks again');
+
+  await card.focus(); await page.keyboard.press('ArrowRight'); await until(() => app.tracker.applications()[0]!.stage === 'assessment', 'the move is saved'); await page.waitForTimeout(500); release(); await page.waitForTimeout(300);
+
+  assert.equal(await page.getByRole('region', { name: 'Test' }).locator('.app').count(), 1, 'the card stays where he put it');
+  await page.keyboard.press('ArrowRight'); await until(() => app.tracker.applications()[0]!.stage === 'interview', 'it still has the focus');
+});
