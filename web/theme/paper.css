@@ -162,7 +162,9 @@
   container-type: inline-size;
 }
 .cv {
+  /* These match src/resume/render.ts and server/paper.ts. Change them together. */
   --text: 691;
+  --name: 1.75;
   --most: 62.4px;
   --side: clamp(22px, calc(var(--most) - (816px - 100cqw) * 0.35), var(--most));
   --u: calc((100cqw - 2 * var(--side)) / var(--text));
@@ -179,6 +181,7 @@
 }
 .cv.letter-paper {
   --text: 624;
+  --name: 1.6;
   --most: 96px;
   padding-top: calc(96 * var(--u));
   line-height: 1.5;
@@ -189,7 +192,7 @@
 }
 .cv .name {
   font-weight: 700;
-  font-size: 1.75em;
+  font-size: calc(var(--name) * 1em);
   line-height: 1.15;
   text-align: center;
 }
@@ -231,7 +234,6 @@
   margin: 0.08em 0;
 }
 .cv.letter-paper .name {
-  font-size: 1.6em;
   line-height: 1.2;
   text-align: left;
 }

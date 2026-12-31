@@ -532,9 +532,7 @@ export function ResumePage({
                     {past.has('summary') && bad(past.get('summary')!)}
                     {p.summary && own([p.summary])}
                     <p className="said">
-                      {p.summary
-                        ? 'Your words, on your resume'
-                        : 'Your resume has no summary, so nothing here is in your words.'}
+                      {p.summary ? 'Your words, on your resume' : 'Your resume has no summary to compare this with.'}
                     </p>
                     <div className="line">
                       {unread.includes('summary') && (

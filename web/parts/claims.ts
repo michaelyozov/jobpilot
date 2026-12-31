@@ -60,8 +60,16 @@ function past(problems: string[], text = ''): Past | null {
     else if (/leaves out that you helped/.test(p)) other.push('It hides that you helped, and didn’t do it alone');
     else other.push(p[0]!.toUpperCase() + p.slice(1));
   }
-  words.sort((a, b) => text.toLowerCase().indexOf(a.toLowerCase()) - text.toLowerCase().indexOf(b.toLowerCase()));
-  return { words, say: [...(words.length ? [`Your words don’t say ${quoted(words)}`] : []), ...other].join('. ') };
+  const low = text.toLowerCase(),
+    at = (w: string) => low.indexOf(w.toLowerCase());
+  // "Second" and "year" side by side read better as one: “Second year”.
+  const runs: string[] = [];
+  for (const w of words.sort((a, b) => at(a) - at(b))) {
+    const both = `${runs.at(-1)} ${w}`;
+    if (runs.length && low.includes(both.toLowerCase())) runs[runs.length - 1] = both;
+    else runs.push(w);
+  }
+  return { words: runs, say: [...(runs.length ? [`Your words don’t say ${quoted(runs)}`] : []), ...other].join('. ') };
 }
 /** What goes past the person's own facts, by line. The engine's own rule, run here so the thread breaks at once. */
 export function pastFacts(s: Sheet, p: Profile): Map<string, Past> {
