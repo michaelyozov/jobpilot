@@ -51,11 +51,6 @@
   background: var(--surface);
   box-shadow: var(--lift);
   outline: 0;
-  transition: opacity 110ms;
-}
-.menu[data-starting-style],
-.menu[data-ending-style] {
-  opacity: 0;
 }
 .menu-item {
   display: flex;
