@@ -38,9 +38,10 @@ test('a year of study the person is not in means they cannot, with the sentence'
   assert.equal(take(needs('Must be in third or fourth year of study'), { year: 3 }).answer, 'can');
   assert.equal(take(needs('Must be in third or fourth year of study')).answer, 'check');
 });
-test('degree dates answer only when the setup is empty', () => {
+test('a resume alone can raise a question, but only an answer in the setup can rule a job out', () => {
   const line = needs('Must be in third or fourth year of study');
-  assert.equal(take(line, {}, SAM).answer, 'cannot');
+  assert.equal(take(line, {}, SAM).answer, 'check');
+  assert.equal(take(line, { year: 2 }, SAM).answer, 'cannot');
   assert.equal(take(line, { year: 3 }, SAM).answer, 'can');
 });
 test('a post that leaves a way around is a question', () => {
@@ -69,7 +70,7 @@ test('finishing outside the window means they cannot', () => {
   const d = 'You must be graduating between December 2027 and August 2028.';
   assert.equal(take(d, { graduates: '2029-04' }).answer, 'cannot');
   assert.equal(take(d, { graduates: '2028-04' }).answer, 'can');
-  assert.equal(take(d, {}, SAM).answer, 'cannot');
+  assert.equal(take(d, {}, SAM).answer, 'check');
   assert.equal(take(d).answer, 'check');
 });
 test('co-op students only', () => {
@@ -80,12 +81,12 @@ test('co-op students only', () => {
   );
   assert.equal(take('Our co-op program has helped students grow since 1999.', { coop: false }).answer, 'can');
 });
-test("a master's or PhD job is not for a bachelor's student", () => {
-  assert.equal(take(needs("Enrolled in a Master's or PhD program"), {}, SAM).answer, 'cannot');
+test("a master's or PhD job is a question for a bachelor's student, because only the resume says so", () => {
+  assert.equal(take(needs("Enrolled in a Master's or PhD program"), {}, SAM).answer, 'check');
   assert.equal(take(needs("Enrolled in a Master's or PhD program")).answer, 'check');
   assert.equal(take(needs("Enrolled in a Bachelor's, Master's or PhD program"), {}, SAM).answer, 'can');
   assert.equal(take('You will work with our PhD researchers.', {}, SAM).answer, 'can');
-  assert.equal(take('We build robots.', {}, SAM, { title: 'PhD Research Intern' }).answer, 'cannot');
+  assert.equal(take('We build robots.', {}, SAM, { title: 'PhD Research Intern' }).answer, 'check');
 });
 test('citizen, resident or permit: all three fit', () => {
   const d = needs('Must be a Canadian citizen or permanent resident or have a valid work permit');
@@ -119,44 +120,67 @@ test('a licence and a language', () => {
   const both = take(needs('Fluent in English and French'), { languages: ['English'] });
   assert.deepEqual([both.answer, both.reasons.map((r) => r.name)], ['cannot', ['French']]);
 });
-test('experience is a wall only when it is long and clearly needed', () => {
+test('years of experience are a question, never a wall', () => {
   assert.equal(take(needs('0-2 years of experience with Java'), {}, SAM).answer, 'can');
   assert.equal(take(needs('2+ years of experience with Java'), {}, SAM).answer, 'check');
-  assert.equal(take(needs('Minimum 5 years of professional experience'), {}, SAM).answer, 'cannot');
+  assert.equal(take(needs('Minimum 5 years of professional experience'), { year: 2 }, SAM).answer, 'check');
   assert.equal(take(needs('5 years of experience or an equivalent mix of school and work'), {}, SAM).answer, 'check');
   assert.equal(take(needs('Minimum 5 years of professional experience')).answer, 'check');
 });
 test('grades', () => {
   const smart: Profile = { ...SAM, education: [{ ...SAM.education[0]!, details: ['GPA: 3.9/4.0'] }] };
   assert.equal(take(needs('Minimum GPA of 3.5'), {}, smart).answer, 'can');
-  assert.equal(take(needs('Minimum GPA of 3.95'), {}, smart).answer, 'cannot');
+  assert.equal(take(needs('Minimum GPA of 3.95'), {}, smart).answer, 'check');
   assert.equal(take(needs('Minimum GPA of 3.5'), {}, SAM).answer, 'check');
 });
-test('the term on offer against the terms they are free', () => {
-  const at = (terms: string[], offered = ['Summer 2027']) =>
-    take('We build maps.', { terms }, null, { terms: offered }).answer;
-  assert.deepEqual([at(['Summer 2027']), at(['Fall 2027']), at([])], ['can', 'cannot', 'check']);
-  assert.equal(at(['Fall 2027'], ['Summer 2027', 'Fall 2027']), 'can');
-  assert.equal(at(['Summer 2027'], ['Spring 2027']), 'check');
-  assert.equal(at(['Fall 2027'], ['Summer 2026']), 'check');
+test('the term in the post against the terms they are free', () => {
+  const at = (terms: string[], offered = 'Summer 2027') =>
+    take('We build maps.', { terms }, null, { title: `Developer Intern, ${offered}` }).answer;
+  // Never said: no reason at all, or nearly every job would be a question.
+  assert.deepEqual([at(['Summer 2027']), at(['Fall 2027']), at([])], ['can', 'cannot', 'can']);
+  assert.equal(at(['Summer 2027'], 'Spring 2027'), 'check');
 });
-test('the length against the months they have', () => {
-  const at = (months: number[], lengths = [16]) => take('We build maps.', { months }, null, { lengths }).answer;
-  assert.deepEqual([at([16]), at([4, 8]), at([])], ['can', 'cannot', 'check']);
-  assert.equal(at([4], [4, 16]), 'can');
-  // Free for 8 months may still mean 4 is fine, so it's a question.
-  assert.equal(at([8], [4]), 'check');
+test('the length in the post against the months they have', () => {
+  const at = (months: number[], line = 'This is a 16-month co-op.') => take(line, { months }).answer;
+  assert.deepEqual([at([16]), at([4, 8]), at([])], ['can', 'cannot', 'can']);
+  assert.equal(at([4], 'This is a 4 or 16 month co-op.'), 'can');
+  assert.equal(at([8], 'This is a 4 month co-op.'), 'cannot');
+  assert.equal(at([12], 'This is an 11 month co-op.'), 'can');
+  assert.equal(at([4], 'This is a 6 month co-op.'), 'check');
+  assert.equal(at([8], 'This co-op is a minimum of 4 months.'), 'can');
 });
-test('the place against where they can work', () => {
-  const at = (places: string[], locations: string[]) => take('We build maps.', { places }, null, { locations }).answer;
-  assert.equal(at(['GTA'], ['Toronto, ON']), 'can');
-  assert.equal(at(['GTA'], ['Vancouver, BC']), 'cannot');
-  assert.equal(at(['GTA'], ['Vancouver, BC', 'Toronto, ON']), 'can');
-  assert.equal(at(['GTA'], ['Canada']), 'check');
-  assert.equal(at([], ['Toronto, ON']), 'check');
-  assert.equal(at(['Remote'], ['Remote, Canada']), 'can');
-  assert.equal(at(['GTA'], ['Remote, Canada']), 'check');
-  assert.equal(at([], []), 'can');
+test('a term or length only the list of jobs gave is not in the post, so it is no reason', () => {
+  const v = take('We build maps.', { terms: ['Fall 2027'], months: [4] }, null, {
+    terms: ['Summer 2027'],
+    lengths: [16],
+  });
+  assert.deepEqual(v, { answer: 'can', reasons: [] });
+});
+test('the place against where they can work, with a sentence that names it', () => {
+  const at = (places: string[], locations: string[], line: string) => take(line, { places }, null, { locations });
+  assert.equal(at(['GTA'], ['Toronto, ON'], 'Work from our Toronto office.').answer, 'can');
+  const far = at(['GTA'], ['Montréal, QC'], 'We have fun. Our office is in Montreal.');
+  assert.deepEqual([far.answer, far.reasons[0]?.quote], ['cannot', 'Our office is in Montreal.']);
+  assert.equal(at(['GTA'], ['Vancouver, BC', 'Toronto, ON'], 'Work from our Vancouver office.').answer, 'can');
+  assert.equal(at(['GTA'], ['Vancouver, BC'], 'Work from our Vancouver or Toronto office.').answer, 'check');
+  // Nothing to quote, or nothing to compare with.
+  assert.equal(at(['GTA'], ['Vancouver, BC'], 'We build maps.').answer, 'can');
+  assert.equal(at([], ['Vancouver, BC'], 'Work from our Vancouver office.').answer, 'can');
+});
+test('another field of study is a question, never a no', () => {
+  const at = (line: string) => take(needs(line), { year: 2 }, SAM).answer;
+  assert.equal(at('Enrolled in a Bachelor of Nursing program'), 'check');
+  assert.ok(!take(needs('Enrolled in a Bachelor of Nursing program')).reasons.some((r) => r.kind === 'subject'));
+  assert.equal(at('Enrolled in a computer science degree'), 'can');
+});
+test('what the post says is not needed is not a limit', () => {
+  for (const line of ["No driver's licence is required", 'You do not need to be enrolled in a co-op program'])
+    assert.equal(take(needs(line), { licence: false, coop: false }).answer, 'can', line);
+  // Here the words about not needing something are the rule.
+  assert.notEqual(
+    take(needs('Must not require visa sponsorship to work in Canada'), { status: 'other' }).answer,
+    'can',
+  );
 });
 test('two sentences that disagree are a question', () =>
   assert.equal(
@@ -202,19 +226,19 @@ test('every reason quotes words that are really in the post, and the answer foll
     fc.property(posts, setups, (lines, setup) => {
       const p = post(lines.join('\n'), { locations: ['Toronto, ON'] }),
         v = canTake(p, setup, SAM, NOW),
-        flat = [p.title, ...p.locations, p.description].join('\n').replace(/\s+/g, ' ');
+        flat = [p.title, p.description].join('\n').replace(/\s+/g, ' ');
       for (const r of v.reasons) {
         assert.ok(r.quote.length > 0 && r.quote.length <= 280);
         assert.ok(flat.includes(r.quote), `${r.quote} not in ${flat}`);
         assert.notEqual(r.kind, 'skill');
-        assert.notEqual(r.kind, 'subject');
+        if (r.kind === 'subject') assert.equal(r.answer, 'ask');
       }
       const no = v.reasons.some((r) => r.answer === 'no');
       assert.equal(v.answer, no ? 'cannot' : v.reasons.length ? 'check' : 'can');
     }),
     { numRuns: 500 },
   ));
-test('someone who said nothing and has no resume is never told they cannot', () =>
+test('someone who said nothing is never told they cannot, with or without a resume', () =>
   fc.assert(
     fc.property(posts, (lines) => {
       assert.notEqual(

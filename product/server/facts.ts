@@ -62,7 +62,7 @@ function around(s: string, at: number): string {
   return `${from ? '…' : ''}${from ? cut.replace(/^\S*\s/, '') : cut}…`;
 }
 
-const MONEY = String.raw`\$\s?(\d[\d,]*(?:\.\d+)?)\s?(k)?`,
+const MONEY = String.raw`(?:\$|\bCAD|\bCA\$)\s?(\d[\d,]*(?:\.\d+)?)\s?(k)?`,
   PAY = new RegExp(
     String.raw`(?:CAD|CA|C|USD|US)?\s?${MONEY}(?:\s?(?:CAD|USD))?(?:\s*(?:-|–|—|to|and)\s*(?:CAD|CA|C|USD|US)?\s?\$?\s?(\d[\d,]*(?:\.\d+)?)\s?(k)?)?`,
     'gi',
@@ -78,6 +78,8 @@ const NOT_PAY =
   /\b(million|billion|bonus|allowance|stipend for|reimburs\w*|fund(?:ing|s)?|assets|revenue|scholarship|discount|credit|referral|wellness|grant|worth of|raised)\b/i;
 const say = (n: number) =>
   `$${n.toLocaleString('en-CA', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
+const PAY_WORD = /\b(?:pay|salary|salaries|wages?|compensation|hiring range|taux horaire|salaire|rémunération)\b/i,
+  EXTRA = /\b(?:reward|bursary|gift|budget|donat\w+|prize|sales)\b|\$\s?[\d.,]+\s?(?:M|B|bn)\b/i;
 /** Pay, only when the amount, the unit and the size all make sense together. */
 export function payIn(all: string[]): Fact | null {
   let us: Fact | null = null;
@@ -96,11 +98,21 @@ export function payIn(all: string[]): Fact | null {
         fits(after) ??
         fits(before) ??
         (i > 0 && /\b(pay|salary|compensation|wage|rate)\b/i.test(all[i - 1]!) ? fits(all[i - 1]!) : undefined);
-      if (!unit || (hi !== null && hi < lo)) continue;
+      // "Hiring range: $25 - $28" is pay too. The post gives no unit, so none is added.
+      const bare =
+        !unit &&
+        (PAY_WORD.test(s.slice(0, m.index)) || (i > 0 && PAY_WORD.test(all[i - 1]!) && all[i - 1]!.length < 60)) &&
+        !EXTRA.test(near) &&
+        !/^\s?(?:an?|per|each|every|\/)\s?\w/i.test(after) &&
+        [
+          [15, 120],
+          [28000, 400000],
+        ].some(([min, max]) => lo >= min! && (hi ?? lo) <= max!);
+      if ((!unit && !bare) || (hi !== null && hi < lo)) continue;
       const own = m[0] + s.slice(m.index + m[0].length, m.index + m[0].length + 8),
         american = /US\$|USD/.test(own) && !/CAD|CA\$|C\$/.test(own);
       const fact = {
-        value: `${say(lo)}${hi && hi !== lo ? ` to ${say(hi)}` : ''} ${unit[1]}${american ? ' (US dollars)' : ''}`,
+        value: `${say(lo)}${hi && hi !== lo ? ` to ${say(hi)}` : ''}${unit ? ` ${unit[1]}` : ''}${american ? ' (US dollars)' : ''}`,
         quote: around(s, m.index),
       };
       // Many posts give both. The Canadian amount is the one that applies here.

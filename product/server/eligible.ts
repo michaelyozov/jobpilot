@@ -2,10 +2,13 @@ import type { Profile } from '../../src/resume/profile.ts';
 import { areasOf } from './areas.ts';
 import { sentences, type Facts } from './facts.ts';
 import {
+  fieldLimit,
   lengthFit,
   limitsOf,
+  MINE,
   monthOf,
   placeFit,
+  placesNamed,
   read,
   remember,
   seasonOf,
@@ -17,7 +20,7 @@ import {
 } from './parts.ts';
 import type { PartKind, Reason, Setup, Verdict } from './setup.ts';
 
-/** The parts that can shut someone out. A missing skill never can, and neither can a field of study. */
+/** The parts that can matter for the whole job. A missing skill never can, and a field of study is only a question. */
 const FIRM = new Set<PartKind>([
   'year',
   'dates',
@@ -31,6 +34,7 @@ const FIRM = new Set<PartKind>([
   'place',
   'grades',
   'years',
+  'subject',
 ]);
 /** Only sentences that could hold a limit are read closely. Everything else is skipped, which keeps 3,000 jobs quick. */
 const WORTH =
@@ -45,6 +49,7 @@ const ABOUT_THEM =
 const YOU_ARE =
   /\b(?:purs(?:u)?(?:ing|it)|enrol\w*|current\w*|complet\w*|study towards|candidates?|open (?:only )?to|only|looking for|applicants?|degree|student|ongoing)\b/i;
 type Post = { title: string; description: string; facts: Facts };
+type Job = Post & { locations: string[] };
 interface Rule {
   limit: Limit;
   quote: string;
@@ -65,8 +70,13 @@ export const limitsIn = remember(
 function limitsOfPost(job: Post): Rule[] {
   const flat = (s: string) => s.replace(/\s+/g, ' ').trim(),
     must = new Set<string>(),
-    nice = new Set<string>();
-  for (const r of job.facts.requirements) for (const s of [r.text, ...sentences(r.text)]) (r.must ? must : nice).add(s);
+    nice = new Set<string>(),
+    fields = new Map<string, string>();
+  for (const r of job.facts.requirements)
+    for (const s of [r.text, ...sentences(r.text)]) {
+      (r.must ? must : nice).add(s);
+      if (r.must && r.kind === 'study') fields.set(s, r.text);
+    }
   const out: Rule[] = [];
   let before = '';
   for (const s of sentences(job.description)) {
@@ -76,6 +86,8 @@ function limitsOfPost(job: Post): Rule[] {
     if (nice.has(s) || !WORTH.test(s)) continue;
     const listed = must.has(s);
     if (!listed && (!ASKS.test(s) || ABOUT_THEM.test(s))) continue;
+    const field = fields.has(s) ? fieldLimit(s, fields.get(s)!) : null;
+    if (field) out.push({ limit: split ? { ...field, loose: true } : field, quote: quoteOf(s, field.at) });
     for (const limit of limitsOf(s)) {
       if (limit.soft || limit.minor || !FIRM.has(limit.kind)) continue;
       if (limit.kind === 'level' && !YOU_ARE.test(s)) continue;
@@ -92,6 +104,12 @@ function limitsOfPost(job: Post): Rule[] {
 /** Facts may be cut with a "…" for the screen. The quote keeps only words that are really there. */
 const exact = (quote: string) => quoteOf(quote.replace(/^…|…$/g, '').trim(), 0);
 
+/** Terms and lengths can also come from the list of jobs. Only words that are in the post can be a reason. */
+function inPost(job: Job, quote: string): boolean {
+  const words = exact(quote);
+  return !!words && [job.title, job.description].some((t) => t.replace(/\s+/g, ' ').includes(words));
+}
+const OR_MORE = /\b(?:minimum|at least)\b|\d\s?\+|\bor (?:more|longer)\b/i;
 /** The terms a job is offered in, and roughly when it runs. */
 function timeOf(facts: Facts): { terms: string[]; months: number[]; run: Run | undefined } {
   const terms = facts.term?.value.match(/(?:Winter|Spring|Summer|Fall|Autumn) 20\d\d/gi) ?? [],
@@ -109,33 +127,26 @@ function timeOf(facts: Facts): { terms: string[]; months: number[]; run: Run | u
 }
 const list = (names: string[]) =>
   names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`;
-function termAnswer(terms: string[], me: Me): Answer {
+/** Null when they never said when they are free. Asking about it on every job would help nobody. */
+function termAnswer(terms: string[], me: Me): Answer | null {
+  if (!me.setup.terms.length) return null;
   const starts = terms.map(seasonOf);
   // A term that is over is a mistake in the post, so it can't rule anyone out.
-  if (!me.setup.terms.length || starts.every((m) => m + 3 < me.now)) return 'ask';
+  if (starts.every((m) => m + 3 < me.now)) return 'ask';
   if (terms.some((t, i) => me.setup.terms.includes(termAt(starts[i]!)) && !/spring/i.test(t))) return 'yes';
   // "Spring" means January at some schools and May at others.
   return terms.some((t) => /spring/i.test(t)) ? 'ask' : 'no';
 }
 /** Can this person take this job? "Cannot" needs a firm limit and something they really said that fails it. */
-export function canTake(
-  job: { title: string; description: string; locations: string[]; facts: Facts },
-  setup: Setup,
-  profile: Profile | null,
-  now: Date,
-): Verdict {
+export function canTake(job: Job, setup: Setup, profile: Profile | null, now: Date): Verdict {
   return judge(job, limitsIn(job), read(profile, setup, now));
 }
 /** The same for many jobs: the resume is read only once. */
-export function taker(
-  setup: Setup,
-  profile: Profile | null,
-  now: Date,
-): (job: { title: string; description: string; locations: string[]; facts: Facts }) => Verdict {
+export function taker(setup: Setup, profile: Profile | null, now: Date): (job: Job) => Verdict {
   const me = read(profile, setup, now);
   return (job) => judge(job, limitsIn(job), me);
 }
-function judge(job: { title: string; locations: string[]; facts: Facts }, rules: Rule[], me: Me): Verdict {
+function judge(job: Job, rules: Rule[], me: Me): Verdict {
   const { terms, months, run } = timeOf(job.facts),
     found = new Map<string, (Reason | { kind: PartKind; name: string; answer: 'yes'; quote: string })[]>();
   const add = (kind: PartKind, name: string, answer: Answer, quote: string) => {
@@ -150,12 +161,17 @@ function judge(job: { title: string; locations: string[]; facts: Facts }, rules:
     found.set(key, [...(found.get(key) ?? []), { kind, name, answer, quote } as Reason]);
   };
   for (const { limit, quote } of rules) {
-    const { answer } = limit.ask(me, run);
-    add(limit.kind, limit.name, answer === 'no' && limit.loose ? 'ask' : answer, quote);
+    const { answer, proof } = limit.ask(me, run),
+      // A resume leaves things out, so only something the person said in the setup can rule a job out.
+      said = proof?.some((p) => p.where === MINE);
+    add(limit.kind, limit.name, answer === 'no' && (limit.loose || !said) ? 'ask' : answer, quote);
   }
-  if (terms.length) add('dates', list(terms), termAnswer(terms, me), exact(job.facts.term!.quote));
-  if (months.length)
-    add('length', `${job.facts.length!.value}`, lengthFit(me, months).answer, exact(job.facts.length!.quote));
+  const term = terms.length ? termAnswer(terms, me) : null;
+  if (term && inPost(job, job.facts.term!.quote)) add('dates', list(terms), term, exact(job.facts.term!.quote));
+  if (months.length && me.setup.months.length && inPost(job, job.facts.length!.quote)) {
+    const quote = exact(job.facts.length!.quote);
+    add('length', job.facts.length!.value, lengthFit(me, months, OR_MORE.test(quote)).answer, quote);
+  }
   const where = placeOf(job, me);
   if (where) add('place', where.name, where.answer, where.quote);
   const reasons: Reason[] = [];
@@ -174,20 +190,43 @@ function judge(job: { title: string; locations: string[]; facts: Facts }, rules:
   };
 }
 const areasAt = remember(5_000, (locations: string[]) => locations.join('\n'), areasOf);
-function placeOf(
-  job: { title: string; locations: string[]; facts: Facts },
-  me: Me,
-): { name: string; answer: Answer; quote: string } | null {
-  const { locations, facts } = job,
-    areas = areasAt(locations),
-    places = me.setup.places;
-  // Work from anywhere is no limit, except for someone who left remote work out on purpose.
-  const remote = areas.includes('Remote') || facts.work?.value === 'Remote';
-  if (!locations.length)
-    return places.length && !remote ? { name: 'where it is', answer: 'ask', quote: exact(job.title) } : null;
-  const only = remote && !areas.some((a) => a !== 'Remote' && !a.startsWith('?'));
-  if (only && !places.length) return null;
-  const at = placeFit(me, remote ? [...areas, 'Remote'] : areas).answer;
-  const answer = at === 'no' && only ? 'ask' : at;
-  return answer === 'yes' ? null : { name: list(locations.slice(0, 3)), answer, quote: exact(locations[0]!) };
+const AT_WORK =
+  /\b(?:locat\w+|based|offices?|on-?\s?site|in[- ]person|hybrid|remote\w*|relocat\w+|commut\w+|work(?:ing)? (?:from|in|at|out of)|reside|live in|lieu|bureaux?)\b/i;
+const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** The sentence that says where the job is. The list of jobs has a place too, but that isn't something to quote. */
+const placeSentence = remember(
+  6_000,
+  (job: Job) => `${job.locations.join('|')}\n${job.title}\n${job.description}`,
+  (job): { quote: string; cities: string[] }[] => {
+    const names = [...new Set(job.locations.map((l) => plain(l.split(/[,(;]/)[0]!).trim()))].filter(
+        (n) => n.length > 3,
+      ),
+      found: { quote: string; cities: string[]; work: boolean }[] = [];
+    if (!names.length) return [];
+    for (const s of [job.title.replace(/\s+/g, ' ').trim(), ...sentences(job.description)]) {
+      const low = plain(s),
+        name = names.find((n) => low.includes(n));
+      if (!name) continue;
+      const work = AT_WORK.test(s);
+      // "Canada" is in every second sentence about the company.
+      if (!work && /^(?:canada|remote|ontario|quebec)$/.test(name)) continue;
+      found.push({ quote: quoteOf(s, low.indexOf(name)), cities: work ? placesNamed(s) : [], work });
+    }
+    const best = found.find((f) => f.work) ?? found[0];
+    return best ? [best] : [];
+  },
+);
+function placeOf(job: Job, me: Me): { name: string; answer: Answer; quote: string } | null {
+  const { locations, facts } = job;
+  if (!me.setup.places.length || !locations.length) return null;
+  const areas = areasAt(locations),
+    remote = areas.includes('Remote') || facts.work?.value === 'Remote',
+    only = remote && !areas.some((a) => a !== 'Remote' && !a.startsWith('?')),
+    at = placeFit(me, remote ? [...areas, 'Remote'] : areas).answer;
+  if (at === 'yes') return null;
+  const said = placeSentence(job)[0];
+  if (!said) return null;
+  // The post names a place that fits next to the one that doesn't, or it can be done from anywhere.
+  const fits = said.cities.length > 0 && placeFit(me, said.cities).answer === 'yes';
+  return { name: list(locations.slice(0, 3)), answer: only || fits ? 'ask' : at, quote: said.quote };
 }

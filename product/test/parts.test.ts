@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
-import { requirementsIn, type Requirement } from '../server/facts.ts';
+import { payIn, requirementsIn, type Requirement } from '../server/facts.ts';
 import { match, matcher, forOrder, tally } from '../server/match.ts';
 import { partsOf } from '../server/parts.ts';
 import { NOTHING_SAID, PARTS, type Setup } from '../server/setup.ts';
@@ -286,3 +286,60 @@ test('earlier work terms and "several years" are asked about', () => {
 });
 test('a study permit is not a citizenship question', () =>
   assert.equal(part('Must hold a valid study permit', 'status', { status: 'citizen' })?.answer, 'ask'));
+test('the plan to go back to school is theirs to confirm, until they say when they finish', () => {
+  const line = 'Enrolled in a computer science degree and returning to school after the internship';
+  assert.equal(row(line).state, 'check');
+  assert.equal(row(line, { graduates: '2029-04' }).state, 'have');
+});
+test('broad words are shown by a course or a tool, and are a question when they are not', () => {
+  assert.equal(row('Basic understanding of databases and data structures').state, 'have');
+  assert.equal(row('Know at least one programming language').state, 'have');
+  const none = { ...SAM, education: [], projects: [] };
+  assert.deepEqual(
+    partsOf(requirementsIn('Requirements\n\n- Understanding of data structures')[0]!, {
+      profile: none,
+      setup: NOTHING_SAID,
+      now: NOW,
+    }).map((p) => p.answer),
+    ['ask'],
+  );
+  assert.equal(row('Basic understanding of databases and distributed systems').state, 'check');
+});
+test('computing fields are related to each other, and other fields are for the employer to decide', () => {
+  assert.equal(row('Enrolled in a software engineering degree or a related field').state, 'have');
+  assert.equal(row('Enrolled in a civil engineering degree or a related field').state, 'check');
+  assert.equal(row('Enrolled in a computer engineering degree or a related field').state, 'check');
+  assert.equal(row('Enrolled in Geographic Information Systems, Geography or an associated field').state, 'check');
+});
+test("a driver's licence is always the licence question, never a missing skill", () => {
+  const all = partsOf(requirementsIn("Requirements\n\n- Valid driver's license and Python")[0]!, {
+    profile: SAM,
+    setup: NOTHING_SAID,
+    now: NOW,
+  });
+  assert.deepEqual(
+    all.map((p) => [p.kind, p.answer]),
+    [
+      ['licence', 'ask'],
+      ['skill', 'yes'],
+    ],
+  );
+});
+test('pay with no unit is still pay, and no unit is made up', () => {
+  const pay = (...all: string[]) => payIn(all)?.value ?? null;
+  assert.equal(pay('Hiring Range: $25 - $28'), '$25 to $28');
+  assert.equal(pay('The internship pays the equivalent of CAD 60,000 per year.'), '$60,000 a year');
+  assert.equal(pay('Compensation', '$54,600.00 - $104,600.00'), '$54,600 to $104,600');
+  for (const s of [
+    'We manage $25 billion for our clients.',
+    'Compensation includes a $50 gift card.',
+    'Lunch costs $25.',
+    'Our pay software moves $60 a second.',
+    'Experience with CAD 2024 tools and salary data',
+  ])
+    assert.equal(pay(s), null, s);
+});
+test('a licence in good standing is not about school, and work experience is not years of school', () => {
+  assert.equal(part("Valid driver's licence in good standing", 'grades'), undefined);
+  assert.equal(part('At least 2 years of professional or academic experience in C++', 'year'), undefined);
+});
