@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, Kanban, Rows3 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { api, take, type Application, type Tracked } from '../lib/api.ts';
 import {
   comesNext,
@@ -12,6 +12,7 @@ import {
   sorted,
   STAGE,
   STAGES,
+  type Reminder,
   type Sort,
   type StageName,
 } from '../lib/tracking.ts';
@@ -130,6 +131,19 @@ function Timeline({ a, today }: { a: Application; today: string }) {
     </>
   );
 }
+/** More than this at once is a list nobody reads. The rest are one press away. */
+const FEW = 4;
+const Due = ({ all, show }: { all: Reminder[]; show: (id: number) => void }) => (
+  <ul>
+    {all.map((r) => (
+      <li key={r.id} className={r.late ? 'alert' : ''}>
+        <button className="link" onClick={() => show(r.id)}>
+          {r.text}
+        </button>
+      </li>
+    ))}
+  </ul>
+);
 export function Applications({ first }: { first: Tracked }) {
   const { data } = useQuery({
       queryKey: ['applications'],
@@ -182,6 +196,22 @@ export function Applications({ first }: { first: Tracked }) {
         ),
     );
   };
+  // One steady object, so changing one application draws one row again and not four hundred.
+  const latest = useRef({ move, drop, change, say });
+  latest.current = { move, drop, change, say };
+  const [act] = useState<Act>(() => ({
+    move: (a, s) => latest.current.move(a, s),
+    drop: (a) => latest.current.drop(a),
+    open: (id) => setOpen((was) => (was === id ? null : id)),
+    post: setPost,
+    save: async (a, x) => {
+      setOpen(null);
+      if (await latest.current.change(a.jobId, x)) {
+        drafts.current.delete(a.jobId);
+        latest.current.say('Saved');
+      } else setOpen(a.jobId);
+    },
+  }));
   if (!data.all.length)
     return (
       <div className="leaf plain-leaf">
@@ -247,15 +277,13 @@ export function Applications({ first }: { first: Tracked }) {
         {due.length > 0 && (
           <section className="coming" aria-label="Coming up">
             <h2>Coming up</h2>
-            <ul>
-              {due.map((r) => (
-                <li key={r.id} className={r.late ? 'alert' : ''}>
-                  <button className="link" onClick={() => show(r.id)}>
-                    {r.text}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <Due all={due.slice(0, FEW)} show={show} />
+            {due.length > FEW && (
+              <details>
+                <summary>{due.length - FEW} more</summary>
+                <Due all={due.slice(FEW)} show={show} />
+              </details>
+            )}
           </section>
         )}
         {board ? (
@@ -291,67 +319,9 @@ export function Applications({ first }: { first: Tracked }) {
           </div>
         ) : (
           <ul className="apps" aria-label="Applications">
-            {rows.map((a) => {
-              const t = tint(a.hue);
-              return (
-                <li
-                  key={a.jobId}
-                  id={`job-${a.jobId}`}
-                  style={t.style}
-                  className={`app ${t.className ?? ''} ${a.stage}`}
-                >
-                  <div className="app-job">
-                    <Logo src={a.logo} name={a.company} size={44} />
-                    <Link href={`/jobs/${a.jobId}`}>
-                      <b>{a.title}</b>
-                      <span>
-                        {a.company}, {place(a.locations)}
-                      </span>
-                    </Link>
-                  </div>
-                  <div className="app-went">
-                    <Timeline a={a} today={data.today} />
-                    <p className="app-links">
-                      {a.hasPost && (
-                        <button className="link" onClick={() => setPost(a)}>
-                          The post you applied to
-                        </button>
-                      )}
-                      {(a.hasResume || a.stage === 'saved') && (
-                        <Link href={`/write/${a.jobId}`}>{a.hasResume ? 'My resume' : 'Make a resume'}</Link>
-                      )}
-                      {a.hasLetter && <Link href={`/write/${a.jobId}?letter=1`}>My letter</Link>}
-                      {a.closed && <span className="muted">The post is closed</span>}
-                    </p>
-                  </div>
-                  <div className="app-act">
-                    <StagePick a={a} set={(x) => move(a, x)} />
-                    <button
-                      className="button slim plain"
-                      aria-expanded={open === a.jobId}
-                      aria-label={`Details for ${a.title} at ${a.company}`}
-                      onClick={() => setOpen(open === a.jobId ? null : a.jobId)}
-                    >
-                      {open === a.jobId ? 'Close' : 'Details'}
-                    </button>
-                  </div>
-                  {open === a.jobId && (
-                    <Details
-                      a={a}
-                      drafts={drafts.current}
-                      save={async (x) => {
-                        setOpen(null);
-                        if (await change(a.jobId, x)) {
-                          drafts.current.delete(a.jobId);
-                          say('Saved');
-                        } else setOpen(a.jobId);
-                      }}
-                      drop={() => drop(a)}
-                    />
-                  )}
-                </li>
-              );
-            })}
+            {rows.map((a) => (
+              <Row key={a.jobId} a={a} today={data.today} open={open === a.jobId} drafts={drafts.current} act={act} />
+            ))}
           </ul>
         )}
       </div>
@@ -359,6 +329,68 @@ export function Applications({ first }: { first: Tracked }) {
     </>
   );
 }
+interface Act {
+  move: (a: Application, s: StageName) => void;
+  drop: (a: Application) => void;
+  open: (id: number) => void;
+  post: (a: Application) => void;
+  save: (a: Application, x: Change) => void;
+}
+const Row = memo(function Row({
+  a,
+  today,
+  open,
+  drafts,
+  act,
+}: {
+  a: Application;
+  today: string;
+  open: boolean;
+  drafts: Map<number, Draft>;
+  act: Act;
+}) {
+  const t = tint(a.hue);
+  return (
+    <li id={`job-${a.jobId}`} style={t.style} className={`app ${t.className ?? ''} ${a.stage}`}>
+      <div className="app-job">
+        <Logo src={a.logo} name={a.company} size={44} />
+        <Link href={`/jobs/${a.jobId}`}>
+          <b>{a.title}</b>
+          <span>
+            {a.company}, {place(a.locations)}
+          </span>
+        </Link>
+      </div>
+      <div className="app-went">
+        <Timeline a={a} today={today} />
+        <p className="app-links">
+          {a.hasPost && (
+            <button className="link" onClick={() => act.post(a)}>
+              The post you applied to
+            </button>
+          )}
+          {(a.hasResume || a.stage === 'saved') && (
+            <Link href={`/write/${a.jobId}`}>{a.hasResume ? 'My resume' : 'Make a resume'}</Link>
+          )}
+          {a.hasLetter && <Link href={`/write/${a.jobId}?letter=1`}>My letter</Link>}
+          {a.closed && <span className="muted">The post is closed</span>}
+        </p>
+      </div>
+      <div className="app-act">
+        <StagePick a={a} set={(x) => act.move(a, x)} />
+        <button
+          className="button slim plain"
+          aria-expanded={open}
+          aria-label={`Details for ${a.title} at ${a.company}`}
+          onClick={() => act.open(a.jobId)}
+        >
+          {open ? 'Close' : 'Details'}
+        </button>
+      </div>
+      {open && <Details a={a} drafts={drafts} save={(x) => act.save(a, x)} drop={() => act.drop(a)} />}
+    </li>
+  );
+});
 function Ticket({
   a,
   today,

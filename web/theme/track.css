@@ -50,6 +50,11 @@
   flex-wrap: wrap;
   gap: var(--s2) var(--s5);
 }
+.coming summary {
+  margin: var(--s3) 0;
+  color: var(--ink2);
+  cursor: pointer;
+}
 .coming .link {
   font-weight: 400;
   color: var(--ink);
