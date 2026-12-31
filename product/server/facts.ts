@@ -112,6 +112,7 @@ export function payIn(all: string[]): Fact | null {
 const SEASON =
   /\b(winter|spring|summer|fall|autumn)\s*(?:\/\s*\w+\s*)?(?:of\s+)?(20\d\d)\b|\b(20\d\d)\s+(winter|spring|summer|fall|autumn)\b/i;
 const START = /\b(january|may|september)\s+(?:\d{1,2}(?:st|nd|rd|th)?,?\s+)?(20\d\d)\b/i;
+const SAISON = /(?<!\p{L})(hiver|printemps|été|automne)\s+(20\d\d)\b/iu;
 /** Last year's term left in a reused post is a mistake, not a fact. */
 const current = (year: string) => Number(year) >= new Date().getFullYear();
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1).toLowerCase();
@@ -119,6 +120,12 @@ function termIn(p: Post, all: string[]): Fact | null {
   const inTitle = SEASON.exec(p.title);
   if (inTitle && current(inTitle[2] ?? inTitle[3]!))
     return { value: `${cap(inTitle[1] ?? inTitle[4]!)} ${inTitle[2] ?? inTitle[3]}`, quote: p.title };
+  const enTitre = SAISON.exec(p.title);
+  if (enTitre && current(enTitre[2]!))
+    return {
+      value: `${{ hiver: 'Winter', printemps: 'Spring', été: 'Summer', automne: 'Fall' }[enTitre[1]!.toLowerCase()]} ${enTitre[2]}`,
+      quote: p.title,
+    };
   for (const s of all) {
     const m = SEASON.exec(s);
     if (
@@ -134,7 +141,7 @@ function termIn(p: Post, all: string[]): Fact | null {
       m &&
       current(m[2]!) &&
       /\b(start|begin|term|commenc|from|duration|work period|date)/i.test(s) &&
-      !/graduat|clos|deadline|apply by/i.test(s)
+      !/graduat|clos|deadline|apply by|\bdue\b/i.test(s)
     )
       return {
         value: `${{ january: 'Winter', may: 'Summer', september: 'Fall' }[m[1]!.toLowerCase()]} ${m[2]}`,

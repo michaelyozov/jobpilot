@@ -108,18 +108,19 @@ export function skillsIn(text: string): string[] {
   const t = clean(text);
   return SKILLS.filter((s) => s.test.some((re) => re.test(t))).map((s) => s.name);
 }
-/** The same skills with every place they are named. A name inside a longer one doesn't count twice. */
-export function skillsAt(text: string): { name: string; at: number; end: number }[] {
+const EVERYWHERE = new Map(
+  SKILLS.map((s) => [s.name, s.test.map((re) => new RegExp(re.source, `g${re.flags}`))] as const),
+);
+/** Every place these skills are named. A name inside a longer one doesn't count twice. */
+export function skillsAt(text: string, names: Iterable<string>): { name: string; at: number; end: number }[] {
   const t = clean(text),
-    all = SKILLS.flatMap((s) =>
-      s.test.flatMap((re) =>
-        [...t.matchAll(new RegExp(re.source, `g${re.flags}`))].map((m) => ({
-          name: s.name,
-          at: m.index,
-          end: m.index + m[0].length,
-        })),
-      ),
-    ).sort((a, b) => a.at - b.at || b.end - a.end);
+    all = [...names]
+      .flatMap((name) =>
+        (EVERYWHERE.get(name) ?? []).flatMap((re) =>
+          [...t.matchAll(re)].map((m) => ({ name, at: m.index, end: m.index + m[0].length })),
+        ),
+      )
+      .sort((a, b) => a.at - b.at || b.end - a.end);
   return all.filter((x, i) => !all.slice(0, i).some((y) => y.end >= x.end));
 }
 export const skillGroup = (name: string): string => SKILLS.find((s) => s.name === name)?.group ?? 'Other';

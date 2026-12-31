@@ -224,7 +224,7 @@ function inSchool(me: Me): boolean | null {
 // ---------------------------------------------------------------- reading a sentence
 
 const SOFT =
-    /\b(?:prefer\w*|ideal(?:ly)?|assets?|nice[- ]to[- ]have|bonus|(?:a|big|strong|definite) plus|desir(?:ed|able)|would be (?:great|helpful|an? \w+)|is helpful|not (?:required|mandatory|necessary)|optional|encouraged|atout|souhaitable)\b/gi,
+    /\b(?:prefer\w*|ideal(?:ly)?|assets?|nice[- ]to[- ]have|bonus|(?:a|big|strong|definite) plus|desir(?:ed|able)|would be (?:great|helpful|an? \w+)|is helpful|not (?:required|mandatory|necessary)|optional|encouraged|typical(?:ly)?|atout|souhaitable)\b/gi,
   HARD = /\b(?:required|requires?|must|mandatory|necessary|essential|needed|obligatoire|requise?)\b/i;
 /** Preferred words only reach back to the last "required". "English is required, French is an asset" needs English. */
 function softAt(text: string, at: number, end: number): boolean {
@@ -243,8 +243,10 @@ function softAt(text: string, at: number, end: number): boolean {
   }
   return false;
 }
-const AROUND =
-  /\bor (?:an? )?(?:equivalent|comparable|similar)\b(?! (?:field|program|discipline|degree|major|area|stud))|may also be|(?:also|are) (?:welcome|encouraged|considered)|\bnot (?:strictly )?required\b|\bmay be (?:required|needed|asked)\b|\bif (?:required|applicable)\b|\b(?:exceptional|exceptionally)\b|\bor\W*$|we(?:'|’)ll (?:still )?want to talk/i;
+const EQUIVALENT =
+    /\bor (?:an? )?(?:equivalent|comparable|similar)\b(?! (?:field|program|discipline|degree|major|area|stud))/i,
+  AROUND =
+    /may also be|(?:also|are) (?:welcome|encouraged|considered)|\bnot (?:strictly )?required\b|\bmay be (?:required|needed|asked)\b|\bif (?:required|applicable)\b|\b(?:exceptional|exceptionally)\b|\bor\W*$|we(?:'|’)ll (?:still )?want to talk/i;
 const FIRST = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'],
   COUNT: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, ten: 10 };
 const count = (s: string) => COUNT[s.toLowerCase()] ?? Number(s);
@@ -280,7 +282,7 @@ function yearLimits(t: string): Raw[] {
           after,
         ) || /(?:at least|minimum(?: of)?|no less than)(?: (?:their|your|a|the))?\s*$/i.test(before),
       enter = /\b(?:entering|going into|heading into|starting)\b[^,;]*$/i.test(before),
-      done = /\b(?:completed|completion of|finished|have completed)\b[^,;]*$/i.test(before),
+      done = /\b(?:completed|(?<!towards? (?:the )?)completion of|finished|have completed)\b[^,;]*$/i.test(before),
       later =
         /at the time of|as of|by the (?:start|time)|at the start|when the|during the (?:work )?term|next (?:fall|year|september)/i.test(
           t.slice(m.index),
@@ -522,7 +524,7 @@ function schoolLimits(t: string): Raw[] {
   if (named && /enrol|student|program|pursuing/i.test(t) && !/(?:Canadian|University or) /.test(named[1]!))
     out.push({
       kind: 'program',
-      name: `studying at ${named[1]!.trim()}`,
+      name: `studying at ${named[1]!.replace(/[\s.]+$/, '')}`,
       at: named.index,
       end: named.index + named[0].length,
       ask: (me) => {
@@ -555,7 +557,8 @@ function levelLimits(t: string): Raw[] {
     'any',
     /\bpost-?\s?secondary\b|\b(?:college|university)(?: or |\/| and )(?:college|university)\b|\bany (?:degree|program)|\bdegree (?:or|and\/or) diploma|\bdiploma\/degree|\bdegree\/diploma/gi,
   );
-  const open = hits.some((h) => h.level === 'any'),
+  const open =
+      hits.some((h) => h.level === 'any') || (hits.some((h) => h.level === 'diploma') && /\bdegrees?\b/i.test(t)),
     levels = LEVELS.filter((l) => hits.some((h) => h.level === l));
   if (open && !levels.some((l) => l === 'master' || l === 'phd')) return [];
   const up =
@@ -774,7 +777,7 @@ function languageLimits(t: string): Raw[] {
     !/fluen|proficien|bilingu|communicat|speak|spoken|writ|oral|verbal|literate|knowledge|comfortable|command of|required|requirement|must|mandatory|working in|skills|maîtrise|parl/i.test(
       t,
     ) ||
-    /\b(?:submit|careers|description|transcript|degree|remains|translat\w+|website|version of|majors?|based on an evaluation)\b/i.test(
+    /\b(?:submit|careers|description|transcript|degree|remains|translat\w+|website|version of|majors?|based on an evaluation|limits as much)\b/i.test(
       t,
     )
   )
@@ -965,6 +968,11 @@ function experienceLimits(t: string): Raw[] {
 /** The terms between two months, by the names used in the setup. */
 export const termAt = (m: number): string =>
   `${['Winter', 'Summer', 'Fall'][Math.floor((m % 12) / 4)]} ${Math.floor(m / 12)}`;
+/** The month a term like "Summer 2027" starts in. */
+export function seasonOf(term: string): number {
+  const [name, year] = term.toLowerCase().split(' ');
+  return Number(year) * 12 + ({ winter: 0, spring: 4, summer: 4, fall: 8, autumn: 8 }[name!] ?? 0);
+}
 const free = (me: Me) => mine(`Free in ${list(me.setup.terms, 'and')}`);
 function availabilityLimits(t: string): Raw[] {
   if (/graduat|experience|licen[cs]e|interview|accommodation|recruit/i.test(t)) return [];
@@ -1052,7 +1060,8 @@ export function placeFit(me: Me, areas: string[]): Said {
   if (!places.length) return { answer: 'ask' };
   const proof = mine(`Can work in ${list(places)}`);
   if (areas.some((a) => places.includes(a))) return { answer: 'yes', proof };
-  return { answer: areas.some((a) => a.startsWith('?')) ? 'ask' : 'no', proof };
+  // "?GTA" means the post is too vague to say.
+  return { answer: places.some((p) => areas.includes(`?${p}`)) ? 'ask' : 'no', proof };
 }
 function placeLimits(t: string): Raw[] {
   if (
@@ -1092,8 +1101,12 @@ function placeLimits(t: string): Raw[] {
 /** Everything a sentence asks for that a resume or the setup can answer, apart from skills and the field of study. */
 export function limitsOf(t: string): Limit[] {
   // "For any candidates who are…" and "For 16 month internships…" only speak to some people.
-  if (/^\W*(?:for any candidates?|for (?:candidates|students|applicants) who|if you)\b/i.test(t)) return [];
-  const around = AROUND.test(t);
+  if (/^\W*(?:alternatively|for any candidates?|for (?:candidates|students|applicants) who|if you)\b/i.test(t))
+    return [];
+  const around = AROUND.test(t),
+    // Something else can stand in for a degree or for years of work, but not for a graduation date.
+    equal = EQUIVALENT.test(t),
+    year = /year/i.test(t);
   return [
     ...yearLimits(t),
     ...graduationLimits(t),
@@ -1110,7 +1123,12 @@ export function limitsOf(t: string): Limit[] {
   ].map((l) => ({
     minor: false,
     ...l,
-    loose: around || !!l.loose,
+    loose:
+      around ||
+      !!l.loose ||
+      (equal && ['level', 'year', 'years', 'licence', 'program'].includes(l.kind)) ||
+      // "Third year of a program, or a master's program" takes both.
+      (l.kind === 'level' && year && /\bor\b/i.test(t) && t.search(YEARS_OF_STUDY) >= 0),
     soft: !!l.soft || softAt(t, l.at, l.end),
   }));
 }
@@ -1312,7 +1330,7 @@ const SEP =
   /(\s*[;•]\s*|\.(?:\s+|$)|\s*:\s+|\s+[–—-]\s+|\s*[()]\s*|\s*,\s*(?:and\/or|and|or|plus|as well as)\b\s*|\s*,\s*|\s*\band\/or\b\s*|\s*\b(?:and|or|plus|as well as)\b\s*|\s*[/&+]\s*|\s*\b(?:such as|like|for example|namely)\b\s*|\s*\be·g·,?\s*|\s*\bi·e·,?\s*)/i;
 /** Cuts a line into the things it lists, and works out which are choices and which are all needed. */
 function itemsIn(text: string, spans: [number, number][], names: Set<string>, more: Set<string>): Item[][] {
-  const hits = skillsAt(text).filter((s) => names.has(s.name) && !spans.some(([a, b]) => s.at < b && s.end > a));
+  const hits = skillsAt(text, names).filter((s) => !spans.some(([a, b]) => s.at < b && s.end > a));
   let t = '',
     from = 0;
   const cut = blank(text, spans).replace(
@@ -1421,11 +1439,12 @@ function tidy(raw: string, extra: string): string {
 }
 const REST = 'the rest of this line';
 /** Skills named in a line, and anything else it lists that Workterm doesn't know. */
-function skillParts(r: Requirement, me: Me, spans: [number, number][], names: Set<string>, more: Set<string>): Found[] {
+function skillParts({ groups, names }: Asked, me: Me): Found[] {
   const out: Found[] = [],
-    lineFor = (s: string) => me.known.find((l) => l.skills.has(s));
-  const groups = itemsIn(r.text, spans, names, more),
+    lineFor = (s: string) => me.known.find((l) => l.skills.has(s)),
     asked = new Set<string>();
+  // Excel and PowerPoint on a resume show some of Microsoft Office, so the rest is a question and not a gap.
+  const some = ['Excel', 'PowerPoint'].some((x) => names.has(x) && lineFor(x));
   for (const g of groups) {
     const skills = [...new Set(g.flatMap((x) => x.skills))].filter((s) => !asked.has(s)),
       extras = g.filter((x) => x.extra && !x.skills.length),
@@ -1460,6 +1479,10 @@ function skillParts(r: Requirement, me: Me, spans: [number, number][], names: Se
     for (const s of skills) {
       asked.add(s);
       const l = lineFor(s);
+      if (!l && some && s === 'Microsoft Office') {
+        out.push({ kind: 'skill', name: 'the rest of Microsoft Office', answer: 'ask', proof: [] });
+        continue;
+      }
       out.push({
         kind: 'skill',
         name: s,
@@ -1491,14 +1514,21 @@ const IN_SCHOOL =
     /\b(?:enrol\w*|purs(?:u)?ing|pursuit of|working toward|working towards|in study|studying|undertaking|student|students|undergraduate|continuing|intend to be|in progress)\b/i,
   SKILL_TAIL =
     /\b(?:experience|knowledge|proficien\w+|skills?|familiar\w*|background|exposure|coursework)\b(?: \w+)? (?:with|in|of|using)\b/i;
-/** Every part of a requirement with its answer, and the exact line that answers it. */
-export function answers(r: Requirement, me: Me): Found[] {
+/** What a requirement asks for, before looking at any person. */
+interface Asked {
+  limits: Limit[];
+  subjects: Subjects | null;
+  /** Asks for someone who is in school now, or for a degree that is done. */
+  school: 'now' | 'done' | null;
+  hard: string | null;
+  /** Skills the line was given that its words don't show. */
+  loose: string[];
+  names: Set<string>;
+  groups: Item[][];
+}
+function reading(r: Requirement): Asked {
   const text = r.text,
     limits = limitsOf(text),
-    out: Found[] = limits.map((l) => {
-      const said = l.ask(me);
-      return { kind: l.kind, name: l.name, answer: said.answer, proof: said.proof ?? [] };
-    }),
     spans = limits.map((l): [number, number] => [l.at, l.end]),
     has = (k: PartKind) => limits.some((l) => l.kind === k);
   // French and a driver's licence are skills on a resume, but the setup answers them better.
@@ -1506,23 +1536,78 @@ export function answers(r: Requirement, me: Me): Found[] {
     ...(has('language') ? ['French', 'Mandarin', 'Spanish', 'bilingual'] : []),
     ...(has('licence') ? ["driver's license"] : []),
   ]);
-  let names = new Set(r.skills.filter((s) => !settled.has(s)));
-  let extras = STUDY_WORDS;
+  let names = new Set(r.skills.filter((s) => !settled.has(s))),
+    subjects: Subjects | null = null,
+    school: Asked['school'] = null;
+  const places = skillsAt(text, names);
   if (r.kind === 'study') {
-    const subjects = subjectsIn(
+    subjects = subjectsIn(
       blank(
         text,
         spans.filter((_, i) => limits[i]!.kind !== 'level' && limits[i]!.kind !== 'dates'),
       ),
     );
+    const now = IN_SCHOOL.test(text),
+      named = (re: RegExp) => limits.some((l) => re.test(l.name));
+    if ((now || named(/^graduating/)) && !has('year') && !named(/^a finished/)) school = 'now';
+    else if (
+      !now &&
+      !has('year') &&
+      !named(/^graduating|^a finished|^going back/) &&
+      /degree|diploma|bachelor|master|ph\.?d|B\.?Sc/i.test(text)
+    )
+      school = 'done';
+    // Skills count in a study line only after words like "experience with". Before that they are fields of study.
+    const tail = SKILL_TAIL.exec(text);
+    names = new Set(tail ? [...names].filter((n) => places.some((x) => x.name === n && x.at > tail.index)) : []);
+    spans.push(...subjects.spans.filter(([a]) => !tail || a < tail.index));
+  }
+  const hard = names.size ? HARDER.exec(blank(text, spans)) : null;
+  if (hard) spans.push([hard.index, hard.index + hard[0].length]);
+  // A line with nothing to check stays a line only the person can judge.
+  const any = limits.length || names.size || school || (subjects && subjects.spans.length);
+  return {
+    limits,
+    subjects,
+    school,
+    hard: hard
+      ? hard[0]
+          .toLowerCase()
+          .replace(/^(expert|advanced|excellent|exceptional|extensive|in-depth|in depth)$/, '$1 level')
+      : null,
+    loose: [...names].filter((n) => !places.some((x) => x.name === n)),
+    names,
+    groups: any ? itemsIn(text, spans, names, r.kind === 'skill' ? NONE : STUDY_WORDS) : [],
+  };
+}
+/** Reading a sentence gives the same result every time, so the last ones read are kept. */
+export function remember<T, R>(size: number, key: (x: T) => string, work: (x: T) => R): (x: T) => R {
+  const kept = new Map<string, R>();
+  return (x) => {
+    const k = key(x),
+      had = kept.get(k);
+    if (had) return had;
+    if (kept.size >= size) kept.clear();
+    const made = work(x);
+    kept.set(k, made);
+    return made;
+  };
+}
+const asked = remember(30_000, (r: Requirement) => `${r.kind}|${r.skills.join()}|${r.text}`, reading);
+/** Every part of a requirement with its answer, and the exact line that answers it. */
+export function answers(r: Requirement, me: Me): Found[] {
+  const a = asked(r),
+    out: Found[] = a.limits.map((l) => {
+      const said = l.ask(me);
+      return { kind: l.kind, name: l.name, answer: said.answer, proof: said.proof ?? [] };
+    });
+  if (a.subjects) {
     // "A master's in computer science" is one thing. Another degree in the same field doesn't meet half of it.
-    const tooLow = out.find((x) => x.kind === 'level' && x.answer === 'no'),
-      subject = subjectPart(subjects, text, me);
+    const tooLow = out.some((x) => x.kind === 'level' && x.answer === 'no'),
+      subject = subjectPart(a.subjects, r.text, me);
     if (subject) out.push(tooLow ? { ...subject, answer: 'no', proof: [], missing: [] } : subject);
-    const studying = IN_SCHOOL.test(text),
-      finishing = limits.some((l) => /^graduating/.test(l.name)),
-      going = tooLow ? false : inSchool(me);
-    if ((studying || finishing) && !has('year') && !limits.some((l) => l.name === 'a finished degree'))
+    if (a.school === 'now') {
+      const going = tooLow ? false : inSchool(me);
       out.push({
         kind: 'program',
         name: 'being in school now',
@@ -1530,12 +1615,8 @@ export function answers(r: Requirement, me: Me): Found[] {
         proof: !going ? [] : [me.finish?.proof ?? me.year?.proof ?? mine('In school')[0]!],
         missing: tooLow ? [] : undefined,
       });
-    else if (
-      !studying &&
-      !limits.some((l) => /^graduating|^a finished|^going back/.test(l.name)) &&
-      !has('year') &&
-      /degree|diploma|bachelor|master|ph\.?d|B\.?Sc/i.test(text)
-    ) {
+    }
+    if (a.school === 'done') {
       const done = me.schools.find((s) => s.to && s.to[1] < me.now);
       out.push({
         kind: 'level',
@@ -1544,41 +1625,10 @@ export function answers(r: Requirement, me: Me): Found[] {
         proof: done ? [done.proof] : [],
       });
     }
-    // Skills count in a study line only after words like "experience with". Before that they are fields of study.
-    const tail = SKILL_TAIL.exec(text);
-    names = new Set(
-      tail ? [...names].filter((n) => skillsAt(text).some((x) => x.name === n && x.at > tail.index)) : [],
-    );
-    spans.push(...subjects.spans.filter(([a]) => !tail || a < tail.index));
-  } else if (r.kind === 'skill') extras = NONE;
-  // A line with nothing to check stays a line only the person can judge.
-  if (!out.length && !names.size) return [];
-  const hard = names.size ? HARDER.exec(blank(text, spans)) : null;
-  if (hard) {
-    out.push({
-      kind: 'level',
-      name: hard[0]
-        .toLowerCase()
-        .replace(/^(expert|advanced|excellent|exceptional|extensive|in-depth|in depth)$/, '$1 level'),
-      answer: 'ask',
-      proof: [],
-    });
-    spans.push([hard.index, hard.index + hard[0].length]);
   }
-  // Excel and PowerPoint on a resume show some of Microsoft Office, so the rest is a question and not a gap.
-  const office = 'Microsoft Office';
-  if (
-    names.has(office) &&
-    !me.known.some((l) => l.skills.has(office)) &&
-    me.known.some((l) => ['Excel', 'PowerPoint'].some((x) => names.has(x) && l.skills.has(x)))
-  ) {
-    names.delete(office);
-    out.push({ kind: 'skill', name: 'the rest of Microsoft Office', answer: 'ask', proof: [] });
-  }
-  // Lines made by hand may name skills in a way the text doesn't.
-  const loose = [...names].filter((n) => !skillsAt(text).some((x) => x.name === n));
-  if (loose.length) out.push(...plainSkills(loose, r.any, me));
-  out.push(...skillParts(r, me, spans, names, extras));
+  if (a.hard) out.push({ kind: 'level', name: a.hard, answer: 'ask', proof: [] });
+  if (a.loose.length) out.push(...plainSkills(a.loose, r.any, me));
+  if (out.length || a.names.size) out.push(...skillParts(a, me));
   return out;
 }
 const NONE = new Set<string>();
