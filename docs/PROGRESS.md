@@ -89,3 +89,18 @@ What I chose for you is in `docs/DECISIONS-FOR-MICHAEL.md`.
 ## Next
 
 The gate for phase 0: the owner uses it for one real application and says where he got stuck. After that, only bugs get fixed here, and phase 1 of `prompts/10-product.md` starts when he asks for it.
+
+## The next level: in progress (31 December 2026)
+
+Branch `next-level`, not pushed. The plan is `prompts/workterm-plan.md`. Stages A to D are being done in one run, and E is skipped.
+
+| Piece | State |
+|---|---|
+| A: tests for a false "You have it" | Added, and seen failing: 6 of 7 |
+| A: the fix, and the rules for "Can I take this job?" | Being written |
+| A: 150 labeled lines and separate tests | Being written |
+| A: setup questions, verdict line, filter, kept posts, post history | Written, not finished. Not run in a browser yet |
+| B: three clickable tries | Two done, one being written. None picked |
+| C: Ontario study | Done, `docs/product/ONTARIO.md` |
+| C: everything else | Not started |
+| D: preparation | Not started |

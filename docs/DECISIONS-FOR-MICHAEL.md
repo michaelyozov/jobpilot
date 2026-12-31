@@ -44,3 +44,18 @@ You were away, so I picked. Each one says what it would take to change it. The o
 | | Yellow can appear in a company's logo, but never as the page tint | Your no yellow rule | `product/server/color.ts` |
 | | A reminder to follow up appears after 14 quiet days | A common, polite wait | `product/web/lib/tracking.ts` |
 | | **Skipped:** hosting, a domain, email, crash reports, hosted sign-in | Each needs an account or money | |
+
+## The next level: Stages A to D
+
+| | What I picked | Why | To change it |
+|---|---|---|---|
+| ★ | **Don't promise co-op students a reply in 45 days** | Ontario's Act leaves out work done under a program a college or university approved. The official pages don't say how that affects the 45 days. See `docs/product/ONTARIO.md` | Ask the ministry or a lawyer before launch |
+| ★ | Plan as if Workterm is a "job posting platform" | The Act's wording looks like it could cover us. That means a clear way to report a fake post, and a written policy | Same question, same people |
+| | The Ontario check covers pay, AI and vacancy. Not Canadian experience | 0 of 145 Ontario posts asked for Canadian work experience, so the rule couldn't be tested | `docs/product/ONTARIO.md` |
+| | Prettier ran first in Stage A, not last | Several agents were about to edit the same files | |
+| | Work from different stages ran at the same time when it didn't overlap | You said to swarm it. Stage B's three tries and the Ontario study started during Stage A | |
+| | Grades and security clearance always say "Check this" | Your setup doesn't ask for them, so the app can't know | Add a question to setup |
+| | The post is kept when a job moves out of "Saved", and again if you apply again | That is the wording you applied to | `product/server/routes/applications.ts` |
+| | Undoing a stage within a minute also removes it from the timeline | A slip isn't part of your history | Same file |
+
+New packages in Stage A: Prettier, to format code. Nothing else.
