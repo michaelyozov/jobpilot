@@ -13,10 +13,13 @@ export function AskInterview({
   on,
   set,
   answer,
+  undo,
 }: {
   on: string;
   set: (on: string) => void;
   answer: (on: string | null) => void;
+  /** Left out when they opened the question themselves. */
+  undo: (() => void) | undefined;
 }) {
   const id = useId();
   return (
@@ -28,7 +31,7 @@ export function AskInterview({
         answer(on);
       }}
     >
-      <p id={id}>
+      <p id={id} role="status">
         <b>Was this an interview, or a first screening call?</b>
       </p>
       <div className="line">
@@ -40,6 +43,11 @@ export function AskInterview({
         <button type="button" className="button slim" onClick={() => answer(null)}>
           A screening call
         </button>
+        {undo && (
+          <button type="button" className="button slim plain" onClick={undo}>
+            Undo the move
+          </button>
+        )}
       </div>
       <p className="small muted">A recorded one way video? You decide. Only an interview starts a 45 day date.</p>
     </form>

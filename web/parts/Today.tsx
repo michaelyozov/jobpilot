@@ -335,7 +335,7 @@ export function Today({
         const light = () => t.proof && setLit(t.id);
         return (
           <section key={t.id} className="leaf-row thing" onMouseEnter={light} onFocus={light} onClick={light}>
-            <div className="thing-say">
+            <div className="leaf-edge" data-edge>
               <p className="big-words">
                 {t.say[0]}
                 {t.proof ? <End id={`say ${t.id}`}>{t.say[1]}</End> : t.say[1]}
@@ -381,9 +381,9 @@ export function Today({
           ) : (
             'No jobs are here yet. Workterm checks for new ones every hour.'
           )}
-        </p>
-        <p className="gap-top">
-          <Link href="/learn">What should I learn next?</Link>
+          <Link className="learn-link" href="/learn">
+            What should I learn next?
+          </Link>
         </p>
       </footer>
     </Threads>

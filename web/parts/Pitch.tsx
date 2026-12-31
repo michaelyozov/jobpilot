@@ -37,7 +37,9 @@ export function Pitch({ job: j, pairs }: Example) {
         const light = () => p.line && setLit(i);
         return (
           <div key={p.ask} className="leaf-row pair" onMouseEnter={light} onClick={light}>
-            <p className="big-words">{p.line ? <Marked text={p.ask} hit={p.asked} id={`ask ${i}`} /> : p.ask}</p>
+            <p className="big-words leaf-edge" data-edge>
+              {p.line ? <Marked text={p.ask} hit={p.asked} id={`ask ${i}`} /> : p.ask}
+            </p>
             <div className="leaf-note">
               {p.line ? (
                 <>

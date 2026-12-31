@@ -122,6 +122,10 @@ test('only a real interview starts the 45 days', async (t) => {
   await p.getByLabel(/^Stage for/).selectOption('interview');
   await question.waitFor();
   assert.deepEqual(await accessible(p), []);
+  await question.getByRole('button', { name: 'Undo the move' }).click();
+  await question.waitFor({ state: 'detached' });
+  assert.equal(await p.getByLabel(/^Stage for/).inputValue(), 'applied');
+  await p.getByLabel(/^Stage for/).selectOption('interview');
   await question.getByRole('button', { name: 'A screening call' }).click();
   await question.waitFor({ state: 'detached' });
   assert.equal(await row.getByText('Day 45').count(), 0, 'a screening call starts nothing');

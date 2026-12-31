@@ -101,6 +101,8 @@ export function useTracking() {
     say,
   };
 }
+/** The keyboard goes back here when the question beside it is gone. */
+const pickOf = (id: number) => document.querySelector<HTMLElement>(`[data-stage="${id}"]`);
 function StagePick({ a, set }: { a: Application; set: (s: StageName) => void }) {
   return (
     <label className={`pick stage ${a.stage}`}>
@@ -167,7 +169,7 @@ export function Applications({ first, name }: { first: Tracked; name: string }) 
     [post, setPost] = useState<Application | null>(null),
     [over, setOver] = useState<StageName | null>(null),
     // The question about an interview, by job, with the day in its box. Two moves in a row are two questions.
-    [asking, setAsking] = useState<Record<number, string>>({}),
+    [asking, setAsking] = useState<Record<number, Asking>>({}),
     [reply, setReply] = useState<number | null>(null),
     // What was typed and not saved, so closing the details or going to the board never loses it.
     drafts = useRef(new Map<number, Draft>()),
@@ -186,8 +188,7 @@ export function Applications({ first, name }: { first: Tracked; name: string }) 
       setReply(id);
       find(id);
     },
-    ask = (id: number, on: string | null) =>
-      setAsking(({ [id]: _, ...rest }) => (on === null ? rest : { ...rest, [id]: on }));
+    ask = (id: number, q: Asking | null) => setAsking(({ [id]: _, ...rest }) => (q ? { ...rest, [id]: q } : rest));
   // Today links here with the job it means.
   useEffect(() => {
     const [, what, id] = /^#(job|reply)-(\d+)$/.exec(location.hash) ?? [];
@@ -196,22 +197,24 @@ export function Applications({ first, name }: { first: Tracked; name: string }) 
   }, []);
   const move = (a: Application, stage: StageName) => {
     if (stage === a.stage) return;
-    // The question comes with the move and leaves with it, if the move is undone or can't be saved.
-    ask(a.jobId, stage === 'interview' ? (a.interviewOn ?? data.today) : null);
+    const undo = () => {
+      ask(a.jobId, null);
+      pickOf(a.jobId)?.focus();
+      void change(a.jobId, { stage: a.stage, appliedOn: a.appliedOn, interviewOn: a.interviewOn });
+    };
+    // The question comes with the move, and has its own undo, so no message lies on top of its buttons.
+    ask(a.jobId, stage === 'interview' ? { on: a.interviewOn ?? data.today, undo } : null);
     void change(a.jobId, { stage }).then((ok) => {
-      if (!ok) return ask(a.jobId, null);
-      say(`Moved to ${STAGE[stage]}`, () => {
-        ask(a.jobId, null);
-        void change(a.jobId, { stage: a.stage, appliedOn: a.appliedOn, interviewOn: a.interviewOn });
-      });
+      if (!ok) ask(a.jobId, null);
+      else if (stage !== 'interview') say(`Moved to ${STAGE[stage]}`, undo);
     });
   };
   /** A screening call starts nothing, so there is nothing to save. */
   const answer = (a: Application, on: string | null) => {
     const was = asking[a.jobId];
     ask(a.jobId, null);
-    document.querySelector<HTMLElement>(`[data-stage="${a.jobId}"]`)?.focus();
-    if (on) void change(a.jobId, { interviewOn: on }).then((ok) => ok || ask(a.jobId, was ?? on));
+    pickOf(a.jobId)?.focus();
+    if (on) void change(a.jobId, { interviewOn: on }).then((ok) => ok || ask(a.jobId, was ?? { on }));
   };
   const drop = (a: Application) => {
     setOpen(null);
@@ -381,12 +384,18 @@ export function Applications({ first, name }: { first: Tracked; name: string }) 
     </>
   );
 }
+interface Asking {
+  /** The day in its box. */
+  on: string;
+  /** Takes the move back, when a move asked it. */
+  undo?: () => void;
+}
 interface Act {
   move: (a: Application, s: StageName) => void;
   drop: (a: Application) => void;
   open: (id: number) => void;
   post: (a: Application) => void;
-  ask: (id: number, on: string | null) => void;
+  ask: (id: number, q: Asking | null) => void;
   answer: (a: Application, on: string | null) => void;
   reply: (id: number) => void;
   showReply: (id: number) => void;
@@ -406,8 +415,8 @@ const Row = memo(function Row({
   a: Application;
   today: string;
   open: boolean;
-  /** The day in the question about their interview, while it waits for an answer. */
-  asking: string | undefined;
+  /** The question about their interview, while it waits for an answer. */
+  asking: Asking | undefined;
   reply: boolean;
   name: string;
   drafts: Map<number, Draft>;
@@ -431,7 +440,7 @@ const Row = memo(function Row({
         {waiting(a) && <ReplyLine a={a} today={today} open={reply} toggle={() => act.reply(a.jobId)} />}
         <p className="app-links">
           {a.stage === 'interview' && !a.interviewOn && asking === undefined && (
-            <button className="link" onClick={() => act.ask(a.jobId, today)}>
+            <button className="link" onClick={() => act.ask(a.jobId, { on: today })}>
               Add the interview day
             </button>
           )}
@@ -459,14 +468,19 @@ const Row = memo(function Row({
         </button>
       </div>
       {asking !== undefined && (
-        <AskInterview on={asking} set={(on) => act.ask(a.jobId, on)} answer={(on) => act.answer(a, on)} />
+        <AskInterview
+          {...asking}
+          undo={asking.undo}
+          set={(on) => act.ask(a.jobId, { ...asking, on })}
+          answer={(on) => act.answer(a, on)}
+        />
       )}
       {reply && waiting(a) && a.replyBy && <Reply a={a} today={today} name={name} letters={letters} />}
       {open && <Details a={a} drafts={drafts} save={(x) => act.save(a, x)} drop={() => act.drop(a)} />}
     </li>
   );
 });
-function Ticket({ a, today, asking, act }: { a: Application; today: string; asking: string | undefined; act: Act }) {
+function Ticket({ a, today, asking, act }: { a: Application; today: string; asking: Asking | undefined; act: Act }) {
   const t = tint(a.hue),
     next = comesNext(a, today),
     last = history(a).at(-1)!;
@@ -501,7 +515,12 @@ function Ticket({ a, today, asking, act }: { a: Application; today: string; aski
       )}
       <StagePick a={a} set={(x) => act.move(a, x)} />
       {asking !== undefined && (
-        <AskInterview on={asking} set={(on) => act.ask(a.jobId, on)} answer={(on) => act.answer(a, on)} />
+        <AskInterview
+          {...asking}
+          undo={asking.undo}
+          set={(on) => act.ask(a.jobId, { ...asking, on })}
+          answer={(on) => act.answer(a, on)}
+        />
       )}
     </div>
   );

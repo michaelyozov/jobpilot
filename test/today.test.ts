@@ -329,6 +329,14 @@ test('what comes next is a date someone gave, or clearly only a suggestion', () 
   assert.equal(next({})?.sure, false);
   assert.equal(next({ stage: 'closed', nextStep: 'Call' }), null);
 });
+test('the timeline shows the day of the interview when they write it down later', () => {
+  const had = (interviewOn: string) =>
+    history(app(1, { stage: 'interview', appliedOn: '2026-11-01', interviewOn, timeline: [{ at: '2026-12-31T15:00:00Z', what: 'interview', detail: 'applied' }] })).map((s) => s.on); // prettier-ignore
+
+  assert.deepEqual(had('2026-11-15'), ['2026-11-01', '2026-11-15']);
+  assert.deepEqual(had('2027-01-15'), ['2026-11-01', '2026-12-31'], 'one that is still to come has not happened');
+  assert.deepEqual(had('2026-10-15'), ['2026-11-01', '2026-12-31'], 'never before they applied');
+});
 test('45 days after an interview it is fair to ask, from the day after, and only while nothing is decided', () => {
   const at = (more: Partial<Application>) =>
       lines(facts({ applications: [app(1, { stage: 'interview', interviewOn: '2026-11-15', ...more })] })),

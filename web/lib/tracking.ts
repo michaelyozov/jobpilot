@@ -119,6 +119,11 @@ export function history(a: Application): Step[] {
     }
     if (steps[0]!.what === 'saved' && steps[0]!.on > a.appliedOn && steps.length > 1) steps.shift();
   }
+  // The same goes for the interview, when they wrote it down after it happened.
+  const met = steps.flatMap((s, i) => (s.what === 'interview' ? [i] : [])),
+    i = met[0]!;
+  if (a.interviewOn && met.length === 1 && a.interviewOn < steps[i]!.on && (!i || steps[i - 1]!.on <= a.interviewOn))
+    steps[i]!.on = a.interviewOn;
   return steps;
 }
 export interface Next {

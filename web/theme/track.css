@@ -156,6 +156,10 @@
   gap: var(--s1) var(--s4);
   font-size: var(--t2);
 }
+.app-links > *,
+.reply-line .link {
+  min-height: 24px;
+}
 .app-links:empty {
   display: none;
 }
