@@ -65,7 +65,6 @@ New work lives in `product/` on the branch `product`. The app you use now is unt
 - No real web address, password reset or email check. Each needs an account.
 - Reminders show on the Applications page only. No emails.
 - The paid Claude API route is written and tested with a pretend reply. It has never made a real call, because that needs a key.
-- The checks on GitHub for `product/` have never run, because nothing was pushed.
 - Some employers' sites (39 posts when I looked) only let people read them, so those jobs have no facts or match.
 - Rules read the facts, and they miss odd wording. "Not stated" can mean "Workterm didn't spot it".
 - Not tried: Safari, Firefox, a real screen reader, a real PDF or Word resume with a messy layout, or a real person.

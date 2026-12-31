@@ -1,4 +1,5 @@
 import test from 'node:test';
+import type { Page } from 'playwright';
 import assert from 'node:assert/strict';
 import { takeScan } from '../server/store.ts';
 import { accessible, site } from './site.ts';
@@ -34,4 +35,11 @@ test('every design passes the automatic accessibility check, light and dark', as
 });
 test('a phone shows the list, then the job, then the list again', async (t) => {
   const s = await site(t), p = await s.open('/jobs', { width: 390, height: 844 }); assert.ok(!await p.locator('.detail').isVisible()); await p.locator('.row').nth(2).click(); await p.locator('.detail').waitFor(); assert.ok(!await p.locator('.list').isVisible()); await p.getByRole('button', { name: 'All jobs' }).click(); await p.locator('.list').waitFor(); await p.locator('.row').nth(1).click(); await p.goBack(); await p.locator('.list').waitFor(); assert.deepEqual(s.problems, []);
+});
+test('on a slow connection, a filter chosen or a word typed before the page is ready still counts', async (t) => {
+  const s = await site(t);
+  for (const [act, address, shown] of [[(p: Page) => p.getByLabel('Any work type').selectOption('Hybrid'), /work=Hybrid/, 'work type not stated'], [(p: Page) => p.getByRole('searchbox').fill('kubernetes'), /q=kubernetes/, 'Maple Robotics']] as const) {
+    const p = await s.open('/sign-in'); let go = () => {}; const ready = new Promise<void>((r) => { go = r; }); await p.route('**/*.js*', async (r) => { await ready; await r.continue(); });
+    await p.goto(`${s.url}/jobs`, { waitUntil: 'commit' }); await p.locator('.row').first().waitFor(); await act(p); go(); await p.locator('.row-sub', { hasText: shown }).first().waitFor(); await p.waitForURL(address);
+  } assert.deepEqual(s.problems, []);
 });
