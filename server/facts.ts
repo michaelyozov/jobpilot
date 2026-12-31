@@ -1,7 +1,7 @@
 import { blocks } from '../src/core/blocks.ts';
 import { closesIn } from '../src/core/closes.ts';
-import { lengthsIn } from '../src/core/lengths.ts';
 import { workIn } from '../src/core/work.ts';
+import { stretchesIn, termAt, type Stretch } from './parts.ts';
 import { skillsIn } from './skills.ts';
 
 /** A fact and the sentence it came from. No sentence, no fact. */
@@ -122,61 +122,174 @@ export function payIn(all: string[]): Fact | null {
   return us;
 }
 const SEASON =
-  /\b(winter|spring|summer|fall|autumn)\s*(?:\/\s*\w+\s*)?(?:of\s+)?(20\d\d)\b|\b(20\d\d)\s+(winter|spring|summer|fall|autumn)\b/i;
-const START = /\b(january|may|september)\s+(?:\d{1,2}(?:st|nd|rd|th)?,?\s+)?(20\d\d)\b/i;
+    /\b(winter|spring|summer|fall|autumn)(?:\s*\/\s*(winter|spring|summer|fall|autumn))?(?:\s*\/\s*\w+)?\s+(?:of\s+)?(20\d\d)\b|\b(20\d\d)\s+(winter|spring|summer|fall|autumn)\b/gi,
+  EITHER =
+    /\b(winter|spring|summer|fall|autumn)\s+(?:or|and)\s+(?=(?:winter|spring|summer|fall|autumn)\s+(20\d\d)\b)/gi;
+const A_YEAR = String.raw`(?:\s+\d{1,2}(?:st|nd|rd|th)?,?)?,?\s+(20\d\d)\b`,
+  START = new RegExp(
+    String.raw`\b(january|may|september)(?:\s*(?:\/|or)\s*(?:january|february|may|june|september|october))?${A_YEAR}`,
+    'gi',
+  ),
+  /** "Starting June 2027": any month counts when the word is right in front of it. */
+  STARTING = new RegExp(
+    String.raw`\b(?:start|begin|commenc)\w*(?: dates?)?\s*:?\s*(?:in |on |from |as early as )?(january|february|march|april|may|june|july|august|september|october|november|december)${A_YEAR}`,
+    'i',
+  ),
+  /** A date after these words is an end. */
+  ENDS =
+    /\b(?:to|until|till|through|by|end(?:s|ing)?(?: in| on| date:?)?|before)\s*(?:\w+\s*(?:\/|or)\s*)?$|[-–—]\s*$/i;
 const SAISON = /(?<!\p{L})(hiver|printemps|été|automne)\s+(20\d\d)\b/iu;
 /** Last year's term left in a reused post is a mistake, not a fact. */
-const current = (year: string) => Number(year) >= new Date().getFullYear();
+const current = (year: string | number) => Number(year) >= new Date().getFullYear();
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1).toLowerCase();
+const MONTH_NAMES = 'january february march april may june july august september october november december'.split(' ');
+/** The term a job belongs to by its first month. A job that starts late in April is a summer job. */
+const termFrom = (month: number) => termAt(month % 4 === 3 ? month + 1 : month);
+const termNamed = (month: string, year: string) =>
+  termFrom(Number(year) * 12 + MONTH_NAMES.indexOf(month.toLowerCase()));
+/** Every season a sentence names with a year. "Summer 2027 or Fall 2027" is two choices. */
+function seasonsIn(s: string): { terms: string[]; at: number } | null {
+  const all = [...s.matchAll(SEASON)]
+    .map((m) => {
+      const year = m[3] ?? m[4]!;
+      // "Spring/Summer" is one term, from May to August.
+      const name = m[1] && /spring/i.test(m[1]) && /summer/i.test(m[2] ?? '') ? 'summer' : (m[1] ?? m[5]!);
+      return { term: `${cap(name)} ${year}`, year, at: m.index, end: m.index + m[0].length };
+    })
+    .filter((x) => current(x.year));
+  const first = all[0];
+  if (!first) return null;
+  const terms = [first.term];
+  for (let i = 1; i < all.length; i++) {
+    if (!/^\s*(?:,|\/|&|,?\s*(?:or|and|and\/or))\s*$/i.test(s.slice(all[i - 1]!.end, all[i]!.at))) break;
+    terms.push(all[i]!.term);
+  }
+  // "Summer or Fall 2027" gives the year only once.
+  for (const m of s.matchAll(EITHER)) if (m.index + m[0].length === first.at) terms.unshift(`${cap(m[1]!)} ${m[2]}`);
+  return { terms: [...new Set(terms)], at: first.at };
+}
+const NOT_THIS_JOB = /graduat|founded|since|convocat|return(?:ing)? to|back to school|following/i;
 function termIn(p: Post, all: string[]): Fact | null {
-  const inTitle = SEASON.exec(p.title);
-  if (inTitle && current(inTitle[2] ?? inTitle[3]!))
-    return { value: `${cap(inTitle[1] ?? inTitle[4]!)} ${inTitle[2] ?? inTitle[3]}`, quote: p.title };
+  const inTitle = seasonsIn(p.title);
+  if (inTitle) return { value: inTitle.terms.join(', '), quote: p.title };
   const enTitre = SAISON.exec(p.title);
   if (enTitre && current(enTitre[2]!))
     return {
       value: `${{ hiver: 'Winter', printemps: 'Spring', été: 'Summer', automne: 'Fall' }[enTitre[1]!.toLowerCase()]} ${enTitre[2]}`,
       quote: p.title,
     };
+  const dated = (s: string): Stretch | undefined =>
+    stretchesIn(s).find((x) => x.from !== null && current(Math.floor(x.from / 12)));
+  const long = dated(p.title);
+  if (long) return { value: termFrom(long.from!), quote: p.title };
   for (const s of all) {
-    const m = SEASON.exec(s);
-    if (
-      m &&
-      current(m[2] ?? m[3]!) &&
-      !/graduat|founded|since|convocat|return(?:ing)? to|back to school|following/i.test(s)
-    )
-      return { value: `${cap(m[1] ?? m[4]!)} ${m[2] ?? m[3]}`, quote: around(s, m.index) };
+    const m = NOT_THIS_JOB.test(s) ? null : seasonsIn(s);
+    if (m) return { value: m.terms.join(', '), quote: around(s, m.at) };
   }
   for (const s of all) {
-    const m = START.exec(s);
-    if (
-      m &&
-      current(m[2]!) &&
-      /\b(start|begin|term|commenc|from|duration|work period|date)/i.test(s) &&
-      !/graduat|clos|deadline|apply by|\bdue\b/i.test(s)
-    )
-      return {
-        value: `${{ january: 'Winter', may: 'Summer', september: 'Fall' }[m[1]!.toLowerCase()]} ${m[2]}`,
-        quote: around(s, m.index),
-      };
+    const m = dated(s);
+    if (m) return { value: termFrom(m.from!), quote: around(s, m.at) };
+  }
+  const labels = labelled(all, p.description);
+  if (labels && current(Math.floor(labels.from! / 12))) return { value: termFrom(labels.from!), quote: labels.quote };
+  for (const s of [p.title, ...all]) {
+    if (/graduat|clos|deadline|apply by|\bdue\b/i.test(s)) continue;
+    const m =
+      s === p.title || /\b(start|begin|term|commenc|from|duration|work period|date)/i.test(s)
+        ? [...s.matchAll(START)].find((x) => current(x[2]!) && !ENDS.test(s.slice(0, x.index)))
+        : null;
+    const near = m ?? STARTING.exec(s);
+    if (near && current(near[2]!)) return { value: termNamed(near[1]!, near[2]!), quote: around(s, near.index) };
   }
   return p.terms?.length
     ? { value: p.terms.join(', '), quote: `Listed as ${p.terms.join(', ')}${p.list ? ` on ${p.list}` : ''}` }
     : null;
 }
+/** "Start date" and "End date" on two lines of their own. */
+function labelled(all: string[], description: string): (Stretch & { quote: string }) | null {
+  for (let i = 1; i < all.length; i++) {
+    const a = /^(?:\w+ )?start(?:ing)?(?: date)?\s*:\s*(.{4,30})$/i.exec(all[i - 1]!)?.[1],
+      b = /^(?:\w+ )?end(?:ing)?(?: date)?\s*:\s*(.{4,30})$/i.exec(all[i]!)?.[1];
+    if (!a || !b) continue;
+    const [from, to] = spelled(a, b),
+      found = from && to ? stretchesIn(`Work: ${from} to ${to}`)[0] : undefined;
+    if (!found || found.from === null) return null;
+    const both = `${all[i - 1]} ${all[i]}`;
+    return { ...found, quote: description.replace(/\s+/g, ' ').includes(both) ? both : all[i - 1]! };
+  }
+  return null;
+}
+/** Dates in numbers, with the month written out. "05/03" is only read when the other date shows which one is the month. */
+function spelled(...dates: [string, string]): (string | null)[] {
+  const slash = dates.map((d) => /^(\d{1,2})\/(\d{1,2})\/(20\d\d)\b/.exec(d)),
+    first = slash.some((m) => m && Number(m[2]) > 12),
+    second = slash.some((m) => m && Number(m[1]) > 12);
+  return dates.map((d, i) => {
+    const m = slash[i],
+      iso = /^(20\d\d)-(\d\d)-(\d\d)\b/.exec(d);
+    if (m && first === second) return null;
+    const [year, month, day] = m ? [m[3], m[first ? 1 : 2], m[first ? 2 : 1]] : iso ? iso.slice(1) : [];
+    return year ? `${cap(MONTH_NAMES[Number(month) - 1] ?? '?')} ${Number(day)}, ${year}` : d;
+  });
+}
+const NUMBER: Record<string, number> = {
+    one: 1,
+    two: 2,
+    three: 3,
+    four: 4,
+    five: 5,
+    six: 6,
+    seven: 7,
+    eight: 8,
+    ten: 10,
+    twelve: 12,
+    sixteen: 16,
+    quatre: 4,
+    huit: 8,
+    douze: 12,
+    seize: 16,
+  },
+  A_NUMBER = String.raw`(?:(?:${Object.keys(NUMBER).join('|')})(?:\s*\(\d{1,2}\))?|\d{1,2})`,
+  BETWEEN = String.raw`\s*(?:-|–|—|,\s*(?:or|and)?|\/|&|\b(?:to|or|and|ou|à|et)\b)\s*`,
+  LENGTHS = new RegExp(
+    String.raw`(?<![\p{L}\d.$-])(${A_NUMBER}(?:${BETWEEN}${A_NUMBER})*)\s*\+?\s*-?\s*(?:consecutive |calendar )?(?:months?|mos?|mois)(?!\p{L})`,
+    'giu',
+  );
+/** Lengths stated outright. "4, 8 or 12 months" is three choices, and "8 to 16 months" has 12 inside it. */
+function lengthsIn(text: string): number[] {
+  const out = new Set<number>();
+  for (const m of text.matchAll(LENGTHS)) {
+    const parts = m[1]!.split(new RegExp(`(${BETWEEN})`, 'iu')),
+      value = (s: string) => NUMBER[/^\p{L}+/u.exec(s)?.[0].toLowerCase() ?? ''] ?? Number(s);
+    for (let i = 0; i < parts.length; i += 2) {
+      const n = value(parts[i]!);
+      if (!(n >= 1 && n <= 24)) continue;
+      if (i && /[-–—]|\bto\b|à/i.test(parts[i - 1]!))
+        for (let k = 4; k < n; k += 4) if (k > value(parts[i - 2]!)) out.add(k);
+      out.add(n);
+    }
+  }
+  return [...out];
+}
 const months = (n: number[]) => {
   const u = [...new Set(n)].sort((a, b) => a - b);
   return `${u.join(u.length === 2 ? ' or ' : ', ')} month${u.length === 1 && u[0] === 1 ? '' : 's'}`;
 };
+/** "For 16-month internships: …" speaks to some of the people who apply. */
+const SOME = /^\W*for (?:an? |our |the )?\d+[- ]month/i;
 function lengthIn(p: Post, all: string[]): Fact | null {
-  const t = lengthsIn(p.title);
-  if (t.length) return { value: months(t), quote: p.title };
+  const t = lengthsIn(p.title),
+    inTitle = t.length ? t : stretchesIn(p.title).flatMap((x) => x.months);
+  if (inTitle.length) return { value: months(inTitle), quote: p.title };
   for (const s of all)
     if (
-      /\b(co-?op|intern(?:ship)?|work term|term|placement|duration|contract|length|position|opportunity|role)\b/i.test(
+      !SOME.test(s) &&
+      !/\b(experience|recent|within|past|last|every|probation|after|graduat\w*|review)\b/i.test(s) &&
+      (/\b(co-?op|intern(?:ship)?|work term|term|placement|duration|contract|length|position|opportunity|role|stage|durée)\b/i.test(
         s,
-      ) &&
-      !/\b(experience|recent|within|past|last|every|probation|after|graduat\w*|review)\b/i.test(s)
+      ) ||
+        /\bavailable for\b|\bmonths? (?:starting|beginning)\b/i.test(s) ||
+        stretchesIn(s).length)
     ) {
       const n = lengthsIn(s);
       if (n.length) return { value: months(n), quote: short(s) };
@@ -191,6 +304,12 @@ function lengthIn(p: Post, all: string[]): Fact | null {
       !/\b(vacation|leave|notice|experience|every|within|before|after)\b/i.test(s)
     )
       return { value: `${w[1]} weeks`, quote: around(s, w.index) };
+  }
+  const labels = labelled(all, p.description);
+  if (labels) return { value: months(labels.months), quote: labels.quote };
+  for (const s of all) {
+    const found = SOME.test(s) ? [] : stretchesIn(s);
+    if (found.length) return { value: months(found.flatMap((x) => x.months)), quote: around(s, found[0]!.at) };
   }
   return p.lengths?.length
     ? { value: months(p.lengths), quote: `Listed as ${months(p.lengths)}${p.list ? ` on ${p.list}` : ''}` }
@@ -216,6 +335,12 @@ const OTHER =
   /\b(responsibilit|what you(?:’ll|'ll| will)? (?:do|be doing|learn|get|gain)|you will do|duties|day[- ]to[- ]day|benefits?|perks|we offer|offer you|why (?:join|work|you)|about (?:us|the (?:team|company|role))|how to apply|compensation|equal|accommodat|our (?:values|culture)|your impact|(?:about|in) (?:the|this) role|role overview|assignments|opportunity|next steps?)\b/i;
 const PROSE =
   /^(?:you(?:['’]ll| will) (?!have|need|bring|be\b)|we(?:['’]re| are| have|['’]ve| offer| provide)\b|this data\b|our \w+ (?:is|are|has|have)\b)/i;
+/** "A background in mechanical engineering" asks for a field of study without the word degree. */
+const BACKGROUND =
+  /\bbackground in\b[^.;]{0,60}\b(?:engineering|computer science|business|commerce|finance|accounting)\b/i;
+const BONUS =
+    /\b(?:is|are|would be|considered) (?:an? )?(?:strong |definite |big |great )?(?:asset|plus|bonus|preferred|nice to have)|\bpreferred\b|\(asset\)|\bnice to have\b/i,
+  NEEDED = /(?<!\bnot )\b(?:required|mandatory|must)\b/i;
 /** What the post asks for, one entry per line, in its own words. */
 export function requirementsIn(description: string): Requirement[] {
   const out: Requirement[] = [];
@@ -227,17 +352,17 @@ export function requirementsIn(description: string): Requirement[] {
     if (payIn([text]) || (PROSE.test(text) && !/\byou(?:['’]ll| will)? (?:have|need|bring|are)\b/i.test(text))) return;
     if (text.length < (skills.length ? 1 : 8) || text.length > 420 || out.some((r) => r.text === text)) return;
     const study =
-      STUDY.test(text) &&
-      /\b(degree(?! of)|diploma|bachelor|enrol|pursuing (?!an? (?:\w+ )?(?:career|role|job))|student(?! organi| satellite| club| team| group| leader| life)|program(?!ming)|graduat|master['’]?s|ph\.?d|studying)/i.test(
-        text,
-      );
+      BACKGROUND.test(text) ||
+      (STUDY.test(text) &&
+        /\b(degree(?! of)|diploma|bachelor|enrol|pursuing (?!an? (?:\w+ )?(?:career|role|job))|student(?! organi| satellite| club| team| group| leader| life)|program(?!ming)|graduat|master['’]?s|ph\.?d|studying)/i.test(
+          text,
+        ));
     out.push({
       text,
       must:
         must &&
-        !/\b(?:is|are|would be|considered) (?:an? )?(?:strong |definite |big |great )?(?:asset|plus|bonus|preferred|nice to have)|\bpreferred\b|\(asset\)|\bnice to have\b/i.test(
-          text,
-        ),
+        // "In a co-op program; earlier experience is an asset" still needs the program.
+        text.split(/;|(?<=[.!?])\s+(?=\p{Lu})/u).some((x) => !BONUS.test(x) || NEEDED.test(x)),
       kind: study ? 'study' : skills.length ? 'skill' : 'judge',
       skills,
       any: /\bor\b|such as|e\.g\.|\blike\b|for example|one of|similar|and\/or|including/i.test(text),

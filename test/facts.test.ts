@@ -224,3 +224,61 @@ test('a window for finishing the degree counts however it is worded', () => {
   ])
     assert.equal(ask(yes).state, 'have', yes);
 });
+
+const when = (description: string, more: { title?: string; terms?: string[]; lengths?: number[] } = {}) => {
+  const f = readFacts({ title: 'Analyst Intern', locations: ['Toronto, ON'], list: 'a list', ...more, description });
+  return [f.term?.value ?? null, f.length?.value ?? null];
+};
+test('the term is when a job starts, not when it ends', () => {
+  for (const s of [
+    'The internship is planned to start May/June 2027 and run full time (40 hours/week) to August/September 2027.',
+    'You will start in May 2027 and finish at the end of August 2027.',
+    'Work period: May 3, 2027, to August 27, 2027',
+  ])
+    assert.deepEqual(when(s), ['Summer 2027', '4 months'], s);
+  assert.deepEqual(when('Contract period: January 5, 2027 - April 24, 2027'), ['Winter 2027', '4 months']);
+  assert.deepEqual(when('Work dates: April 26, 2027 to August 20, 2027'), ['Summer 2027', '4 months']);
+  assert.equal(when('The contract runs until September 2027.')[0], null);
+});
+test('a length is read from a start and an end date', () => {
+  assert.deepEqual(when('• May 17, 2027 - December 17, 2027'), ['Summer 2027', '7 months']);
+  assert.deepEqual(when('We build maps.', { title: 'Data Intern (May - December 2027)' }), ['Summer 2027', '8 months']);
+  assert.deepEqual(when('8 Months: May 2027 to December 2027, and April 2027 is possible.'), [
+    'Summer 2027',
+    '8 months',
+  ]);
+  assert.equal(when('This is an eight-month term (May-December).')[1], '8 months');
+  assert.deepEqual(when('Term: September 2027 – August 2028'), ['Fall 2027', '12 months']);
+  assert.deepEqual(when('Durée : du 3 mai au 19 août 2027'), ['Summer 2027', '4 months']);
+  assert.deepEqual(when('Start Date: 05/03/2027\nEnd Date: 12/17/2027'), ['Summer 2027', '8 months']);
+  // The 5th of March or the 3rd of May: nobody can tell.
+  assert.deepEqual(when('Start Date: 05/03/2027\nEnd Date: 08/06/2027'), [null, null]);
+});
+test('dates about something else are not the dates of the job', () => {
+  for (const s of [
+    'You will be graduating December 2027 to July 2028.',
+    'We take applications for each role through the academic calendar (September - April).',
+    'Posting period: January 5 to March 20, 2027',
+    'This role may change, and you may go to August events.',
+  ])
+    assert.deepEqual(when(s), [null, null], s);
+});
+test('every length a post offers is kept', () => {
+  assert.equal(when('Duration: 4, 8 or 12 months')[1], '4, 8, 12 months');
+  assert.equal(when('This is an 8-16 month co-op.')[1], '8, 12, 16 months');
+  assert.equal(when('This is a 4 or 16 month co-op.')[1], '4 or 16 months');
+});
+test('the post comes before the list of jobs, for the term and the length', () => {
+  const list = { terms: ['Winter 2027'], lengths: [12] };
+  assert.deepEqual(when('The job runs from May to August 2027.', list), ['Summer 2027', '4 months']);
+  assert.deepEqual(when('You are available for 4 months starting May 2027.', list), ['Summer 2027', '4 months']);
+  assert.equal(when('This role is open for Summer 2027 or Fall 2027.', list)[0], 'Summer 2027, Fall 2027');
+  assert.deepEqual(when('We build maps.', list), ['Winter 2027', '12 months']);
+});
+test('a line with one bonus in it can still ask for something', () => {
+  const must = (line: string) => requirementsIn(`Requirements\n\n- ${line}`)[0]!.must;
+  assert.equal(must('Enrolled in a formal co-op program; earlier work experience is an asset.'), true);
+  assert.equal(must('English is required, French is an asset'), true);
+  assert.equal(must('Experience with SQL is an asset.'), false);
+  assert.equal(must('Third year standing preferred'), false);
+});

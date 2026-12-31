@@ -2,7 +2,7 @@ import type { Profile } from '../src/resume/profile.ts';
 import { areasOf } from './areas.ts';
 import type { Requirement } from './facts.ts';
 import type { Part, PartKind, Setup } from './setup.ts';
-import { skillsAt, skillsIn } from './skills.ts';
+import { skillGroup, skillsAt, skillsIn } from './skills.ts';
 
 /** Splits what a post asks for into parts, and answers each one by itself. The rules only read: they never guess. */
 export interface Proof {
@@ -120,6 +120,73 @@ function moments(text: string): Moment[] {
       named: x.named,
     }));
 }
+// Written with a capital in English and without one in French, so "you may go to" isn't a date.
+const NAMED = [
+    'Jan(?:uary)?|janv(?:ier)?',
+    'Feb(?:ruary)?|f[ée]v(?:rier)?',
+    'Mar(?:ch)?|mars',
+    'Apr(?:il)?|avril',
+    'May|mai',
+    'June?|juin',
+    'July?|juillet',
+    'Aug(?:ust)?|ao[ûu]t',
+    'Sept?(?:ember)?|septembre',
+    'Oct(?:ober)?|octobre',
+    'Nov(?:ember)?|novembre',
+    'Dec(?:ember)?|d[ée]cembre',
+  ].flatMap((x) => [x, x.replace(/\b([A-Z])([a-z()?:]+)/g, (m) => m.toUpperCase())]),
+  A_MONTH = String.raw`(${NAMED.join('|')})(?![\p{L}])\.?`,
+  A_DATE = new RegExp(
+    String.raw`(?<![\p{L}\d])(?:(\d{1,2})(?:er|st|nd|rd|th)?\s+)?${A_MONTH}(?:\s*(?:\/|\bor\b|\bou\b)\s*${A_MONTH})?(?:\s+(\d{1,2})(?:st|nd|rd|th)?(?![\d\p{L}]))?(?:,?\s+(20\d\d)(?!\d))?`,
+    'gu',
+  ),
+  IS_MONTH = NAMED.map((x) => new RegExp(`^(?:${x})$`, 'u')),
+  monthNumber = (name: string) => Math.floor(IS_MONTH.findIndex((re) => re.test(name)) / 2);
+/** Words between two dates that make the second one an end. "Between May and June" is a window, not a length. */
+const UNTIL =
+    /(?:[-–—]|(?<!\p{L})(?:to|until|till|through|thru|au|à|jusqu['’]au|conclud\w*|end(?:s|ing)?|finish\w*)(?!\p{L}))(?:\s+(?:in|on|at|about|approximately|the|end|start|beginning|of|late|early|mid|la|fin|de|program))*\s*(?:mid-)?\s*$/iu,
+  NOT_WORK =
+    /graduat|convocat|diplom|\bdegree|academic (?:year|calendar)|\bapply(?:ing)?\b|\bapplications? (?:period|window|process|dates?|open|close|are|for)\b|(?:accept|take|review)\w* applications|deadline|\bclos(?:e|es|ing)\b|\bpost(?:ed|ing)\b|interview|\bexperience\b|founded|fiscal|vacation|holiday/i,
+  AT_A_JOB =
+    /intern|co-?op|\bstage|stagiaire|\bterms?\b|duration|dur[ée]e|period|contract|availab|disponible|\bwork|position|\brole|\bjob\b|placement|\bdates?\b|\bstart|\bbegin|months?\b|\bmois\b|program|employment|full[- ]time|summer/i;
+/** When a job runs, stated as two dates. "May/June to August/September" can be more than one length. */
+export interface Stretch {
+  /** The first month, counted from year 0. Null when the post gives no year. */
+  from: number | null;
+  months: number[];
+  at: number;
+  end: number;
+}
+export function stretchesIn(text: string): Stretch[] {
+  if (NOT_WORK.test(text)) return [];
+  const dates = [...text.matchAll(A_DATE)].map((m) => ({
+      months: [m[2]!, ...(m[3] ? [m[3]] : [])].map(monthNumber),
+      day: Number(m[1] ?? m[4] ?? 0),
+      year: Number(m[5] ?? 0),
+      at: m.index,
+      end: m.index + m[0].length,
+    })),
+    out: Stretch[] = [];
+  for (let i = 1; i < dates.length; i++) {
+    const a = dates[i - 1]!,
+      b = dates[i]!,
+      gap = text.slice(a.end, b.at);
+    if (gap.length > 70 || /;|[.!?]\s/.test(gap) || !UNTIL.test(gap)) continue;
+    // A line that is only two dates is about the job as well.
+    const rest = text.slice(0, a.at) + text.slice(b.end);
+    if (!AT_A_JOB.test(text) && rest.replace(/[^\p{L}]/gu, '').length > 12) continue;
+    const later = b.months[0]! < a.months[0]!,
+      end = b.year || (a.year ? a.year + Number(later) : 1 + Number(later)),
+      start = a.year || end - Number(later),
+      one = (m: number, n: number) =>
+        Math.round((end - start) * 12 + n - m + (b.day || 30) / 30 - (a.day ? a.day - 1 : 0) / 30);
+    const months = [...new Set([one(a.months[0]!, b.months[0]!), one(a.months.at(-1)!, b.months.at(-1)!)])];
+    if (months.some((n) => n < 2 || n > 24)) continue;
+    out.push({ from: a.year || b.year ? start * 12 + a.months[0]! : null, months, at: a.at, end: b.end });
+    i++;
+  }
+  return out;
+}
 const MONTHS_LONG = 'January February March April May June July August September October November December'.split(' ');
 export const monthOf = (d: Date): number => d.getFullYear() * 12 + d.getMonth();
 /** Start and end of something on a resume. A lone date is an end for school and a start for work. */
@@ -171,7 +238,9 @@ export function read(profile: Profile | null, setup: Setup, at: Date): Me {
   }));
   const known = (profile ? linesOf(profile) : []).map((l) => {
     const skills = skillsIn(l.text);
-    return { ...l, skills: new Set([...skills, ...broadIn(l.text, skills)]) };
+    // SystemVerilog holds all of Verilog. The other way around isn't true.
+    const inside = skills.includes('SystemVerilog') ? ['Verilog'] : [];
+    return { ...l, skills: new Set([...skills, ...inside, ...broadIn(l.text, skills)]) };
   });
   const jobs = (profile?.experience ?? []).flatMap((e) => {
     const { from, to } = ranged(e.dates, 'from', now);
@@ -268,6 +337,16 @@ const ORD = String.raw`(?:first|second|third|fourth|fifth|final|penultimate|1st|
     /\b(?:(at least|minimum(?: of)?|over)\s+)?(\d|one|two|three|four)(\+?)\s*(?:\(\d\)\s*)?(?:full |academic )?years?\s+(?:completed|of (?:an? |their |your |the )?(?:[\p{L}-]+ ){0,3}?(?:university|post-?\s?secondary|college|undergrad\w*|bachelor\S*|academic(?! (?:or \w+ )?experience)|study|studies|education|school\w*|degree|program))/giu,
   STUDENT =
     /stud(?:y|ies|ent)|enrol|program|degree|universit|college|undergrad|school|co-?op|bachelor|diploma|standing|sophomore|academic|complet|applicants?|candidates?|\bin (?:your |their )?(?:first|second|third|fourth|final|[1-5](?:st|nd|rd|th)) /i;
+const yearsDone = (n: number): Pick<Raw, 'kind' | 'name' | 'ask'> => ({
+  kind: 'year',
+  name: `${n} ${n === 1 ? 'year' : 'years'} of school completed`,
+  ask: (me) => {
+    const y = me.year;
+    if (!y) return { answer: 'ask' };
+    const a: Answer = y.from - 1 >= n ? 'yes' : y.to >= n ? 'ask' : 'no';
+    return { answer: a, proof: [y.proof] };
+  },
+});
 function yearLimits(t: string): Raw[] {
   if (!/years?\b/i.test(t) || !STUDENT.test(t)) return [];
   const out: Raw[] = [];
@@ -363,18 +442,7 @@ function yearLimits(t: string): Raw[] {
     });
   for (const m of t.matchAll(YEARS_DONE)) {
     const n = count(m[2]!);
-    out.push({
-      kind: 'year',
-      name: `${n} ${n === 1 ? 'year' : 'years'} of school completed`,
-      at: m.index,
-      end: m.index + m[0].length,
-      ask: (me) => {
-        const y = me.year;
-        if (!y) return { answer: 'ask' };
-        const a: Answer = y.from - 1 >= n ? 'yes' : y.to >= n ? 'ask' : 'no';
-        return { answer: a, proof: [y.proof] };
-      },
-    });
+    out.push({ ...yearsDone(n), at: m.index, end: m.index + m[0].length });
   }
   return out;
 }
@@ -434,6 +502,24 @@ function graduationLimits(t: string): Raw[] {
     },
   ];
 }
+const PEOPLES = String.raw`(?:First Nations?|Inuit|M[ée]tis|Indigenous|Premières Nations|autochtones?)`,
+  KEPT = new RegExp(
+    String.raw`\b(?:position|role|job|program|internship|co-?op|opportunity|poste|stage)\b[^.;]{0,30}\b(?:is for|only (?:for|to)|reserved for|restricted to|s['’]adresse aux?|réservée? aux?)\b[^.;]{0,90}?(?<!\p{L})${PEOPLES}(?!\p{L})`,
+    'iu',
+  ),
+  /** On a line of its own under what they ask for: "Identify as having a disability". */
+  IDENTIFY = /^\W*(?:must )?(?:self[- ]?)?identif(?:y|ies) as ((?:an? |having )[^.;(]{3,60}|[\p{Lu}][^.;(]{3,60})/u;
+/** A job kept for one group of people. Nobody is asked about it in the setup, so it is always a question. */
+function groupIn(t: string): { name: string; at: number; end: number } | null {
+  if (/encourag|welcom|priority|prefer|regardless|whether or not|bienvenue|priorité/i.test(t)) return null;
+  const kept = KEPT.exec(t);
+  if (kept) return { name: 'being First Nations, Inuit or Métis', at: kept.index, end: kept.index + kept[0].length };
+  const line = IDENTIFY.exec(t.replace(/^(\W*)Identif/, '$1identif').replace(/^(\W*)Self/, '$1self'));
+  return line ? { name: `identifying as ${line[1]!.trim()}`, at: line.index, end: line.index + line[0].length } : null;
+}
+/** The words that tell one school from another, so "Waterloo University" is the University of Waterloo. */
+const schoolWords = (s: string): string =>
+  (s.toLowerCase().match(/\p{L}{3,}/gu) ?? []).filter((w) => !/^(?:the|university|college)$/.test(w)).join(' ');
 function schoolLimits(t: string): Raw[] {
   const out: Raw[] = [];
   const back =
@@ -496,7 +582,15 @@ function schoolLimits(t: string): Raw[] {
         ask: (me) => (me.setup.coop ? { answer: 'yes', proof: mine('In a co-op program') } : { answer: 'ask' }),
       });
   }
-  const recent = /\b(?:recent(?:ly)?|new) graduat(?:es?|ed)\b/i.exec(t);
+  const group = groupIn(t);
+  if (group)
+    out.push({ kind: 'program', name: group.name, at: group.at, end: group.end, ask: () => ({ answer: 'ask' }) });
+  const done = /\bcomplété(?: au moins)? (une?|deux|trois|[1-3])(?: \([1-3]\))? années?\b/i.exec(t);
+  if (done) {
+    const n = { un: 1, une: 1, deux: 2, trois: 3 }[done[1]!.toLowerCase()] ?? Number(done[1]);
+    out.push({ ...yearsDone(n), at: done.index, end: done.index + done[0].length });
+  }
+  const recent = /\b(?:recent(?:ly)?|new) graduat(?:es?|ed)\b|\bnouve(?:au|lle|aux) diplôm[ée]+(?!\p{L})/iu.exec(t);
   if (recent)
     out.push({
       kind: 'dates',
@@ -525,7 +619,6 @@ function schoolLimits(t: string): Raw[] {
       name: 'full time studies',
       at: full.index,
       end: full.index + full[0].length,
-      minor: true,
       ask: () => ({ answer: 'ask' }),
     });
   const canada =
@@ -538,7 +631,6 @@ function schoolLimits(t: string): Raw[] {
       name: 'a school in Canada',
       at: canada.index,
       end: canada.index + canada[0].length,
-      minor: true,
       ask: (me) => {
         const s = me.schools.find((x) => CANADIAN.test(x.school));
         return s ? { answer: 'yes', proof: [s.proof] } : { answer: 'ask' };
@@ -548,14 +640,26 @@ function schoolLimits(t: string): Raw[] {
     /\b(?:at|from|through) (?:the )?((?:University of (?!Applied)\p{Lu}[\p{L}.'-]+(?: \p{Lu}\p{L}+)?|(?:\p{Lu}[\p{L}.'-]+ ){1,3}(?:University|College|Polytechnic))(?: or (?:the )?(?:\p{Lu}[\p{L}.'-]*(?: of)? ?){1,4})?)/u.exec(
       t,
     );
-  if (named && /enrol|student|program|pursuing/i.test(t) && !/(?:Canadian|University or) /.test(named[1]!))
+  if (
+    named &&
+    /enrol|student|program|pursuing|\b(?:hiring|seeking|looking for)\b[^.;]{0,90}\binterns?\b/i.test(t) &&
+    !/\bsuch as\b|\be\.g\b/i.test(t) &&
+    !/^(?:Canad\w+|Ontario|Québec|Quebec|Accredited|Recogni[sz]ed|North American|Full|Any) |^University or /.test(
+      named[1]!,
+    )
+  )
     out.push({
       kind: 'program',
       name: `studying at ${named[1]!.replace(/[\s.]+$/, '')}`,
       at: named.index,
       end: named.index + named[0].length,
       ask: (me) => {
-        const s = me.schools.find((x) => x.school && named[1]!.toLowerCase().includes(x.school.toLowerCase()));
+        const s = me.schools.find(
+          (x) =>
+            x.school &&
+            (named[1]!.toLowerCase().includes(x.school.toLowerCase()) ||
+              (schoolWords(x.school) !== '' && schoolWords(x.school) === schoolWords(named[1]!))),
+        );
         return s ? { answer: 'yes', proof: [s.proof] } : { answer: 'ask' };
       },
     });
@@ -578,7 +682,10 @@ function levelLimits(t: string): Raw[] {
     /\bmaster(?:['’]?s\b|s?\b(?= (?:degree|program|of|intern|or|level|student|and)))(?: degrees?)?|\bM\.?Sc[A-Z]*\b\.?|\bMHSc\b|\bMEng\b|\bMASc\b|\bMBA\b|\bM\.?S\b\.?(?=,| or| degree|\/| and)|(?<!under)(?<!under-)(?<!recent )(?<!new )\bgraduate (?:degree|student|studies|research intern)s?|\bpost-?graduate\b(?: \w+)?|\/graduate degree|\badvanced degree/gi,
   );
   add('phd', /\bph\.?\s?d\b\.?(?: degrees?)?|\bdoctora\w+/gi);
-  add('diploma', /\bdiplomas?\b|\bcegep\b|\bDEC\b|\bcollege (?:program|student|degree)|\bcertificat(?:e|ion) program/g);
+  add(
+    'diploma',
+    /\bdiplomas?\b|\bcegep\b|\bDEC\b|\bcollege (?:program|student|degree)|\bcertificat(?:e|ion) program|\bAEC\b|\bDEP\b/g,
+  );
   if (!hits.length) return [];
   add(
     'any',
@@ -716,7 +823,7 @@ function statusLimits(t: string): Raw[] {
 }
 function clearanceLimits(t: string): Raw[] {
   const m =
-    /\b(?:security|secret|nuclear|reliability|government|federal|enhanced|site access)\b[^.;,]{0,30}\bclearances?\b|\bclearance (?:level|status)|\breliability status|\bcontrolled goods\b(?:[^.;]{0,30}\bclearance)?|\bexport[- ]controlled\b|\bsecurity (?:assessment|screening)\b|\bobtain[^.;]{0,40}\bclearance\b/i.exec(
+    /\b(?:security|secret|nuclear|reliability|government|federal|enhanced|site access)\b[^.;,]{0,30}\bclearances?\b|\bclearance (?:level|status)|\breliability status|\bcontrolled goods\b(?:[^.;]{0,30}\bclearance)?|\bexport[- ]controlled\b|\bsecurity (?:assessment|screening)\b|\bobtain[^.;]{0,40}\bclearance\b|\beligibility (?:requirements?|criteria|rules)\b[^.;]{0,60}\bsecurity\b/i.exec(
       t,
     );
   if (m)
@@ -729,7 +836,9 @@ function clearanceLimits(t: string): Raw[] {
             ? 'being allowed to see export controlled technology'
             : /reliability/i.test(m[0])
               ? 'reliability status'
-              : 'a security clearance',
+              : /^eligib/i.test(m[0])
+                ? 'the security rules for who can work on it'
+                : 'a security clearance',
         at: m.index,
         end: m.index + m[0].length,
         ask: () => ({ answer: 'ask' }),
@@ -801,32 +910,32 @@ const TONGUES: [string, RegExp][] =
     .map((n) => [
       n,
       new RegExp(
-        `\\b${n === 'English' ? 'English|anglais' : n === 'French' ? '(?:Canadian )?French|français' : n}\\b`,
+        `\\b${n === 'English' ? 'English|anglais' : n === 'French' ? '(?:Canadian )?French|française?' : n}\\b`,
         'g',
       ),
     ]);
+function speaks(me: Me, n: string): Said {
+  if (me.setup.languages.length) {
+    const yes = me.setup.languages.some((l) => l.toLowerCase() === n.toLowerCase());
+    return { answer: yes ? 'yes' : 'no', proof: mine(`Works in ${list(me.setup.languages, 'and')}`) };
+  }
+  const l = me.known.find(
+    (x) =>
+      (x.where === 'Skills' && new RegExp(`\\b${n}\\b`).test(x.text)) ||
+      new RegExp(`\\b(?:fluent|native|bilingual)\\b[^.;]{0,30}\\b${n}\\b`, 'i').test(x.text),
+  );
+  return l ? { answer: 'yes', proof: [{ text: l.text, where: l.where, for: [] }] } : { answer: 'ask' };
+}
 function languageLimits(t: string): Raw[] {
   if (
-    !/fluen|proficien|bilingu|communicat|speak|spoken|writ|oral|verbal|literate|knowledge|comfortable|command of|required|requirement|must|mandatory|working in|skills|maîtrise|parl/i.test(
+    !/fluen|proficien|bilingu|communicat|speak|spoken|writ|oral|verbal|literate|knowledge|comfortable|command of|required|requirement|must|mandatory|working in|skills|ma[îi]tris|parl|communiqu|connaissance|langue|requis/i.test(
       t,
     ) ||
-    /\b(?:submit|careers|description|transcript|degree|remains|translat\w+|website|version of|majors?|based on an evaluation|limits as much)\b/i.test(
+    /\b(?:submit|careers|description|transcript|degree|remains|translat\w+|website|version of|majors?|based on an evaluation|limits as much|CV|autre langue)\b/i.test(
       t,
     )
   )
     return [];
-  const has = (me: Me, n: string): Said => {
-    if (me.setup.languages.length) {
-      const yes = me.setup.languages.some((l) => l.toLowerCase() === n.toLowerCase());
-      return { answer: yes ? 'yes' : 'no', proof: mine(`Works in ${list(me.setup.languages, 'and')}`) };
-    }
-    const l = me.known.find(
-      (x) =>
-        (x.where === 'Skills' && new RegExp(`\\b${n}\\b`).test(x.text)) ||
-        new RegExp(`\\b(?:fluent|native|bilingual)\\b[^.;]{0,30}\\b${n}\\b`, 'i').test(x.text),
-    );
-    return l ? { answer: 'yes', proof: [{ text: l.text, where: l.where, for: [] }] } : { answer: 'ask' };
-  };
   const other = /\b(?:an?other|second|third|additional) language\b|\blanguages? (?:besides|other than) \w+/i.exec(t);
   if (other) {
     const base = /(?:besides|other than) (\w+)/i.exec(other[0])?.[1] ?? 'English';
@@ -864,11 +973,30 @@ function languageLimits(t: string): Raw[] {
           name: list(hits.map((h) => h.n)),
           at: hits[0]!.at,
           end: hits.at(-1)!.end,
-          ask: (me) => best(hits.map((h) => has(me, h.n))),
+          ask: (me) => best(hits.map((h) => speaks(me, h.n))),
         },
       ];
   }
-  return hits.map((h) => ({ kind: 'language', name: h.n, at: h.at, end: h.end, ask: (me) => has(me, h.n) }));
+  return hits.map((h) => ({ kind: 'language', name: h.n, at: h.at, end: h.end, ask: (me) => speaks(me, h.n) }));
+}
+/** How often a text uses the small words of each language. */
+const LE = /(?<!\p{L})(?:le|la|les|des|du|et|vous|nous|une?|dans|pour|avec|votre|notre|tu|ton|est|sur)(?!\p{L})/giu,
+  THE = /\b(?:the|and|of|to|you|we|our|with|for|in|is|your|a|this)\b/gi;
+/** A post written in French most likely needs French, but it doesn't say so. That is a question, never a no. */
+export function writtenInFrench(text: string): Limit | null {
+  if (!/[éèàç]/.test(text)) return null;
+  const fr = text.match(LE)?.length ?? 0;
+  if (fr < 8 || fr < 3 * (text.match(THE)?.length ?? 0)) return null;
+  return {
+    kind: 'language',
+    name: 'French',
+    at: 0,
+    end: 0,
+    soft: false,
+    loose: true,
+    minor: false,
+    ask: (me) => speaks(me, 'French'),
+  };
 }
 const GPA = /\b(?:c?GPA|grade point average)\b/i;
 /** Grades as [number, out of], where out of 4 covers the 4.0 and 4.3 scales. */
@@ -994,6 +1122,18 @@ function experienceLimits(t: string): Raw[] {
       minor: true,
       ask: () => ({ answer: 'ask' }),
     });
+  const finished =
+    /^\W*(?:(?:must )?have )?(?:successfully )?completed (?:(?:at least|a minimum of) )?(?:one|two|three|[1-3])(?: or more)? co-?op (?:work )?terms?\b/i.exec(
+      t,
+    );
+  if (finished && !out.length)
+    out.push({
+      kind: 'program',
+      name: 'finished co-op terms',
+      at: finished.index,
+      end: finished.index + finished[0].length,
+      ask: () => ({ answer: 'ask' }),
+    });
   const terms =
     /\b(?:previous|prior|past|earlier|one|two|three|\d)(?: or more| previous| prior| successful)* (?:co-?op|internship|work)(?:\s?(?:or|and|\/)\s?(?:co-?op|internship))? (?:terms?|experiences?|placements?|internships?)\b/i.exec(
       t,
@@ -1068,6 +1208,16 @@ function availabilityLimits(t: string): Raw[] {
         ask: (me) => lengthFit(me.setup, n, !!long[4] || /or more|at least|minimum/i.test(t)),
       });
   }
+  // "Available May 3 to December 17" is as much about how long as about when.
+  const [whole] = stretchesIn(t);
+  if (whole && !out.some((x) => x.kind === 'length') && !/^\W*for (?:an? )?\d+[- ]month/i.test(t))
+    out.push({
+      kind: 'length',
+      name: `${list(whole.months.map(String))} months`,
+      at: whole.at,
+      end: whole.end,
+      ask: (me) => lengthFit(me.setup, whole.months),
+    });
   return out;
 }
 /** Work terms come in blocks of four months, so 11 months is a 12 month job. Between two blocks is a question. */
@@ -1081,7 +1231,7 @@ export function lengthFit(me: Pick<Setup, 'months'>, offered: number[], orMore =
   };
 }
 const CITY =
-  /\b(?:Toronto|Ottawa|Kanata|Montr[ée]al|Vancouver|Burnaby|Calgary|Edmonton|Winnipeg|Halifax|Waterloo|Kitchener|Cambridge|Mississauga|Markham|Brampton|Oakville|Vaughan|Thornhill|Whitby|Hamilton|London|Guelph|Kingston|Windsor|Sydney, Nova Scotia|Kincardine|Bobcaygeon|Victoria|Saskatoon|Regina|Fredericton|Moncton|Quebec City|Ontario|Quebec|Québec|British Columbia|Alberta|Manitoba|Saskatchewan|Nova Scotia|New Brunswick)\b/g;
+  /\b(?:Toronto|Ottawa|Kanata|Montr[ée]al|Vancouver|Burnaby|Calgary|Edmonton|Winnipeg|Halifax|Waterloo|Kitchener|Cambridge|Mississauga|Markham|Brampton|Oakville|Vaughan|Thornhill|Whitby|Hamilton|London(?!,? (?:UK|U\.K\.|England|United Kingdom))|Guelph|Kingston|Windsor|Sydney, Nova Scotia|Kincardine|Bobcaygeon|Victoria|Saskatoon|Regina|Fredericton|Moncton|Quebec City|Ontario|Quebec|Québec|British Columbia|Alberta|Manitoba|Saskatchewan|Nova Scotia|New Brunswick)\b/g;
 const WHERE: Record<string, string> = {
   Vancouver: 'BC',
   Burnaby: 'BC',
@@ -1319,29 +1469,21 @@ const blank = (text: string, spans: [number, number][]) => {
   return t;
 };
 const RELATED = /\b(?:related|similar|equivalent|relevant|comparable|associated|adjacent|other)\b/i;
+/** The sentence a match is in. "Relevant experience" further on says nothing about related fields. */
+function sentenceAt(text: string, at: number): string {
+  let from = 0;
+  for (const m of text.matchAll(/[.!?]\s+(?=\p{Lu})/gu)) {
+    if (m.index >= at) return text.slice(from, m.index);
+    from = m.index + m[0].length;
+  }
+  return text.slice(from);
+}
 const COMPUTING = new Set([
   'computer science',
   'software engineering',
   'information technology',
   'information systems',
 ]);
-/** The field of study as a limit on the whole job. Another field is only ever a question, never a no. */
-export function fieldLimit(sentence: string, line: string): Limit | null {
-  const want = subjectsIn(sentence),
-    all = subjectsIn(line);
-  if (!want.names.length || softAt(sentence, want.spans[0]![0], want.spans[0]![1])) return null;
-  const name = subjectPart(all, line, { schools: [] } as unknown as Me)?.name;
-  return {
-    kind: 'subject',
-    name: `a degree in ${name}`,
-    at: want.spans[0]![0],
-    end: want.spans[0]![1],
-    soft: false,
-    loose: false,
-    minor: false,
-    ask: (me) => ({ answer: me.schools.length && subjectPart(all, line, me)?.answer === 'no' ? 'ask' : 'yes' }),
-  };
-}
 function subjectPart(want: Subjects, text: string, me: Me): Found | null {
   if (!want.names.length && !want.engineering && !want.technical) return null;
   const name = [
@@ -1361,12 +1503,13 @@ function subjectPart(want: Subjects, text: string, me: Me): Found | null {
     if (yes) return { kind: 'subject', name: said, answer: 'yes', proof: [s.proof] };
   }
   // Computing fields are plainly related to each other. For the rest, the employer decides.
-  const close =
-    RELATED.test(text) &&
-    want.names.some((n) => COMPUTING.has(n)) &&
-    me.schools.find((s) => subjectsIn(s.degree).names.some((n) => COMPUTING.has(n)));
+  const related = RELATED.test(sentenceAt(text, Math.min(...want.spans.map(([a]) => a)))),
+    close =
+      related &&
+      want.names.some((n) => COMPUTING.has(n)) &&
+      me.schools.find((s) => subjectsIn(s.degree).names.some((n) => COMPUTING.has(n)));
   if (close) return { kind: 'subject', name: said, answer: 'yes', proof: [close.proof] };
-  return RELATED.test(text)
+  return related
     ? { kind: 'subject', name: 'if your degree counts as a related field', answer: 'ask', proof: [] }
     : { kind: 'subject', name: said, answer: 'no', proof: [] };
 }
@@ -1416,11 +1559,15 @@ const FILLER = new Set(
 /** A purpose or a setting after the skill: "for testing", "to support the team", "in a fast-paced team". */
 const TAIL =
   /\s(?:for|to|enabling|allowing|in order to|so that|that|which|who|when|while|where|within|across|in an?|at an?|as part of|on real|during|through|via|from)\s.*$/i;
-interface Found extends Part {
+export interface Found extends Part {
   proof: Proof[];
   /** What to list as missing, when that is more exact than the name. */
   missing?: string[];
+  /** Only nice to have, or too common to hold against a job. Like a skill, it never decides the whole job. */
+  minor?: boolean;
 }
+/** Whether a part can decide the whole job. When it isn't a yes, the job can't be a plain yes either. */
+export const decides = (p: Found): boolean => p.kind !== 'skill' && !p.minor;
 const HARDER =
   /\b(?:expert(?:ise|[- ]level)?|advanced|extensive|in[- ]depth|deep (?:knowledge|understanding|experience|expertise|proficiency)|mastery|seasoned|excellent|exceptional|highly (?:skilled|proficient)|(?:professional|industry|commercial|production|significant|proven|substantial|demonstrated) (?:\w+ )?experience|proven (?:track|ability|expertise)|production[- ](?:grade|level|quality))\b(?!\s+(?:degree|manufactur|driver|communication|verbal|written|customer))/i;
 interface Item {
@@ -1430,9 +1577,67 @@ interface Item {
   extra: string;
   /** How it joins the item before it. */
   join: 'and' | 'or';
+  /** One of a few examples of different kinds. Knowing one of them leaves the rest as a question. */
+  sample?: boolean;
 }
 const SEP =
   /(\s*[;•]\s*|\.(?:\s+|$)|\s*:\s+|\s+[–—-]\s+|\s*[()]\s*|\s*,\s*(?:and\/or|and|or|plus|as well as)\b\s*|\s*,\s*|\s*\band\/or\b\s*|\s*\b(?:and|or|plus|as well as)\b\s*|\s*[/&+]\s*|\s*\b(?:such as|like|for example|namely)\b\s*|\s*\be·g·,?\s*|\s*\bi·e·,?\s*)/i;
+const ASIDE = /^\s*(?:particularly|especially|specifically|mainly|preferably|ideally|as it|when|with|for|to|in)\b/i;
+/** The words that ask for something Workterm doesn't know. */
+const unknownIn = (text: string, more: Set<string>): string =>
+  text
+    .split(/[^\p{L}\p{N}.+#'’-]+/u)
+    .map((w) => w.replace(/^[.'’-]+|[.'’-]+$/g, ''))
+    .filter(
+      (w) =>
+        w &&
+        /\p{L}/u.test(w) &&
+        !FILLER.has(w.toLowerCase()) &&
+        !more.has(w.toLowerCase()) &&
+        !/^\d+-(?:month|week|day)s?$/i.test(w),
+    )
+    .join(' ');
+/** "Particularly as it relates to controlling motors" is more than the skill in front of it. */
+const NARROW =
+  /,?\s*\b(?:particularly|especially|specifically)\s+(?:(?:as (?:it|they) (?:relates?|appl(?:y|ies))|when it comes) to|for|in|with|around|when|while)\s+([^.;()]+)/i;
+const EXAMPLES = /such as|like|for example|namely|e·g/,
+  marked = (s: string) => [...s.matchAll(/\uE000(\d+)\uE001/g)].map((m) => Number(m[1]));
+/**
+ * "Such as Python or Perl" takes either, and "such as Python and C++" wants both. With only commas, one is enough when
+ * they are all the same kind of thing. In "Java, AWS Lambda, S3", knowing Java says nothing about the other two.
+ */
+function settle(
+  items: { text: string; sep: string; open: boolean; sample: boolean }[],
+  i: number,
+  name: (hit: number) => string,
+): void {
+  let to = i + 1;
+  const goesOn = (x: { text: string; sep: string; open: boolean }) =>
+    x.open && !EXAMPLES.test(x.sep) && x.sep !== '(' && !ASIDE.test(x.text);
+  while (to < items.length && goesOn(items[to]!)) to++;
+  // "…, particularly for motors or antennas" isn't one more example.
+  if (ASIDE.test(items[to]?.text ?? ''))
+    for (let j = to; j < items.length && items[j]!.open; j++) items[j]!.open = false;
+  const all = items.slice(i, to),
+    seps = all.slice(1).map((x) => x.sep);
+  if (
+    seps.some((s) => /\bor\b/.test(s)) ||
+    all.some((x) => /\b(?:etc|similar|another|other|others|equivalent)\b/i.test(x.text))
+  )
+    return;
+  if (seps.some((s) => /\b(?:and|plus|as well as)\b|^&$/.test(s))) {
+    for (const x of all) x.open = false;
+    return;
+  }
+  const known = all.map((x) => marked(x.text).map((n) => skillGroup(name(n)))),
+    same = known.every((g) => g.length) && new Set(known.flat()).size === 1;
+  if (
+    all.length > 1 &&
+    !same &&
+    !/\blanguages?\W*$/i.test(items.slice(0, i).findLast((x) => x.text.trim())?.text ?? '')
+  )
+    for (const x of all) x.sample = true;
+}
 /** Cuts a line into the things it lists, and works out which are choices and which are all needed. */
 function itemsIn(text: string, spans: [number, number][], names: Set<string>, more: Set<string>): Item[][] {
   const hits = [...skillsAt(text, names), ...broadAt(text).filter((b) => names.has(b.name))]
@@ -1454,28 +1659,31 @@ function itemsIn(text: string, spans: [number, number][], names: Set<string>, mo
     .replace(/\betc\b\.?/gi, 'etc')
     .replace(/\uE001\uE000/g, '\uE001 , \uE000');
   const bits = t.split(SEP),
-    items: { text: string; sep: string; open: boolean; example: boolean }[] = [];
+    items: { text: string; sep: string; open: boolean; sample: boolean }[] = [];
   let open = false,
-    example = false,
     depth = 0;
   for (let i = 0; i < bits.length; i += 2) {
     const sep = (bits[i - 1] ?? '').trim().toLowerCase();
-    if (/^[;•.]|^$/.test(sep) && i) open = example = false;
+    if (/^[;•.]|^$/.test(sep) && i) open = false;
     if (sep === '(') depth++;
     if (sep === ')') {
       depth = Math.max(0, depth - 1);
-      open = example = false;
+      open = false;
     }
-    if (/such as|like|for example|namely|e·g/.test(sep)) open = example = true;
-    items.push({ text: bits[i]!, sep, open, example });
+    if (EXAMPLES.test(sep)) open = true;
+    items.push({ text: bits[i]!, sep, open, sample: false });
     if (/\b(?:one|any) (?:or more |or two )?of\b|\bat least (?:one|1)\b|\beither\b|\bone or more\b/i.test(bits[i]!))
       open = true;
   }
+  items.forEach((x, i) => {
+    if (i && EXAMPLES.test(x.sep)) settle(items, i, (n) => hits[n]!.name);
+  });
   // "etc" at the end of a bracket means the list was only examples.
   items.forEach((x, i) => {
     if (!/\betc\b/.test(x.text)) return;
     for (let j = i; j >= 0; j--) {
       items[j]!.open = true;
+      items[j]!.sample = false;
       if (items[j]!.sep === '(' || !/^(?:,|\/|$)/.test(items[j]!.sep)) break;
     }
   });
@@ -1501,26 +1709,13 @@ function itemsIn(text: string, spans: [number, number][], names: Set<string>, mo
   items.forEach((x, i) => {
     const skills = [...x.text.matchAll(/\uE000(\d+)\uE001/g)].map((m) => hits[Number(m[1])]!.name),
       plain = x.text.replace(/\uE000\d+\uE001/g, ' ').replace(/·/g, '.');
-    const extra = plain
-      .replace(/^\s*(?:enabling|allowing) you to\b.*$/i, ' ')
-      .replace(TAIL, ' ')
-      .split(/[^\p{L}\p{N}.+#'’-]+/u)
-      .map((w) => w.replace(/^[.'’-]+|[.'’-]+$/g, ''))
-      .filter(
-        (w) =>
-          w &&
-          /\p{L}/u.test(w) &&
-          !FILLER.has(w.toLowerCase()) &&
-          !more.has(w.toLowerCase()) &&
-          !/^\d+-(?:month|week|day)s?$/i.test(w),
-      )
-      .join(' ');
+    const extra = unknownIn(plain.replace(/^\s*(?:enabling|allowing) you to\b.*$/i, ' ').replace(TAIL, ' '), more);
     const before = groups.at(-1),
       choice = (x.open && items[i - 1]?.open) || joins[i] === 'or';
     const raw = x.text
       .replace(/\uE000(\d+)\uE001/g, (_, n) => ` ${text.slice(hits[Number(n)]!.at, hits[Number(n)]!.end)} `)
       .replace(/·/g, '.');
-    const item: Item = { text: tidy(raw, extra), skills, extra, join: choice ? 'or' : 'and' };
+    const item: Item = { text: tidy(raw, extra), skills, extra, join: choice ? 'or' : 'and', sample: x.sample };
     if (choice && before) before.push(item);
     else groups.push([item]);
   });
@@ -1582,6 +1777,14 @@ function skillParts({ groups, names }: Asked, me: Me): Found[] {
         ],
         missing: skills,
       });
+      const rest = g.filter((x) => x.sample && !x.skills.some(lineFor) && !shown.some((y) => y.x === x));
+      if (yes && rest.length)
+        out.push({
+          kind: 'skill',
+          name: list(rest.map((x) => x.text || x.skills.join(' '))),
+          answer: 'ask',
+          proof: [],
+        });
       continue;
     }
     for (const s of skills) {
@@ -1622,13 +1825,18 @@ const IN_SCHOOL =
     /\b(?:enrol\w*|purs(?:u)?ing|pursuit of|working toward|working towards|in study|studying|undertaking|student|students|undergraduate|continuing|intend to be|in progress)\b/i,
   SKILL_TAIL =
     /\b(?:experience|knowledge|proficien\w+|skills?|familiar\w*|background|exposure|coursework)\b(?: \w+)? (?:with|in|of|using)\b/i;
+const STUDIES = /degree|diploma|bachelor|master|ph\.?d|B\.?Sc|enrol|student|stud(?:y|ies)|program/i;
 /** What a requirement asks for, before looking at any person. */
 interface Asked {
   limits: Limit[];
   subjects: Subjects | null;
+  /** The field or the degree is only preferred. */
+  softly: boolean;
   /** Asks for someone who is in school now, or for a degree that is done. */
   school: 'now' | 'done' | null;
   hard: string | null;
+  /** A use of the skills that the post singles out, like "controlling motors". */
+  narrow: string | null;
   /** Skills the line was given that its words don't show. */
   loose: string[];
   names: Set<string>;
@@ -1680,17 +1888,29 @@ function reading(r: Requirement): Asked {
     for (const b of broadAt(text)) if (b.name !== 'a programming language' || !names.size) names.add(b.name);
   const hard = names.size ? HARDER.exec(blank(text, spans)) : null;
   if (hard) spans.push([hard.index, hard.index + hard[0].length]);
+  let narrow: string | null = null;
+  const aside = names.size && r.kind !== 'study' ? NARROW.exec(blank(text, spans)) : null;
+  if (aside && !skillsAt(aside[0], names).length && !broadAt(aside[0]).length && unknownIn(aside[1]!, NONE)) {
+    narrow = aside[1]!.trim();
+    if (narrow.length > 60 || narrow.split(' ').length > 8) narrow = REST;
+    spans.push([aside.index, aside.index + aside[0].length]);
+  }
   // A line with nothing to check stays a line only the person can judge.
   const any = limits.length || names.size || school || (subjects && subjects.spans.length);
+  const first = subjects?.spans.length
+    ? Math.min(...subjects.spans.map(([x]) => x))
+    : Math.max(0, text.search(STUDIES));
   return {
     limits,
     subjects,
+    softly: r.kind === 'study' && softAt(text, first, first + 1),
     school,
     hard: hard
       ? hard[0]
           .toLowerCase()
           .replace(/^(expert|advanced|excellent|exceptional|extensive|in-depth|in depth)$/, '$1 level')
       : null,
+    narrow,
     loose: [...names].filter((n) => !BROADLY.has(n) && !places.some((x) => x.name === n)),
     names,
     groups: any ? itemsIn(text, spans, names, r.kind === 'skill' ? NONE : STUDY_WORDS) : [],
@@ -1715,13 +1935,20 @@ export function answers(r: Requirement, me: Me): Found[] {
   const a = asked(r),
     out: Found[] = a.limits.map((l) => {
       const said = l.ask(me);
-      return { kind: l.kind, name: l.name, answer: said.answer, proof: said.proof ?? [] };
+      return {
+        kind: l.kind,
+        name: l.name,
+        answer: said.answer,
+        proof: said.proof ?? [],
+        ...((l.minor || l.soft) && { minor: true }),
+      };
     });
   if (a.subjects) {
     // "A master's in computer science" is one thing. Another degree in the same field doesn't meet half of it.
     const tooLow = out.some((x) => x.kind === 'level' && x.answer === 'no'),
       subject = subjectPart(a.subjects, r.text, me);
-    if (subject) out.push(tooLow ? { ...subject, answer: 'no', proof: [], missing: [] } : subject);
+    const minor = a.softly && { minor: true };
+    if (subject) out.push({ ...(tooLow ? { ...subject, answer: 'no', proof: [], missing: [] } : subject), ...minor });
     if (a.school === 'now') {
       const going = tooLow ? false : inSchool(me);
       out.push({
@@ -1730,6 +1957,7 @@ export function answers(r: Requirement, me: Me): Found[] {
         answer: going === null ? 'ask' : going ? 'yes' : 'no',
         proof: !going ? [] : [me.finish?.proof ?? me.year?.proof ?? mine('In school')[0]!],
         missing: tooLow ? [] : undefined,
+        ...minor,
       });
     }
     if (a.school === 'done') {
@@ -1739,12 +1967,15 @@ export function answers(r: Requirement, me: Me): Found[] {
         name: 'a finished degree',
         answer: done ? 'yes' : 'ask',
         proof: done ? [done.proof] : [],
+        ...minor,
       });
     }
   }
-  if (a.hard) out.push({ kind: 'level', name: a.hard, answer: 'ask', proof: [] });
+  // How well someone knows a skill is about the skill.
+  if (a.hard) out.push({ kind: 'level', name: a.hard, answer: 'ask', proof: [], minor: true });
   if (a.loose.length) out.push(...plainSkills(a.loose, r.any, me));
   if (out.length || a.names.size) out.push(...skillParts(a, me));
+  if (a.narrow) out.push({ kind: 'skill', name: a.narrow, answer: 'ask', proof: [] });
   return out;
 }
 const NONE = new Set<string>();

@@ -2,7 +2,8 @@ import type { Profile } from '../src/resume/profile.ts';
 import { areasOf } from './areas.ts';
 import { sentences, type Facts } from './facts.ts';
 import {
-  fieldLimit,
+  answers,
+  decides,
   lengthFit,
   limitsOf,
   MINE,
@@ -13,6 +14,7 @@ import {
   remember,
   seasonOf,
   termAt,
+  writtenInFrench,
   type Answer,
   type Limit,
   type Me,
@@ -20,7 +22,7 @@ import {
 } from './parts.ts';
 import type { PartKind, Reason, Setup, Verdict } from './setup.ts';
 
-/** The parts that can matter for the whole job. A missing skill never can, and a field of study is only a question. */
+/** The limits that can matter for the whole job. The field of study is added from the table of parts. */
 const FIRM = new Set<PartKind>([
   'year',
   'dates',
@@ -34,20 +36,19 @@ const FIRM = new Set<PartKind>([
   'place',
   'grades',
   'years',
-  'subject',
 ]);
 /** Only sentences that could hold a limit are read closely. Everything else is skipped, which keeps 3,000 jobs quick. */
 const WORTH =
-  /year|graduat|co-?op|intern|degree|bachelor|master|ph\.?d|M\.?Sc|diploma|undergrad|citizen|resident|permit|sponsor|visa|legal|entitled|authori[sz]|eligib|clearance|reliability|controlled|licen[cs]e|permis|french|english|français|anglais|bilingu|fluen|language|mandarin|spanish|gpa|grade|average|standing|return|enrol/i;
+  /year|graduat|co-?op|intern|degree|bachelor|master|ph\.?d|M\.?Sc|diploma|undergrad|citizen|resident|permit|sponsor|visa|legal|entitled|authori[sz]|eligib|clearance|reliability|controlled|licen[cs]e|permis|french|english|français|anglais|bilingu|fluen|language|mandarin|spanish|gpa|grade|average|standing|return|enrol|identif|indigenous|autochtone|premières nations|\bDEC\b|\bAEC\b|\bDEP\b|diplôm|année/i;
 /** Outside the lists of requirements, a sentence only counts when it speaks about who can apply. */
 const ASKS =
-  /\b(?:must|required?|requires|requirements?|only|eligib\w*|need(?:s|ed)? to|minimum|at least|candidates?|applicants?|you(?:['’]re| are)|your|education:|qualifications?:|current(?:ly)? (?:enrol\w+|pursuing|studying|an?|in|at)|enrol\w*|pursuing|open to|looking for|seeking|suited for|legally|sponsor\w*|visas?|ability|able|valid|fluen\w+|proficien\w+|bilingu\w+|obligatoire|requise?)\b/i;
+  /\b(?:must|required?|requires|requirements?|only|eligib\w*|need(?:s|ed)? to|minimum|at least|candidates?|applicants?|you(?:['’]re| are)|your|education:|qualifications?:|current(?:ly)? (?:enrol\w+|pursuing|studying|an?|in|at)|enrol\w*|pursuing|open to|looking for|seeking|suited for|legally|sponsor\w*|visas?|ability|able|valid|fluen\w+|proficien\w+|bilingu\w+|obligatoire|hiring|for an? (?:new|recent) graduate|job type|(?:position|role|job|program|internship) is for)\b|(?<!\p{L})(?:requise?|exigée?|connaissance|ma[îi]tris\p{L}*|communiqu\p{L}*|inscrite?|complété|en voie d['’]obtenir|type de poste|s['’]adresse|tu devras|vous devez)(?!\p{L})/iu;
 /** What the company says about itself, its other people, or how it treats everyone. */
 const ABOUT_THEM =
   /\b(?:equal opportunity|regardless|without regard|discriminat\w+|accommodat\w+|our (?:team|company|clients|customers|employees|interns|researchers|engineers)|we (?:offer|provide|value|believe)|you(?:['’]ll| will) (?:work|join|learn|receive|gain|collaborate|be working|partner|support)|mentor\w*|founded|benefits|pathway|opportunity to|working with|alongside|if you)\b/i;
 /** A master's or PhD only shuts people out when the sentence is about the person applying. */
 const YOU_ARE =
-  /\b(?:purs(?:u)?(?:ing|it)|enrol\w*|current\w*|complet\w*|study towards|candidates?|open (?:only )?to|only|looking for|applicants?|degree|student|ongoing)\b/i;
+  /\b(?:purs(?:u)?(?:ing|it)|enrol\w*|current\w*|complet\w*|study towards|candidates?|open (?:only )?to|only|looking for|applicants?|degree|student|ongoing|obtenir|inscrite?)\b/i;
 type Post = { title: string; description: string; facts: Facts };
 type Job = Post & { locations: string[] };
 interface Rule {
@@ -70,13 +71,8 @@ export const limitsIn = remember(
 function limitsOfPost(job: Post): Rule[] {
   const flat = (s: string) => s.replace(/\s+/g, ' ').trim(),
     must = new Set<string>(),
-    nice = new Set<string>(),
-    fields = new Map<string, string>();
-  for (const r of job.facts.requirements)
-    for (const s of [r.text, ...sentences(r.text)]) {
-      (r.must ? must : nice).add(s);
-      if (r.must && r.kind === 'study') fields.set(s, r.text);
-    }
+    nice = new Set<string>();
+  for (const r of job.facts.requirements) for (const s of [r.text, ...sentences(r.text)]) (r.must ? must : nice).add(s);
   const out: Rule[] = [];
   let before = '';
   for (const s of sentences(job.description)) {
@@ -86,8 +82,6 @@ function limitsOfPost(job: Post): Rule[] {
     if (nice.has(s) || !WORTH.test(s)) continue;
     const listed = must.has(s);
     if (!listed && (!ASKS.test(s) || ABOUT_THEM.test(s))) continue;
-    const field = fields.has(s) ? fieldLimit(s, fields.get(s)!) : null;
-    if (field) out.push({ limit: split ? { ...field, loose: true } : field, quote: quoteOf(s, field.at) });
     for (const limit of limitsOf(s)) {
       if (limit.soft || limit.minor || !FIRM.has(limit.kind)) continue;
       if (limit.kind === 'level' && !YOU_ARE.test(s)) continue;
@@ -95,6 +89,11 @@ function limitsOfPost(job: Post): Rule[] {
       if (limit.kind === 'length' || limit.kind === 'place' || /^being free/.test(limit.name)) continue;
       out.push({ limit: split ? { ...limit, loose: true } : limit, quote: quoteOf(s, limit.at) });
     }
+  }
+  const french = writtenInFrench(job.description);
+  if (french) {
+    const all = sentences(job.description);
+    out.push({ limit: french, quote: quoteOf(all.find((s) => s.length > 40 && /[éèàç]/.test(s)) ?? all[0]!, 0) });
   }
   const title = flat(job.title);
   for (const limit of limitsOf(title))
@@ -139,25 +138,31 @@ function termAnswer(terms: string[], me: Me): Answer | null {
 }
 /** Can this person take this job? "Cannot" needs a firm limit and something they really said that fails it. */
 export function canTake(job: Job, setup: Setup, profile: Profile | null, now: Date): Verdict {
-  return judge(job, limitsIn(job), read(profile, setup, now));
+  return judge(job, limitsIn(job), read(profile, setup, now), !!profile);
 }
 /** The same for many jobs: the resume is read only once. */
 export function taker(setup: Setup, profile: Profile | null, now: Date): (job: Job) => Verdict {
   const me = read(profile, setup, now);
-  return (job) => judge(job, limitsIn(job), me);
+  return (job) => judge(job, limitsIn(job), me, !!profile);
 }
-function judge(job: Job, rules: Rule[], me: Me): Verdict {
+const keyOf = (kind: PartKind, name: string): string =>
+  kind === 'dates' && !/^graduating|^a finished/.test(name)
+    ? 'term'
+    : ['program', 'language', 'licence'].includes(kind)
+      ? name
+      : kind;
+/** Nobody who skipped when, how long or where is asked about it on every job. */
+const skipped = (kind: PartKind, name: string, { setup }: Me): boolean =>
+  (kind === 'length' && !setup.months.length) ||
+  (kind === 'place' && !setup.places.length) ||
+  (kind === 'dates' && /^being free/.test(name) && !setup.terms.length);
+function judge(job: Job, rules: Rule[], me: Me, resume: boolean): Verdict {
   const { terms, months, run } = timeOf(job.facts),
     found = new Map<string, (Reason | { kind: PartKind; name: string; answer: 'yes'; quote: string })[]>();
   const add = (kind: PartKind, name: string, answer: Answer, quote: string) => {
     // Graduating and being free are both dates, but they are different questions.
     // English and French are two questions as well, and so are a licence and a car.
-    const key =
-      kind === 'dates' && !/^graduating|^a finished/.test(name)
-        ? 'term'
-        : ['program', 'language', 'licence'].includes(kind)
-          ? name
-          : kind;
+    const key = keyOf(kind, name);
     found.set(key, [...(found.get(key) ?? []), { kind, name, answer, quote } as Reason]);
   };
   for (const { limit, quote } of rules) {
@@ -174,6 +179,15 @@ function judge(job: Job, rules: Rule[], me: Me): Verdict {
   }
   const where = placeOf(job, me);
   if (where) add('place', where.name, where.answer, where.quote);
+  // The table on the job and this answer have to agree. A must-have the table can't answer is a question here too.
+  if (resume)
+    for (const r of job.facts.requirements)
+      if (r.must)
+        for (const p of answers(r, me)) {
+          if (p.answer === 'yes' || !decides(p) || skipped(p.kind, p.name, me)) continue;
+          const open = found.get(keyOf(p.kind, p.name))?.some((x) => x.answer !== 'yes');
+          if (!open) add(p.kind, p.kind === 'subject' ? fieldName(p.name) : p.name, 'ask', quoteOf(r.text, 0));
+        }
   const reasons: Reason[] = [];
   for (const all of found.values()) {
     const no = all.find((x) => x.answer === 'no'),
@@ -189,6 +203,7 @@ function judge(job: Job, rules: Rule[], me: Me): Verdict {
     reasons,
   };
 }
+const fieldName = (name: string) => (name.startsWith('if ') ? name : `a degree in ${name}`);
 const areasAt = remember(5_000, (locations: string[]) => locations.join('\n'), areasOf);
 const AT_WORK =
   /\b(?:locat\w+|based|offices?|on-?\s?site|in[- ]person|hybrid|remote\w*|relocat\w+|commut\w+|work(?:ing)? (?:from|in|at|out of)|reside|live in|lieu|bureaux?)\b/i;
@@ -227,6 +242,23 @@ function placeOf(job: Job, me: Me): { name: string; answer: Answer; quote: strin
   const said = placeSentence(job)[0];
   if (!said) return null;
   // The post names a place that fits next to the one that doesn't, or it can be done from anywhere.
-  const fits = said.cities.length > 0 && placeFit(me, said.cities).answer === 'yes';
+  const fits = (said.cities.length > 0 && placeFit(me, said.cities).answer === 'yes') || offersPlace(job, me.setup);
   return { name: list(locations.slice(0, 3)), answer: only || fits ? 'ask' : at, quote: said.quote };
 }
+
+/** Where the company, its people or its customers are isn't where this job is. */
+const ELSEWHERE =
+    /\b(?:we|our) (?:have|operate|serve|are)\b|\b(?:offices|locations|teams?|sites|clients?|customers?|employees|people|communities) (?:in|across|around|throughout)\b|head\s?quarter|head office|\bHQ\b|founded|\btravel|visit|collaborat|report(?:s|ing)? to|salary|\bpay\b|compensation/i,
+  HERE =
+    /\b(?:based|located|location|on-?\s?site|in[- ]person|hybrid|available to work|(?:can|will|able to) work|work(?:ing)? (?:from|out of|in))\b/i;
+const placesOffered = remember(
+  6_000,
+  (job: Pick<Job, 'title' | 'description'>) => `${job.title}\n${job.description}`,
+  (job) =>
+    [job.title, ...sentences(job.description)]
+      .filter((s, i) => (!i || HERE.test(s)) && !ELSEWHERE.test(s))
+      .flatMap(placesNamed),
+);
+/** The post itself says the work can be done in a place that fits, so what the list of jobs says can't rule it out. */
+export const offersPlace = (job: Pick<Job, 'title' | 'description'>, setup: Pick<Setup, 'places'>): boolean =>
+  placesOffered(job).some((a) => setup.places.includes(a));

@@ -343,3 +343,42 @@ test('a licence in good standing is not about school, and work experience is not
   assert.equal(part("Valid driver's licence in good standing", 'grades'), undefined);
   assert.equal(part('At least 2 years of professional or academic experience in C++', 'year'), undefined);
 });
+
+test('examples joined by "and" are all asked for', () => {
+  const r = row(
+    'Experience with programming languages such as Python and C++, especially when it comes to controlling motors or tuning antennas',
+  );
+  assert.equal(r.state, 'partly');
+  assert.deepEqual(r.missing, ['C++']);
+  assert.equal(row('Experience with scripting languages such as Python or Perl').state, 'have');
+});
+test('one item from a mixed list of examples leaves the rest as a question', () => {
+  const r = row('Experience with server tools such as Java, AWS Lambda, S3.');
+  assert.equal(r.state, 'check');
+  assert.deepEqual(
+    r.proof.map((p) => p.for),
+    [['Java']],
+  );
+  assert.match(r.check.join(), /AWS/);
+  // Examples of one plain kind of thing: any of them shows it.
+  assert.equal(row('Know a scripting language (e.g., Bash, Python)').state, 'have');
+});
+test('SystemVerilog is more than Verilog', () => {
+  const who = (item: string): Profile => ({ ...SAM, skills: [{ group: 'Languages', items: [item] }] });
+  const line = 'Experience with SystemVerilog, UVM, or random testing of chips.';
+  assert.notEqual(row(line, {}, who('Verilog')).state, 'have');
+  assert.equal(row(line, {}, who('SystemVerilog')).state, 'have');
+  assert.equal(row('Experience with Verilog', {}, who('SystemVerilog')).state, 'have');
+});
+test('being free for all of the dates includes how long they are', () => {
+  const line = 'Must be available full time from May 3 to December 17, 2027';
+  const terms = ['Summer 2027', 'Fall 2027'];
+  assert.equal(row(line, { terms, months: [8] }).state, 'have');
+  assert.notEqual(row(line, { terms, months: [4] }).state, 'have');
+});
+test('a use the post singles out is a question of its own', () => {
+  const both: Profile = { ...SAM, skills: [{ group: 'Languages', items: ['Python', 'C++'] }] };
+  const r = row('Python and C++, particularly as it relates to controlling motors or tuning antennas.', {}, both);
+  assert.deepEqual([r.state, r.check], ['check', ['controlling motors or tuning antennas']]);
+  assert.equal(row('Python and C++, especially in a team environment', {}, both).state, 'have');
+});

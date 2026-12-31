@@ -2,7 +2,7 @@
 const LIST: [group: string, names: string][] = [
   [
     'Languages',
-    'Python|JavaScript/JS|TypeScript/TS|Java|C++/CPP|C#/.NET|C|Go/Golang|R|Rust|Kotlin|Swift|Ruby|PHP|Scala|MATLAB|SQL|HTML/HTML5|CSS/CSS3|Bash/shell scripting|VBA|Perl|Assembly|VHDL|Verilog/SystemVerilog',
+    'Python|JavaScript/JS|TypeScript/TS|Java|C++/CPP|C#/.NET|C|Go/Golang|R|Rust|Kotlin|Swift|Ruby|PHP|Scala|MATLAB|SQL|HTML/HTML5|CSS/CSS3|Bash/shell scripting|VBA|Perl|Assembly|VHDL|Verilog|SystemVerilog',
   ],
   [
     'Web',

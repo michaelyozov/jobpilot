@@ -7,7 +7,7 @@ import type { OpenJob } from './learn.ts';
 import { says } from './ontario.ts';
 import type { Db } from './db.ts';
 import type { Facts } from './facts.ts';
-import { taker } from './eligible.ts';
+import { offersPlace, taker } from './eligible.ts';
 import { forOrder, matcher, tally, type Row } from './match.ts';
 import { lengthFit } from './parts.ts';
 import { NOTHING_SAID, type Reason, type Setup, type Verdict } from './setup.ts';
@@ -70,7 +70,11 @@ export async function viewer(db: Db, person: string, now: Date): Promise<Viewer>
   });
 }
 /** What the job list says about the place, the term and the length counts too, even when no sentence in the post does. */
-function listed(l: Line, me: Setup, v: Verdict): Verdict {
+export function listed(
+  l: Pick<Line, 'title' | 'description' | 'locations' | 'areas' | 'months' | 'facts'>,
+  me: Setup,
+  v: Verdict,
+): Verdict {
   const found: Reason[] = [],
     { term, length } = l.facts,
     add = (kind: Reason['kind'], name: string, answer: Reason['answer'], quote: string) => {
@@ -78,7 +82,10 @@ function listed(l: Line, me: Setup, v: Verdict): Verdict {
     };
   if (me.places.length && l.areas.length && !me.places.some((p) => l.areas.includes(p) || l.areas.includes(`?${p}`))) {
     const where = l.locations.join(' or ');
-    add('place', `work in ${where}`, 'no', `Listed in ${where}`);
+    // The post itself can name a place that fits. Then the two disagree, and that is a question.
+    if (!offersPlace(l, me)) add('place', `work in ${where}`, 'no', `Listed in ${where}`);
+    else if (!v.reasons.some((r) => r.kind === 'place'))
+      add('place', `if you can work somewhere other than ${where}`, 'ask', `Listed in ${where}`);
   }
   const terms = term?.quote.startsWith('Listed as') ? (term.value.match(/(?:Winter|Summer|Fall) \d{4}/g) ?? []) : [];
   if (me.terms.length && terms.length && !terms.some((t) => me.terms.includes(t)))

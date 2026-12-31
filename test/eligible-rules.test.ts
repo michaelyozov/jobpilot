@@ -2,7 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { canTake, limitsIn, taker } from '../server/eligible.ts';
+import { areasOf } from '../server/areas.ts';
 import { readFacts } from '../server/facts.ts';
+import { listed } from '../server/jobs.ts';
+import { match } from '../server/match.ts';
+import { partsOf } from '../server/parts.ts';
 import { NOTHING_SAID, type Setup } from '../server/setup.ts';
 import type { Profile } from '../src/resume/profile.ts';
 import { SAM } from './people.ts';
@@ -254,4 +258,227 @@ test('reading many jobs at once gives the same answers', () => {
     all = taker(setup, SAM, NOW);
   for (const j of jobs) assert.deepEqual(all(j), canTake(j, setup, SAM, NOW));
   assert.ok(jobs.some((j) => limitsIn(j).length));
+});
+
+const SHORT: Partial<Setup> = { year: 2, graduates: '2029-04', coop: false, terms: ['Summer 2027'], months: [4] };
+test('a summer job that ends in September is still a summer job', () => {
+  const v = take('The internship starts May/June 2027 and goes on full time to August/September 2027.', SHORT, SAM);
+  assert.equal(v.answer, 'can', JSON.stringify(v));
+});
+test('a job from May to December is not for someone with four months', () => {
+  for (const [line, answer] of [
+    ['8 Months: May 2027 to December 2027.', 'cannot'],
+    ['Contract dates: May 3, 2027 - December 17, 2027', 'cannot'],
+    ['Contract dates: May 17, 2027 - November 26, 2027', 'check'],
+    ['Contract dates: May 3, 2027 - August 27, 2027', 'can'],
+  ] as const) {
+    const v = take(line, SHORT, SAM);
+    assert.equal(v.answer, answer, `${line} ${JSON.stringify(v)}`);
+    if (answer !== 'can') assert.deepEqual([v.reasons[0]!.kind, line.includes(v.reasons[0]!.quote)], ['length', true]);
+  }
+  assert.equal(take('We build maps.', SHORT, SAM, { title: 'Data Intern (May - December 2027)' }).answer, 'cannot');
+});
+test('"co-op or internship program" is a question for someone outside co-op, even next to a bonus', () => {
+  const v = take(
+    needs('Eligible for a formal co-op or internship program at your school; earlier experience is an asset.'),
+    SHORT,
+    SAM,
+  );
+  assert.deepEqual([v.answer, v.reasons.map((r) => r.kind)], ['check', ['program']]);
+});
+test('a required field the person does not study is a question', () => {
+  const ee: Profile = { ...SAM, education: [{ ...SAM.education[0]!, degree: 'BEng in Electrical Engineering' }] },
+    line =
+      "Currently pursuing a Bachelor's or Master's degree in Computer Science (required), with a graduation date in 2029 (required). Candidates who worked between two degrees should have less than 2 years of relevant work experience.",
+    v = take(needs(line), SHORT, ee);
+  assert.deepEqual([v.answer, v.reasons.map((r) => r.kind)], ['check', ['subject']]);
+  assert.equal(take(needs(line), SHORT, SAM).answer, 'can');
+});
+test('"or a related field" is a question here when it is a question in the table', () => {
+  const v = take(needs('Enrolled in a degree in Commerce, Public Policy or a related field'), SHORT, SAM);
+  assert.deepEqual([v.answer, v.reasons.map((r) => r.kind)], ['check', ['subject']]);
+});
+
+/** What the list of jobs says about a post, next to what the post says itself. */
+const onList = (description: string, setup: Partial<Setup>, x: Extra = {}) => {
+  const p = { title: 'Software Developer Intern', locations: ['Winnipeg, MB'], ...x, description },
+    facts = readFacts({ ...p, list: 'a list' }),
+    me = { ...NOTHING_SAID, ...setup },
+    line = { ...p, facts, areas: areasOf(p.locations), months: x.lengths ?? [] };
+  return listed(line, me, canTake(line, me, SAM, NOW));
+};
+test('the list of jobs never overrules a place the post names', () => {
+  const at = (line: string) => onList(line, { places: ['GTA'] }).answer;
+  assert.equal(at('This summer job is based in either Winnipeg or Toronto.'), 'check');
+  assert.equal(at('You will work from our Winnipeg office.\n\nYou can work in Winnipeg, Toronto or Regina.'), 'check');
+  assert.equal(at('This position is based in Toronto.'), 'check');
+  assert.equal(at('We build maps.'), 'cannot');
+  // Where the company has offices isn't where this job is.
+  assert.equal(at('With offices in Toronto and Dallas, we are growing quickly.'), 'cannot');
+  assert.equal(at('This position is in our Winnipeg office. We are headquartered in Toronto.'), 'cannot');
+});
+test('the list of jobs never overrules a term or a length the post names', () => {
+  const x = { locations: ['Toronto, ON'], terms: ['Winter 2027'], lengths: [12] };
+  assert.equal(onList('The job runs from May to August 2027.', SHORT, x).answer, 'can');
+  assert.equal(onList('We build maps.', SHORT, x).answer, 'cannot');
+});
+
+const MUSTS = [
+  'Enrolled in a degree in Commerce, Public Policy or a related field',
+  'Pursuing a degree in Computer Science (required)',
+  'Pursuing a degree in Mechanical Engineering',
+  "Bachelor's degree in Computer Science",
+  'Currently enrolled in third or fourth year of a computer science degree',
+  'Must be in the final year of a degree',
+  'Eligible for a co-op or internship program at your school; earlier experience is an asset.',
+  'Must be enrolled in a formal co-op program at a Canadian university',
+  'Enrolled in a computer science degree and returning to school after the internship',
+  "Enrolled in a Master's or PhD program in computer science",
+  'Expected graduation date of November 2028 or later',
+  'Must be a Canadian citizen or permanent resident',
+  'Legally entitled to work in Canada',
+  "Valid full G driver's licence and access to a vehicle",
+  'Fluency in English and French',
+  'Must be available for an 8-month term starting May 2027',
+  'Must be available full time from May 3 to December 17, 2027',
+  'Able to work on-site in Vancouver',
+  'Minimum GPA of 3.5',
+  '3+ years of experience with Java',
+  'Must be able to obtain a security clearance',
+  'Python and SQL',
+  'Expert in Kubernetes',
+];
+test('the verdict and the table agree: an open question that can decide the job is never a plain "can"', async () => {
+  await fc.assert(
+    fc.property(
+      fc.subarray(MUSTS, { minLength: 1 }),
+      setups,
+      fc.constantFrom('BSc in Computer Science', 'BEng in Electrical Engineering', 'BA in History', ''),
+      (lines, said, degree) => {
+        // Someone who skipped when, how long and where is not asked about it on every job.
+        const setup: Setup = {
+            ...said,
+            terms: said.terms.length ? said.terms : ['Summer 2027'],
+            months: said.months.length ? said.months : [4],
+            places: said.places.length ? said.places : ['GTA'],
+          },
+          who: Profile = { ...SAM, education: degree ? [{ ...SAM.education[0]!, degree }] : [] },
+          p = post(`Requirements\n\n${lines.map((l) => `- ${l}`).join('\n')}`, { locations: ['Toronto, ON'] }),
+          v = canTake(p, setup, who, NOW);
+        for (const r of match(p.facts.requirements, who, setup, NOW)) {
+          assert.ok(r.must, r.text);
+          for (const part of partsOf(r, { profile: who, setup, now: NOW }))
+            // A missing skill, or how well someone knows it, never decides a whole job.
+            if (part.answer !== 'yes' && part.kind !== 'skill' && !/^(?:expert|an earlier co-op)/.test(part.name)) {
+              assert.notEqual(r.state, 'have', r.text);
+              assert.notEqual(v.answer, 'can', `${r.text} | ${part.name} | ${JSON.stringify(setup)}`);
+            }
+        }
+      },
+    ),
+    { numRuns: 1_000 },
+  );
+});
+test('French asked for in French counts', () => {
+  for (const line of [
+    'Maîtriser la langue française, tant parlée qu’écrite',
+    'Bonne connaissance du français, à l’oral et à l’écrit',
+    'Tu communiques en français tous les jours.',
+    'La maîtrise du français est requise.',
+  ]) {
+    const v = take(`Ton profil\n\n- ${line}`, { languages: ['English'] }, SAM);
+    assert.deepEqual([v.answer, v.reasons[0]?.name], ['cannot', 'French'], line);
+    assert.equal(take(`Ton profil\n\n- ${line}`, { languages: ['English', 'French'] }, SAM).answer, 'can', line);
+  }
+  for (const line of [
+    'La connaissance du français est un atout.',
+    'La connaissance d’une autre langue que le français est un atout.',
+    'Merci d’envoyer ton CV en français.',
+  ])
+    assert.equal(take(line, { languages: ['English'] }, SAM).answer, 'can', line);
+});
+test('a post written in French is a question for someone who has not said they work in French', () => {
+  const d =
+    'Nous cherchons une personne curieuse pour notre équipe de cartes. Vous allez dessiner des cartes pour les villes et les parcs avec nous, et présenter le travail dans une réunion chaque semaine.';
+  const at = (languages: string[]) => take(d, { languages }, SAM);
+  assert.deepEqual([at(['English']).answer, at(['English']).reasons[0]?.name], ['check', 'French']);
+  assert.equal(at([]).answer, 'check');
+  assert.equal(at(['French']).answer, 'can');
+  // One French name or line in an English post changes nothing.
+  assert.equal(take('We draw maps of the parks in Québec and love « la vie ».', {}, SAM).answer, 'can');
+});
+test('a college diploma or a new graduate asked for in French is a question', () => {
+  const fr: Partial<Setup> = { languages: ['English', 'French'] };
+  assert.equal(take('Être en voie d’obtenir un DEC ou un AEC en informatique', fr, SAM).answer, 'check');
+  assert.equal(take('Type de poste : Nouveau diplômé', fr, SAM).answer, 'check');
+  assert.equal(take('Job type: New graduate', {}, SAM).answer, 'check');
+  assert.equal(
+    take('Tu as complété au moins deux années d’un baccalauréat.', { ...fr, year: 1 }, SAM).answer,
+    'cannot',
+  );
+  assert.equal(take('Tu as complété au moins deux années d’un baccalauréat.', { ...fr, year: 3 }, SAM).answer, 'can');
+});
+test('a job kept for one group of people is a question, and a welcome to everyone is not', () => {
+  for (const d of [
+    'This position is for students who self identify as First Nations, Inuit or Métis.',
+    'Ce poste s’adresse aux étudiants qui s’auto-identifient comme membres des Premières Nations.',
+    'This role is open only to Indigenous students.',
+    'Requirements\n\n- Identify as having a visible or invisible disability.',
+  ]) {
+    const v = take(d, { languages: ['English', 'French'] }, SAM);
+    assert.deepEqual([v.answer, v.reasons.map((r) => r.kind)], ['check', ['program']], d);
+  }
+  for (const d of [
+    'We encourage people who identify as Indigenous or as women to apply.',
+    'You will identify as many problems as you can.',
+    'Priority is given to Indigenous candidates.',
+    'We welcome applicants who identify as First Nations, Inuit or Métis.',
+    'This role works with Indigenous communities and is open to all students.',
+  ])
+    assert.equal(take(d, {}, SAM).answer, 'can', d);
+});
+test('a background in another field is a question like a degree in it', () => {
+  const v = take(needs('A background in Civil, Chemical, or Mechanical Engineering.'), SHORT, SAM);
+  assert.deepEqual([v.answer, v.reasons.map((r) => r.kind)], ['check', ['subject']]);
+  assert.equal(take(needs('A background in computer science'), SHORT, SAM).answer, 'can');
+});
+test('a job for students of one named school is a question for everyone else', () => {
+  for (const d of [
+    'We are hiring one intern this winter from Hillview University to work on our maps.',
+    'Requirements\n\n- Currently enrolled in a computer science program at the University of Hillview.',
+    'We are looking for a co-op student from Hillview University or Seabright College.',
+  ]) {
+    const v = take(d, { coop: true }, SAM);
+    assert.equal(v.answer, 'check', d);
+    assert.ok(
+      v.reasons.some((r) => r.kind === 'program' && /Hillview/.test(r.name)),
+      d,
+    );
+  }
+  // Sam goes to Lakeside University.
+  assert.equal(take('We are hiring one intern this winter from Lakeside University.', {}, SAM).answer, 'can');
+  assert.equal(take('We are hiring one intern this winter from the University of Lakeside.', {}, SAM).answer, 'can');
+  for (const d of [
+    'You will work with students from Hillview University on our maps.',
+    'Our founders met as students at Hillview University.',
+    'Requirements\n\n- Currently enrolled at a university or college.',
+    'Requirements\n\n- Currently enrolled at an Accredited University or College.',
+    'We are looking for students from schools such as Hillview University.',
+  ])
+    assert.equal(take(d, {}, SAM).answer, 'can', d);
+});
+test('finished co-op terms, security rules and a job built for new graduates are questions', () => {
+  for (const line of [
+    'Completed one or more co-op terms of robot software.',
+    'Must have completed at least two co-op work terms',
+    'Must meet the eligibility requirements for our security-sensitive projects.',
+  ])
+    assert.equal(take(needs(line), SHORT, SAM).answer, 'check', line);
+  assert.equal(take('A paid summer internship for a new graduate who likes maps.', {}, SAM).answer, 'check');
+  for (const d of [
+    'Nice to have\n\n- Completed one or more co-op terms of robot software.',
+    'We also have a program for new graduates once you finish school.',
+    'You will complete two projects in your co-op term.',
+  ])
+    assert.equal(take(d, {}, SAM).answer, 'can', d);
 });
