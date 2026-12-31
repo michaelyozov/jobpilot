@@ -100,7 +100,7 @@ Branch `next-level`, not pushed. The plan is `prompts/workterm-plan.md`. Stages 
 | A: the fix, and the rules for "Can I take this job?" | Being written |
 | A: 150 labeled lines and separate tests | Being written |
 | A: setup questions, verdict line, filter, kept posts, post history | Written, not finished. Not run in a browser yet |
-| B: three clickable tries | Two done, one being written. None picked |
+| B: three clickable tries | Done. Margin notes picked. Not built into the app yet |
 | C: Ontario study | Done, `docs/product/ONTARIO.md` |
 | C: everything else | Not started |
 | D: preparation | Not started |

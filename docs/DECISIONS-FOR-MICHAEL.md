@@ -49,6 +49,7 @@ You were away, so I picked. Each one says what it would take to change it. The o
 
 | | What I picked | Why | To change it |
 |---|---|---|---|
+| ★ | The look: **Margin notes**, from three tries | See "Why Margin notes" below | Open the three files in `product/design/tries/` and tell me |
 | ★ | **Don't promise co-op students a reply in 45 days** | Ontario's Act leaves out work done under a program a college or university approved. The official pages don't say how that affects the 45 days. See `docs/product/ONTARIO.md` | Ask the ministry or a lawyer before launch |
 | ★ | Plan as if Workterm is a "job posting platform" | The Act's wording looks like it could cover us. That means a clear way to report a fake post, and a written policy | Same question, same people |
 | | The Ontario check covers pay, AI and vacancy. Not Canadian experience | 0 of 145 Ontario posts asked for Canadian work experience, so the rule couldn't be tested | `docs/product/ONTARIO.md` |
@@ -59,3 +60,17 @@ You were away, so I picked. Each one says what it would take to change it. The o
 | | Undoing a stage within a minute also removes it from the timeline | A slip isn't part of your history | Same file |
 
 New packages in Stage A: Prettier, to format code. Nothing else.
+
+### Why Margin notes
+
+All three are in `product/design/tries/`, with pictures in `docs/images/tries/`. Run `npm install` in `product/` first so the font loads, then double click a file.
+
+| Try | Best at | Worst at |
+|---|---|---|
+| **1. Margin notes** (picked) | Looks like nothing else. The resume page shows the ask, your line, your original words and the proof in one picture | Narrow job list. Needs a wide screen to shine |
+| 2. Switchboard | Shows every match and every gap at once | Tangles on long posts. Feels busy |
+| 3. Unfold | Quickest to read, and the best on a phone | Could pass for a tidy version of any job site |
+
+You told me the last redesign looked the same as before, so I weighed "looks like its own thing" the most.
+
+Borrowed from the others: from Unfold, the Yes and No questions right on the page, the company's color and the phone's bottom menu. From Switchboard, splitting one requirement into its parts.
