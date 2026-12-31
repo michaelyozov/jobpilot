@@ -1,0 +1,685 @@
+/* The jobs screen: a list whose rows are tabs on a sheet of paper, and your own lines in its margin. */
+.jobs {
+  --paper: var(--surface);
+  --gutter: 64px;
+  --margin: 288px;
+  --pad: 56px;
+  --gap: var(--s6);
+  --col: 340px;
+}
+.jobs .tinted,
+.sheet.tinted {
+  --paper: color-mix(in oklab, var(--tint) 62%, var(--surface));
+}
+.jobs .bar {
+  position: static;
+}
+kbd {
+  font: 600 var(--t1)/1 var(--font);
+  opacity: 0.75;
+}
+@media (hover: none) {
+  kbd,
+  .keys {
+    display: none;
+  }
+}
+
+/* The answer and the buttons. They stay while the page scrolls under them. */
+.strip {
+  position: sticky;
+  z-index: 8;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s5);
+  min-height: 76px;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: var(--s2) var(--s6);
+  background: var(--page);
+}
+.strip .back {
+  display: none;
+}
+.actions {
+  display: flex;
+  gap: var(--s2);
+}
+.act {
+  min-height: 38px;
+}
+
+/* The list */
+.main {
+  display: grid;
+  grid-template-columns: var(--col) minmax(0, 1fr);
+  gap: var(--gap);
+  align-items: start;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 var(--s6) var(--s7);
+}
+.list {
+  position: sticky;
+  z-index: 2;
+  top: var(--strip, 76px);
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--strip, 76px) - var(--above, 100px) + var(--away, 0px));
+  min-width: 0;
+}
+.list-top {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s3);
+  min-height: 34px;
+  padding: var(--s1) 0 0;
+  font-size: var(--t2);
+  color: var(--ink2);
+}
+.list-top b {
+  color: var(--ink);
+}
+.list-top .keys {
+  margin-left: auto;
+}
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  margin: 0 calc(-1 * var(--gap) - 1px) 0 calc(-1 * var(--s3));
+  padding: 0 calc(var(--gap) + 1px) var(--s5) var(--s3);
+}
+.scroll .row {
+  position: absolute;
+  inset: 0 0 auto;
+  display: block;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--edge);
+}
+.scroll .row:hover {
+  background: none;
+}
+.scroll .row:hover .row-title {
+  text-decoration: underline 1px;
+  text-underline-offset: 3px;
+}
+.scroll .row:focus-visible {
+  outline-offset: -2px;
+}
+.row-in {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: var(--s3);
+  min-height: 54px;
+  padding: 7px var(--s3) 7px 0;
+}
+.row-in .logo {
+  --logo: 32px;
+  margin-top: 3px;
+}
+.scroll .row-main {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--s2);
+  align-content: start;
+}
+.scroll .row-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.row-title:only-of-type,
+.scroll .row-title:not(:has(+ .row-day)) {
+  grid-column: 1 / -1;
+}
+.row-day {
+  font-size: var(--t2);
+  line-height: 1.55;
+  color: var(--ink2);
+}
+.row-day.alert {
+  color: var(--alert);
+  font-weight: 600;
+}
+.scroll .row-sub {
+  line-height: 1.5;
+}
+.row-says {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--t2);
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--ink2);
+}
+.row-says.can {
+  color: var(--ok);
+}
+.row-says.check {
+  color: var(--part);
+}
+.row-says.cannot {
+  color: var(--alert);
+}
+.row.skipped .row-in {
+  opacity: 0.62;
+}
+/* The open one is a tab on the sheet, in the same paper. */
+@media (min-width: 821px) {
+  .scroll .row[aria-current='true'] {
+    z-index: 1;
+    inset-inline: calc(-1 * var(--s3)) calc(-1 * var(--gap) - 1px);
+    padding: 0 calc(var(--gap)) 0 var(--s3);
+    background: var(--paper);
+    border: 1px solid var(--edge);
+    border-right: 0;
+    border-radius: 2px 0 0 2px;
+  }
+  .scroll .row[aria-current='true'] .row-in {
+    padding-left: 0;
+  }
+}
+
+/* The sheet */
+.detail {
+  min-width: 0;
+}
+.sheet {
+  --gutter: 64px;
+  --margin: 288px;
+  --pad: 56px;
+  position: relative;
+  isolation: isolate;
+  min-height: calc(100dvh - 200px);
+}
+.jobs .sheet {
+  --gutter: inherit;
+  --margin: inherit;
+  --pad: inherit;
+}
+.sheet::before {
+  content: '';
+  position: absolute;
+  z-index: -2;
+  inset: 0 calc(var(--gutter) + var(--margin)) 0 0;
+  background: var(--paper, var(--surface));
+  border: 1px solid var(--edge, var(--line));
+  border-radius: 2px;
+}
+.sheet .threads {
+  z-index: -1;
+}
+.beside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--gutter) var(--margin);
+  align-items: start;
+}
+.beside > .theirs {
+  min-width: 0;
+  padding: 0 var(--pad);
+}
+.beside > .yours {
+  grid-column: 3;
+  min-width: 0;
+}
+.top > .theirs {
+  padding-top: 40px;
+}
+.top > .yours {
+  padding-top: 46px;
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.who .place {
+  margin-left: auto;
+  text-align: right;
+  color: var(--ink2);
+}
+.sheet .logo.letter {
+  background: color-mix(in oklab, var(--tint-ink, var(--ink3)) 16%, var(--paper, var(--surface)));
+  border-color: transparent;
+  color: var(--tint-ink, var(--ink2));
+}
+.row.tinted .logo.letter {
+  background: var(--tint);
+  border-color: transparent;
+  color: var(--tint-ink);
+}
+.sheet h1 {
+  margin-top: var(--s4);
+  overflow-wrap: anywhere;
+}
+.sheet h2 {
+  font-size: var(--t4);
+}
+.also {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s5);
+  margin-top: var(--s3);
+  font-weight: 600;
+}
+.also a svg {
+  vertical-align: -1px;
+  margin-left: 2px;
+}
+.also .link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.known {
+  padding: var(--s5) 0 var(--s5);
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: var(--s3) var(--s5);
+  padding: var(--s4) 0;
+  border: solid color-mix(in oklab, var(--ink3) 30%, transparent);
+  border-width: 1px 0;
+}
+.facts dt {
+  font-size: var(--t2);
+  color: var(--ink2);
+}
+.facts dd {
+  font-weight: 600;
+}
+.facts dd.unknown {
+  font-weight: 400;
+  color: var(--ink2);
+}
+.facts button {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-weight: 600;
+  text-align: left;
+}
+.facts button:hover,
+.facts button[aria-expanded='true'] {
+  color: var(--accent);
+}
+.source {
+  font-size: var(--t2);
+  line-height: 1.7;
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+}
+.known .yours {
+  display: grid;
+  gap: var(--s4);
+  align-content: start;
+  padding-top: var(--s4);
+}
+.title > .theirs {
+  padding-top: var(--s3);
+  padding-bottom: var(--s3);
+}
+.sheet section + section .title:first-child > .theirs {
+  padding-top: var(--s6);
+}
+.need {
+  padding-bottom: 22px;
+}
+.need > .theirs {
+  font-size: var(--t4);
+  line-height: 1.58;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.need > .yours {
+  padding-top: 1px;
+}
+.words {
+  cursor: pointer;
+  border-radius: 2px;
+}
+
+/* The margin: the person's own words look like their resume, everything else like the app */
+.side {
+  display: grid;
+  gap: 2px;
+}
+.side > b {
+  font-size: var(--t5);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.side > p:last-child:not(.state) {
+  margin-top: var(--s2);
+}
+.mine + .mine,
+.mine + .state,
+.ask-me + .mine,
+.ask-me + .state {
+  margin-top: var(--s2);
+}
+.said {
+  line-height: 1.45;
+}
+.state {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: var(--t2);
+  color: var(--ink2);
+}
+.state b {
+  font-weight: 600;
+}
+.shape {
+  width: 11px;
+  height: 11px;
+  align-self: flex-start;
+  margin-top: 4px;
+}
+.state:is(.have, .partly) :is(.shape, b) {
+  color: var(--ok);
+}
+.state.check :is(.shape, b) {
+  color: var(--part);
+}
+.state.no :is(.shape, b) {
+  color: var(--alert);
+}
+.state :is(.link, a) {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.add {
+  margin-top: var(--s3);
+  gap: var(--s3);
+}
+.add textarea.own {
+  font: 400 var(--t4)/1.42 var(--own);
+}
+.judge {
+  color: var(--ink2);
+}
+.judge summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 600;
+}
+.judge ul {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3) 0 0 var(--s4);
+  list-style: disc;
+}
+.post {
+  display: grid;
+  gap: var(--s3);
+  max-width: 68ch;
+  line-height: 1.6;
+}
+.post h3 {
+  margin-top: var(--s3);
+  font-size: var(--t3);
+}
+.post ul {
+  display: grid;
+  gap: var(--s1);
+  padding-left: var(--s4);
+  list-style: disc;
+}
+.post li::marker {
+  color: var(--ink3);
+}
+.post p,
+.post li {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.foot {
+  padding: var(--s6) 0 var(--s7);
+  font-size: var(--t2);
+  color: var(--ink2);
+}
+.foot > .theirs {
+  display: grid;
+  gap: var(--s2);
+}
+.hold {
+  display: grid;
+  gap: var(--s4);
+  margin-top: var(--s6);
+}
+.hold i {
+  height: 14px;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--ink3) 16%, transparent);
+}
+.hold i:nth-child(2n) {
+  width: 70%;
+}
+/* On the front page there is no margin, only the post. */
+.sheet.alone {
+  --gutter: 0px;
+  --margin: 0px;
+  --pad: var(--s6);
+}
+.sheet.alone .known {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sheet.alone .known .yours {
+  grid-column: 1;
+  padding: var(--s3) var(--pad) 0;
+}
+
+/* Swiping a row or a page. The word behind says what letting go will do. */
+[data-swipes] {
+  touch-action: pan-y;
+}
+[data-swipe] > * {
+  transform: translateX(var(--drag, 0));
+}
+[data-swipe] > .row-in {
+  background: var(--page);
+}
+[data-swipe]::before {
+  content: 'Save';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--s5);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+[data-swipe^='skip']::before {
+  content: 'Skip';
+  justify-content: flex-end;
+  background: var(--sunken);
+  color: var(--ink2);
+}
+[data-swipe$='far']::before {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+[data-swipe^='skip'][data-swipe$='far']::before {
+  background: var(--ink2);
+  color: var(--page);
+}
+.detail[data-swipe]::before {
+  position: fixed;
+  align-items: center;
+}
+
+@media (max-width: 1260px) {
+  .jobs {
+    --gutter: 40px;
+    --margin: 236px;
+    --pad: 32px;
+    --gap: var(--s5);
+    --col: 280px;
+  }
+  .verdict {
+    font-size: var(--t5);
+  }
+  .list-top .keys {
+    display: none;
+  }
+}
+/* No room for a margin: each note goes under its line, and the thread runs down the edge of the page. */
+@media (max-width: 1060px) {
+  .jobs {
+    --gutter: 0px;
+    --margin: 0px;
+    --pad: 32px;
+  }
+  .beside {
+    display: block;
+  }
+  .beside > .yours {
+    padding: 6px var(--pad) 0 calc(var(--pad) + 14px);
+  }
+  .beside > .yours:empty {
+    display: none;
+  }
+  .top > .yours {
+    display: none;
+  }
+  .known .yours {
+    padding-top: var(--s4);
+  }
+}
+@media (max-width: 820px) {
+  .jobs {
+    --pad: 28px;
+  }
+  .main {
+    display: block;
+    padding: 0 0 80px;
+  }
+  .jobs.reading .list,
+  .jobs.reading .filters,
+  .jobs:not(.reading) .detail,
+  .jobs:not(.reading) .strip {
+    display: none;
+  }
+  .list {
+    position: static;
+    height: calc(100dvh - var(--above, 100px) - 60px);
+  }
+  .main:has(.list) {
+    padding-bottom: 0;
+  }
+  .list-top {
+    padding: 0 var(--s4);
+    min-height: 40px;
+    align-items: center;
+  }
+  .list-top b {
+    font-size: var(--t5);
+  }
+  .scroll {
+    margin: 0;
+    padding: 0;
+  }
+  .scroll .row[aria-current='true'] {
+    background: none;
+  }
+  .row-in {
+    padding: 11px var(--s4);
+    background: var(--page);
+  }
+  .strip {
+    position: static;
+    display: block;
+    min-height: 0;
+    padding: 0 20px var(--s4) var(--pad);
+  }
+  .strip .back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s1);
+    min-height: 44px;
+  }
+  .act {
+    min-height: 0;
+  }
+  /* The buttons take the menu's place while a job is open, right under the thumb. */
+  .jobs.reading .nav {
+    display: none;
+  }
+  .actions {
+    position: fixed;
+    z-index: 30;
+    inset: auto 0 0;
+    padding: 10px var(--s4) calc(10px + env(safe-area-inset-bottom));
+    background: var(--page);
+    border-top: 1px solid var(--edge);
+  }
+  .actions .button {
+    min-height: 46px;
+  }
+  .actions .main-action {
+    flex: 1;
+    order: 9;
+  }
+  .sheet::before {
+    border-width: 1px 0;
+    border-radius: 0;
+  }
+  .beside > .theirs {
+    padding-right: 20px;
+  }
+  .beside > .yours {
+    padding-right: 20px;
+  }
+  .top > .theirs {
+    padding-top: var(--s5);
+  }
+  .facts {
+    grid-template-columns: 1fr 1fr;
+    justify-content: stretch;
+  }
+  /* Big enough for a thumb without spreading the page out. */
+  .facts button,
+  .also > *,
+  .judge summary,
+  .state :is(.link, a) {
+    position: relative;
+  }
+  .facts button::after,
+  .also > *::after,
+  .judge summary::after,
+  .state :is(.link, a)::after {
+    content: '';
+    position: absolute;
+    inset: -11px -8px;
+  }
+  .also {
+    gap: var(--s4) var(--s5);
+  }
+  .yours .button {
+    min-height: 44px;
+    min-width: 60px;
+  }
+  .foot {
+    padding-bottom: 110px;
+  }
+}
