@@ -55,9 +55,20 @@ New work lives in `product/` on the branch `product`. The app you use now is unt
 | Phase 1, requirements | Done. `docs/product/REQUIREMENTS.md`. Your approval is still needed |
 | Phase 2, design | Done. Three looks in `product/design/index.html`, Daylight picked. Your approval is still needed |
 | Slice 1, skeleton | Works on this Mac. No real web address, because that needs an account |
+| Slice 5, applications | Works. Save, mark as applied, stages, next steps, notes, list or board, sorting, reminders on the page |
 | Slice 4, resume | Works. One page resume and a cover letter from confirmed facts, with an editor, a preview and a PDF |
 | Slice 3, match | Works. Upload or paste a resume, check it, see your own line next to each requirement, add what you left out |
 | Slice 2, jobs | Works. 427 open student jobs from coawp.com and 24 employers |
+
+**Not finished or not tested in the product**
+
+- No real web address, password reset or email check. Each needs an account.
+- Reminders show on the Applications page only. No emails.
+- The paid Claude API route is written and tested with a pretend reply. It has never made a real call, because that needs a key.
+- The checks on GitHub for `product/` have never run, because nothing was pushed.
+- Some employers' sites (39 posts when I looked) only let people read them, so those jobs have no facts or match.
+- Rules read the facts, and they miss odd wording. "Not stated" can mean "Workterm didn't spot it".
+- Not tried: Safari, Firefox, a real screen reader, a real PDF or Word resume with a messy layout, or a real person.
 
 What I chose for you is in `docs/DECISIONS-FOR-MICHAEL.md`.
 

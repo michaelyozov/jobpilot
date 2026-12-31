@@ -4,6 +4,7 @@ import { whoIs } from './auth.ts';
 import { router, type Parts } from './http.ts';
 import { accountRoutes, COOKIE } from './routes/account.ts';
 import { jobRoutes } from './routes/jobs.ts';
+import { applicationRoutes } from './routes/applications.ts';
 import { paperRoutes } from './routes/papers.ts';
 import { profileRoutes } from './routes/profile.ts';
 
@@ -17,7 +18,7 @@ export function makeApp(parts: Parts) {
   root.use('*', bodyLimit({ maxSize: 5 * 1024 * 1024 + 20_000, onError: (c) => c.json({ problem: 'That file is over 5 MB. Try a smaller one.' }, 413) }));
   root.onError((e, c) => { console.error(e); return c.json({ problem: 'Something broke on our side. Nothing you saved is lost.' }, 500); });
   root.notFound((c) => c.json({ problem: 'Nothing here.' }, 404));
-  const app = root.route('/', jobRoutes(parts)).route('/', accountRoutes(parts)).route('/', profileRoutes(parts)).route('/', paperRoutes(parts));
+  const app = root.route('/', jobRoutes(parts)).route('/', accountRoutes(parts)).route('/', profileRoutes(parts)).route('/', paperRoutes(parts)).route('/', applicationRoutes(parts));
   app.doc31('/openapi.json', { openapi: '3.1.0', info: { title: 'Workterm', version: '0.1.0' }, servers: [{ url: '/api' }] });
   return app;
 }

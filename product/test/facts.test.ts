@@ -88,3 +88,8 @@ test('graduating outside the asked years is never shown as met', () => {
   assert.equal(ask('Enrolled in a computer science degree and expected to graduate in 2027').state, 'partly');
   assert.equal(ask('Pursuing a computer science degree, starting May 2027').state, 'have');
 });
+test('a window for finishing the degree counts however it is worded', () => {
+  const ask = (text: string) => match([{ text, must: true, kind: 'study', skills: [], any: false }], SAM)[0]!; // Sam finishes in April 2029
+  for (const no of ['Will obtain a Bachelor’s degree or higher between September 2027 and September 2028.', 'Completing a degree in Computer Science by June 2028', 'Expected graduation in 2027']) assert.equal(ask(no).state, 'partly', no);
+  for (const yes of ['Will obtain a Bachelor’s degree between December 2028 and June 2029.', 'Graduating in 2028 or later', 'Pursuing a degree in Computer Science']) assert.equal(ask(yes).state, 'have', yes);
+});

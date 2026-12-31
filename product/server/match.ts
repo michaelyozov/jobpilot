@@ -33,7 +33,7 @@ function study(r: Requirement, p: Profile): Pick<Row, 'state' | 'proof'> {
 }
 /** The years a post wants people to graduate in, when it says so. */
 function graduating(text: string): [from: number, to: number] | null {
-  const m = /graduat\w*[^.;]*/i.exec(text); if (!m) return null;
+  const m = /(?:graduat\w*|\b(?:obtain|complet|earn|receiv|finish|conferr)\w*[^.;]{0,40}\b(?:degree|bachelor|master|diploma|program|studies)\w*|\bdegree[^.;]{0,30}\b(?:completed|conferred|obtained))[^.;]*/i.exec(text); if (!m) return null;
   const years = [...m[0].matchAll(/\b20\d\d\b/g)].map((y) => Number(y[0])); if (!years.length) return null;
   const from = Math.min(...years), to = Math.max(...years);
   return /\b(or later|onwards?|after|no earlier)\b/i.test(m[0]) ? [from, 9999] : /\b(or earlier|before|by|no later)\b/i.test(m[0]) ? [0, to] : [from, to];
