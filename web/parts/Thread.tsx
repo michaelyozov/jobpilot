@@ -31,6 +31,12 @@ function bits(ends: Element[], box: DOMRect): Bit[] {
     return out;
   });
 }
+/** The paragraph around some words. Lines bend beside it, never inside it. */
+function block(el: Element): Element {
+  let at = el;
+  while (at.parentElement && getComputedStyle(at).display === 'inline') at = at.parentElement;
+  return at;
+}
 /** A line through the points, with small round corners. */
 function path(points: Point[]): string {
   let d = `M${points[0]![0]} ${points[0]![1]}`;
@@ -99,13 +105,13 @@ function draw(root: HTMLElement, links: Link[], lit: string | null | undefined):
       out.push([path([[on ? last.l : last.r, last.y], [(right ?? last.r) + 10, last.y]]), `run ${name}`]); // prettier-ignore
       continue;
     }
-    const target = to!.getBoundingClientRect(),
+    const target = block(to!).getBoundingClientRect(),
       start = { l: target.left - box.left, r: target.right - box.left },
       side = start.l >= (right ?? Math.max(...a.map((x) => x.r))) ? 1 : start.r <= (left ?? Math.min(...a.map((x) => x.l))) ? -1 : 0; // prettier-ignore
     if (side) {
       const words = side > 0 ? last : first,
         near = (side > 0 ? right : left) ?? (side > 0 ? words.r : words.l),
-        far = side > 0 ? end.l : end.r,
+        far = side > 0 ? start.l : start.r,
         mid = turn((near + far) / 2, words.y, end.y, Math.abs(far - near) / 2 - 8),
         begin = on ? (side > 0 ? words.l : words.r) : near,
         stop = on ? (side > 0 ? end.r : end.l) : far - side * 8;

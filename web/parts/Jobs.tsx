@@ -196,7 +196,7 @@ export function Jobs({
       count: rows.length,
       getScrollElement: () => box.current,
       // Titles over about 30 letters take two lines. The real height is measured once a row is on screen.
-      estimateSize: (i) => (rows[i]!.title.length > (rows[i]!.deadline ? 25 : 32) ? 78 : 58),
+      estimateSize: (i) => (rows[i]!.title.length > (rows[i]!.deadline ? 25 : 32) ? 74 : 55),
       getItemKey: (i) => rows[i]!.id,
       overscan: 8,
       initialRect: { width: 400, height: 760 },
@@ -253,6 +253,11 @@ export function Jobs({
     scrollTo(0, Math.min(scrollY, above));
   }, [id]);
 
+  // Someone who followed a link to a job sees where it is in the list.
+  useEffect(() => {
+    const i = rows.findIndex((r) => r.id === id);
+    if (i > 0) view.scrollToIndex(i, { align: 'center' });
+  }, []);
   // The next two are asked for early, so J and K never wait.
   const at = rows.findIndex((r) => r.id === id);
   useEffect(() => {

@@ -50,7 +50,16 @@ const hit = (re: RegExp, t: string): Span | null => {
   const m = re.exec(t);
   return m && [m.index, m.index + m[0].length];
 };
-const limits = (t: string) => limitsOf(t).map((l) => ({ kind: l.kind, name: l.name, span: [l.at, l.end] as Span }));
+/** Reading a sentence is slow enough to do only once. Pointing at a row draws the page again each time. */
+const known = new Map<string, { kind: string; name: string; span: Span }[]>();
+function limits(t: string) {
+  let all = known.get(t);
+  if (!all) {
+    if (known.size > 800) known.clear();
+    known.set(t, (all = limitsOf(t).map((l) => ({ kind: l.kind, name: l.name, span: [l.at, l.end] }))));
+  }
+  return all;
+}
 /** The words in a sentence that a reason is about. */
 export function wordsOf(quote: string, r: Pick<Reason, 'kind' | 'name'>): Span {
   const all = limits(quote),
@@ -59,6 +68,11 @@ export function wordsOf(quote: string, r: Pick<Reason, 'kind' | 'name'>): Span {
       (r.kind === 'place' || r.kind === 'subject' || r.kind === 'dates' || r.kind === 'length'
         ? null
         : all.find((l) => l.kind === r.kind));
+  if (r.kind === 'place')
+    for (const n of r.name.replace(/^work in /, '').split(/,\s*| or /)) {
+      const at = n.length > 2 ? quote.lastIndexOf(n) : -1;
+      if (at >= 0) return [at, at + n.length];
+    }
   return (
     found?.span ??
     (r.kind === 'length' ? hit(MONTHS, quote) : null) ??
@@ -241,18 +255,24 @@ const whole = (r: Row) =>
     const at = r.text.indexOf(c);
     return at < 1 || !/[\p{L}\p{N}]/u.test(r.text[at - 1]!);
   });
-const proofs = (r: Row) => {
+/** The lines worth showing. With a question about the same sentence, what the setup said would only be in the way. */
+const proofs = (r: Row, asked: boolean) => {
   const seen = r.proof.some((p) => p.where !== FROM_SETUP && /20\d\d/.test(p.text));
-  return r.proof.filter((p) => !(seen && /^You finish/.test(p.text))).slice(0, 2);
+  return r.proof.filter((p) => p.where !== FROM_SETUP || !(asked || (seen && /^You finish/.test(p.text)))).slice(0, 2);
 };
+type Placed = Plan['rows'][number];
 export const rowEnd = (i: number) => `row ${i}`;
-export function rowLinks({ row, i }: { row: Row; i: number }): Link[] {
-  return proofs(row).map((_, k) => ({ from: rowEnd(i), to: `row ${i} proof ${k}`, state: 'solid' }));
+export function rowLinks({ row, i, reasons }: Placed): Link[] {
+  return proofs(row, reasons.length > 0).map((_, k) => ({
+    from: rowEnd(i),
+    to: `row ${i} proof ${k}`,
+    state: 'solid',
+  }));
 }
 /** Which words of the requirement the person's lines answer. */
-export const rowMark = ({ row, i }: { row: Row; i: number }): Mark => ({
+export const rowMark = ({ row, i, reasons }: Placed): Mark => ({
   id: rowEnd(i),
-  spans: proofs(row).flatMap((p) => touch(row.text, p).theirs),
+  spans: proofs(row, reasons.length > 0).flatMap((p) => touch(row.text, p).theirs),
   note: `note-${i}`,
 });
 const drafts = new Map<string, string>();
@@ -260,7 +280,7 @@ const drafts = new Map<string, string>();
 export function RowNote({ row: r, i, job, asked }: { row: Row; i: number; job: number; asked: boolean }) {
   const key = `${job} ${r.text}`,
     [adding, setAdding] = useState(() => !!drafts.get(key)),
-    mine = proofs(r),
+    mine = proofs(r, asked),
     can = lacking(r).length > 0 && r.state !== 'have',
     check = whole(r),
     where = (p: Row['proof'][number]) => (p.where === FROM_SETUP ? 'You told us' : p.where);
@@ -269,7 +289,7 @@ export function RowNote({ row: r, i, job, asked }: { row: Row; i: number; job: n
       I have this
     </button>
   );
-  if (r.state === 'judge' || (asked && !mine.length && r.state === 'check')) return null;
+  if (r.state === 'judge' || (asked && !mine.length && r.state !== 'none')) return null;
   return (
     <>
       {mine.map((p, k) => (
@@ -283,18 +303,22 @@ export function RowNote({ row: r, i, job, asked }: { row: Row; i: number; job: n
       {r.state === 'none' ? (
         <p className="state">
           <Shape of="none" />
-          <span>Not on your resume. {have}</span>
+          <span>
+            Not on your resume{can ? `: ${few(lacking(r), r.any ? ' or ' : ', ')}` : ''}. {have}
+          </span>
         </p>
+      ) : asked && r.state !== 'have' ? (
+        <p className="state">{mine.length > 0 && where(mine.at(-1)!)}</p>
       ) : (
         <p className={`state ${r.state}`}>
           <Shape of={r.state} />
           <span>
-            <b>{r.state === 'have' ? 'You have it.' : r.state === 'partly' ? 'Partly.' : 'Check this.'}</b>{' '}
-            {r.state === 'have' || !(r.missing.length || check.length)
+            <b>{r.state === 'have' ? 'You have it.' : r.state === 'partly' ? 'Partly.' : 'Check'}</b>{' '}
+            {r.state === 'have'
               ? mine.length > 0 && where(mine.at(-1)!)
               : r.missing.length
                 ? `Not on your resume: ${few(r.missing, r.any ? ' or ' : ', ')}. `
-                : `Not on your resume: ${few(check, ', ')}. `}
+                : check.length > 0 && `${few(check, ', ')}. `}
             {have}
           </span>
         </p>

@@ -355,8 +355,7 @@ export function Headline({ job, me, go }: { job: Job | JobCard; me: Me; go: (end
   } else if (full && full.detail !== 'read')
     body = (
       <>
-        <b>Read the post first.</b>{' '}
-        {full.detail === 'waiting' ? 'Workterm hasn’t got to it yet.' : 'Their site doesn’t let Workterm read it.'}
+        <b>Read the post first.</b> {full.detail === 'waiting' ? 'Workterm hasn’t yet.' : 'Workterm couldn’t.'}
       </>
     );
   else if (v.answer === 'check') {
@@ -395,5 +394,5 @@ export function short(j: JobCard): [say: string, tone: string] | null {
       ? ['Can’t take', 'cannot']
       : ask
         ? [`${ask} to check`, 'check']
-        : ['Not read yet', 'open'];
+        : ['Not read', 'open'];
 }

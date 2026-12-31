@@ -116,14 +116,14 @@ kbd {
 }
 .row-in {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr);
+  grid-template-columns: 32px minmax(0, 1fr);
   gap: var(--s3);
-  min-height: 57px;
-  padding: 9px var(--s3) 9px 0;
+  min-height: 54px;
+  padding: 7px var(--s3) 7px 0;
 }
 .row-in .logo {
-  --logo: 36px;
-  margin-top: 1px;
+  --logo: 32px;
+  margin-top: 3px;
 }
 .scroll .row-main {
   grid-template-columns: minmax(0, 1fr) auto;
@@ -276,6 +276,7 @@ kbd {
 }
 .also a svg {
   vertical-align: -1px;
+  margin-left: 2px;
 }
 .also .link {
   text-decoration: underline;
@@ -493,6 +494,9 @@ kbd {
 [data-swipe] > * {
   transform: translateX(var(--drag, 0));
 }
+[data-swipe] > .row-in {
+  background: var(--page);
+}
 [data-swipe]::before {
   content: 'Save';
   position: absolute;
@@ -653,19 +657,27 @@ kbd {
     grid-template-columns: 1fr 1fr;
     justify-content: stretch;
   }
+  /* Big enough for a thumb without spreading the page out. */
   .facts button,
   .also > *,
-  .judge summary {
-    min-height: 44px;
-    display: inline-flex;
-    align-items: center;
+  .judge summary,
+  .state :is(.link, a) {
+    position: relative;
+  }
+  .facts button::after,
+  .also > *::after,
+  .judge summary::after,
+  .state :is(.link, a)::after {
+    content: '';
+    position: absolute;
+    inset: -11px -8px;
+  }
+  .also {
+    gap: var(--s4) var(--s5);
   }
   .yours .button {
     min-height: 44px;
     min-width: 60px;
-  }
-  .state :is(.link, a) {
-    padding: 8px 0;
   }
   .foot {
     padding-bottom: 110px;

@@ -285,7 +285,7 @@ textarea::placeholder {
 .search input {
   padding-left: 40px;
   border-color: transparent;
-  background: color-mix(in oklab, var(--ink3) 13%, var(--page));
+  background: color-mix(in oklab, var(--ink3) 9%, var(--page));
   border-radius: var(--round);
 }
 .search input::placeholder {
