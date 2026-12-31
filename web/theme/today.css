@@ -97,7 +97,7 @@
   margin-top: var(--s4);
 }
 .thing .leaf-note {
-  grid-row: 1;
+  grid-row: 1 / span 2;
   padding-top: 4px;
 }
 .did {
@@ -153,17 +153,18 @@
 }
 
 /* Questions, all of them or one at a time */
-.about .ask {
+.answers .ask {
   align-items: baseline;
+  scroll-margin-top: calc(var(--bar) + var(--s4));
   padding-bottom: var(--s6);
 }
-.about .ask legend,
-.about .ask .field {
+.answers .ask legend,
+.answers .ask .field {
   font-size: var(--t4);
   font-weight: var(--bold);
   color: var(--ink);
 }
-.about .ask .field > span {
+.answers .ask .field > span {
   margin-bottom: var(--s1);
 }
 .desk .short {
@@ -180,7 +181,7 @@
   margin-top: var(--s3);
 }
 .first-run .leaf-row {
-  min-height: min(600px, calc(100dvh - 140px));
+  min-height: 440px;
 }
 .one-ask {
   display: grid;
@@ -242,8 +243,14 @@
   text-decoration: underline dotted transparent 1px;
   text-underline-offset: 4px;
 }
+.told {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  gap: var(--s2);
+  align-items: baseline;
+  width: 100%;
+}
 .told .muted {
-  display: block;
   font-size: var(--t2);
 }
 .told:hover {
@@ -261,8 +268,7 @@
   margin-bottom: var(--s7);
 }
 .pitch-say h1 {
-  max-width: 17ch;
-  font-size: calc(var(--t7) * 1.3);
+  font-size: calc(var(--t7) * 1.24);
   letter-spacing: -0.035em;
   line-height: 1;
 }
@@ -301,13 +307,19 @@
   font-size: var(--t5);
   font-weight: 700;
 }
+.pitch-say h1 > span {
+  display: block;
+}
 .pitch-asks {
   margin-top: var(--s5);
   padding-bottom: var(--s3);
   font-size: var(--t3);
 }
 .pair {
-  padding-bottom: var(--s6);
+  padding-bottom: var(--s5);
+}
+.pair .leaf-note {
+  margin-bottom: calc(var(--s3) * -1);
 }
 .pair .big-words {
   font-size: var(--t4);
@@ -333,19 +345,19 @@
   margin-bottom: var(--s5);
 }
 .rules > section {
+  position: relative;
   display: grid;
-  grid-template-columns: 180px minmax(0, 1fr);
-  gap: var(--s3) var(--s5);
+  gap: var(--s3);
   justify-items: start;
-  padding: var(--s5) 0;
+  padding: var(--s5) 0 var(--s5) 204px;
   border-top: 1px solid var(--line);
 }
 .rules > section > h2 {
+  position: absolute;
+  left: 0;
+  top: var(--s5);
+  width: 180px;
   font-size: var(--t4);
-  grid-row: 1 / span 4;
-}
-.rules > section > :not(h2) {
-  grid-column: 2;
 }
 .door-leaf {
   padding: var(--s6);
@@ -414,13 +426,9 @@
   .ask-end {
     padding-bottom: var(--s6);
   }
-  .about .ask .leaf-note {
-    order: -1;
-    padding: 0 0 var(--s2);
+  .answers .ask .leaf-note {
+    padding: var(--s3) 0 0;
     font-size: var(--t2);
-  }
-  .about .ask {
-    flex-direction: column-reverse;
   }
   .one-ask {
     padding: var(--s6) 0 var(--s4);
@@ -430,8 +438,8 @@
     position: sticky;
     bottom: 60px;
     z-index: 5;
-    margin: 0 -20px 0 calc(var(--pad) * -1);
-    padding: var(--s3) 20px var(--s3) var(--pad);
+    margin: 0 -20px 0 0;
+    padding: var(--s3) 20px var(--s3) 0;
     background: var(--surface);
     border-top: 1px solid var(--line);
   }
@@ -469,10 +477,10 @@
     padding: var(--s6) 20px;
   }
   .rules > section {
-    grid-template-columns: minmax(0, 1fr);
+    padding-left: 0;
   }
-  .rules > section > :not(h2) {
-    grid-column: 1;
+  .rules > section > h2 {
+    position: static;
   }
   .door-leaf {
     padding: var(--s5) 20px;

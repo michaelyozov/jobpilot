@@ -74,16 +74,33 @@ function questionFor(r: { kind: string; name: string }): Key | null {
   if (r.kind === 'language') return /\b(?:english|french)\b/i.test(r.name) ? 'languages' : null;
   if (r.kind === 'status') return 'status';
   if (r.kind === 'program') return /co-?op|internship program/i.test(r.name) ? 'coop' : null;
-  if (r.kind === 'dates') return /^graduating|^a finished/.test(r.name) ? 'graduates' : null;
+  if (r.kind === 'dates') return /^graduating/.test(r.name) ? 'graduates' : null;
   return null;
 }
-const SAY: Partial<Record<Key, [string, string]>> = {
-  year: ['asks for a certain year', 'ask for a certain year'],
-  licence: ['asks for a driver’s licence', 'ask for a driver’s licence'],
-  languages: ['asks for a language', 'ask for a language'],
-  status: ['asks about your right to work', 'ask about your right to work'],
-  coop: ['wants someone in a co-op program', 'want someone in a co-op program'],
-  graduates: ['cares when you graduate', 'care when you graduate'],
+/** What to say for one job, for more, and the words in the post it is about. */
+const SAY: Partial<Record<Key, [string, string, RegExp]>> = {
+  year: ['asks for a certain year', 'ask for a certain year', /[\w-]+(?: (?:or|to|and) [\w-]+)? years?\b/i],
+  licence: ['asks for a driver’s licence', 'ask for a driver’s licence', /(?:driver\S* )?licen[cs]e/i],
+  languages: [
+    'asks for a language',
+    'ask for a language',
+    /\b(?:english|french|bilingu\w+)(?: (?:and|or) (?:english|french))?/i,
+  ],
+  status: [
+    'asks about your right to work',
+    'ask about your right to work',
+    /citizen\w*|permanent residen\w*|(?:legally )?(?:entitled|authori[sz]ed|eligible) to work|sponsor\w*|visas?|(?:work|study) permits?/i,
+  ],
+  coop: [
+    'wants someone in a co-op program',
+    'want someone in a co-op program',
+    /(?:co-?op|internship)(?: \w+)? programs?|co-?op/i,
+  ],
+  graduates: [
+    'cares when you graduate',
+    'care when you graduate',
+    /(?:expected )?graduat\w+(?: (?:date|in|after|by|between))*/i,
+  ],
 };
 /** The one unanswered question that would settle the most jobs. Only jobs where nothing else is unknown count. */
 function bestQuestion(f: Facts): Thing | null {
@@ -106,19 +123,20 @@ function bestQuestion(f: Facts): Thing | null {
     ask,
     clears: n,
     say: [`${many(n, 'job')} `, SAY[ask]![n === 1 ? 0 : 1], '. One answer clears that up.'],
-    proof: { text: quote, hit: quote, where: `From ${company}’s post`, own: false },
+    proof: { text: quote, hit: SAY[ask]![2].exec(quote)?.[0] ?? quote, where: `From ${company}’s post`, own: false },
   };
 }
+const or = (list: string) => list.replace(/, (?=[^,]*$)/, ' or ');
 /** What they told us that decides which jobs they can take. */
 function told(f: Facts): Proof | null {
   const parts = (['year', 'terms', 'places'] as const).flatMap((k) => {
     const q = f.questions.find((x) => x.key === k),
       v = q && said(q, f.setup);
-    return v ? [k === 'year' ? `${v} year` : k === 'terms' ? `free ${v}` : v] : [];
+    return v ? [k === 'year' ? `${v} year` : k === 'terms' ? `free ${or(v)}` : `in ${or(v)}`] : [];
   });
   if (!parts.length) return null;
-  const text = parts.join('. ').replace(/^\p{L}/u, (c) => c.toUpperCase());
-  return { text, hit: parts[0]!.replace(/^\p{L}/u, (c) => c.toUpperCase()), where: 'You told us', own: false };
+  const cap = (s: string) => s.replace(/^\p{L}/u, (c) => c.toUpperCase());
+  return { text: cap(parts.join(', ')), hit: cap(parts[0]!), where: 'You told us', own: false };
 }
 const closed = (a: Application) => a.stage === 'closed';
 /** "Soon" is two weeks: enough time to write something good, and no reason to panic. */
@@ -213,9 +231,9 @@ export function things(f: Facts): Thing[] {
                   ` came in since ${day(dayOf(new Date(f.since.at)), true)}.`,
                 ]
               : [
-                  `${many(jobs.length, 'open job')} ${jobs.length === 1 ? 'is one' : 'are ones'} `,
-                  'you can take',
-                  jobs.length > 3 ? '. The newest three:' : '.',
+                  '',
+                  'You can take',
+                  ` ${many(jobs.length, 'open job').toLowerCase()}. ${jobs.length > 3 ? 'The newest three:' : ''}`.trimEnd(),
                 ],
             proof: told(f),
           },

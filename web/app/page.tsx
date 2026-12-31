@@ -20,7 +20,10 @@ export default async function Front() {
       <Bar me={null} />
       <main className="desk front-page">
         <section className="pitch-say">
-          <h1>Find a co-op you can take. Prove every line you send.</h1>
+          <h1>
+            <span>Find a co-op you can take. </span>
+            <span>Prove every line you send.</span>
+          </h1>
           <div className="line">
             <Link className="button main-action big" href="/jobs">
               {total > 1 ? `See ${total.toLocaleString('en-CA')} open jobs` : 'See open jobs'}

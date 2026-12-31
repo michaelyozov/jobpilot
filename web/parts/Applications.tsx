@@ -116,13 +116,13 @@ function Timeline({ a, today }: { a: Application; today: string }) {
         {history(a).map((s, i) => (
           <li key={i}>
             <b>{STAGE[s.what]}</b>
-            <span className="num">{day(s.on)}</span>
+            <span>{day(s.on)}</span>
           </li>
         ))}
         {next?.sure && (
           <li className={next.late ? 'next late' : 'next'}>
             <b>{next.text}</b>
-            <span className="num">{next.on ? `${day(next.on)}${next.late ? ', past' : ''}` : 'No date yet'}</span>
+            <span>{next.on ? `${day(next.on)}${next.late ? ', past' : ''}` : 'No date yet'}</span>
           </li>
         )}
       </ol>
@@ -208,7 +208,7 @@ export function Applications({ first }: { first: Tracked }) {
     <>
       <header className="track-top">
         <h1>Applications</h1>
-        <p className="muted num">
+        <p className="muted">
           {n((a) => a.appliedOn)} applied, {n((a) => a.stage === 'saved')} saved
         </p>
         <span className="push line">

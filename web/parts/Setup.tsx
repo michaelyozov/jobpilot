@@ -144,7 +144,7 @@ export function Setup({
 }) {
   const { a, set, wrong, saved, saving } = useAnswers(first);
   return (
-    <div className="leaf letter about">
+    <div className="leaf letter answers">
       <header className="leaf-row letter-top">
         <div>
           <h1>About you</h1>
@@ -251,13 +251,15 @@ export function FirstRun({
     if (only && !taken && here === all.length - 1) go(all.length);
     else void refetch();
   };
-  const school = profile?.profile.education.find((e) => endOf(e.dates)),
+  const school = profile?.profile.education.find((e) => endOf(e.dates)) ?? profile?.profile.education[0],
     end = school ? endOf(school.dates) : null,
+    // The words in the resume that say when it ends, like "Apr 2029".
+    ends = end ? (/\S+ 20\d\d$/.exec(school!.dates.trim())?.[0] ?? '') : '',
     offer = q?.key === 'graduates' && end && a.graduates !== end ? end : null,
     p = profile?.profile,
     lines = p
       ? [
-          p.education[0] && [p.education[0].degree, p.education[0].school].filter(Boolean).join(', '),
+          school && [school.degree, school.school, school.dates].filter(Boolean).join(', '),
           p.skills
             .flatMap((s) => s.items)
             .slice(0, 8)
@@ -346,23 +348,18 @@ export function FirstRun({
         <aside className="leaf-note known" aria-label="What Workterm knows about you">
           {fits.data && q && (
             <p className="count" role="status">
-              <b className="num">{fits.data.mine}</b> of {fits.data.open} open jobs still fit
+              <b className="num">{fits.data.mine}</b> of {fits.data.open} open jobs could fit you
             </p>
           )}
           {lines.length > 0 && (
             <>
               <h2>From your resume</h2>
               <ul>
-                {lines.map((l) => (
+                {lines.map((l, i) => (
                   <li key={l} className="own-words">
-                    {l}
+                    {offer && ends && i === 0 ? <Marked text={l} hit={ends} id="degree" /> : l}
                   </li>
                 ))}
-                {offer && school && (
-                  <li className="own-words">
-                    <Marked text={school.dates} hit={school.dates.split(/\s+(?:to|-|–)\s+/).at(-1)!} id="degree" />
-                  </li>
-                )}
               </ul>
             </>
           )}
