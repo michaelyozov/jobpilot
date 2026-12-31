@@ -7,7 +7,8 @@ import type { Db } from './db.ts';
 import type { Facts } from './facts.ts';
 import { taker } from './eligible.ts';
 import { forOrder, matcher, tally, type Row } from './match.ts';
-import { NOTHING_SAID, type Setup, type Verdict } from './setup.ts';
+import { lengthFit } from './parts.ts';
+import { NOTHING_SAID, type Reason, type Setup, type Verdict } from './setup.ts';
 import type { z } from '@hono/zod-openapi';
 import type { Card, Job, JobQuery, Stage } from './schemas.ts';
 import { SKILLS } from './skills.ts';
@@ -55,7 +56,7 @@ export async function viewer(db: Db, person: string, now: Date): Promise<Viewer>
     return {
       match: p ? matcher(p, setup, now) : null,
       rank: p ? matcher(p, forOrder(setup), now) : null,
-      take: p || told ? (l) => elsewhere(l, setup.places, judge(l)) : null,
+      take: p || told ? (l) => listed(l, setup, judge(l)) : null,
       stages: new Map(
         (await q<{ job_id: number; stage: StageName }>('SELECT job_id, stage FROM applications')).map((r) => [
           r.job_id,
@@ -65,19 +66,28 @@ export async function viewer(db: Db, person: string, now: Date): Promise<Viewer>
     };
   });
 }
-/** The place a job is listed in counts too, even when no sentence in the post names it. */
-function elsewhere(l: Line, places: string[], v: Verdict): Verdict {
-  const fits =
-    !places.length || !l.areas.length || places.some((p) => l.areas.includes(p) || l.areas.includes(`?${p}`));
-  if (fits || v.reasons.some((r) => r.kind === 'place' && r.answer === 'no')) return v;
-  const where = l.locations.join(' or ');
-  return {
-    answer: 'cannot',
-    reasons: [
-      { kind: 'place', name: `work in ${where}`, answer: 'no', quote: `Listed in ${where}` },
-      ...v.reasons.filter((r) => r.kind !== 'place'),
-    ],
-  };
+/** What the job list says about the place, the term and the length counts too, even when no sentence in the post does. */
+function listed(l: Line, me: Setup, v: Verdict): Verdict {
+  const found: Reason[] = [],
+    { term, length } = l.facts,
+    add = (kind: Reason['kind'], name: string, answer: Reason['answer'], quote: string) => {
+      if (!v.reasons.some((r) => r.kind === kind && r.answer === 'no')) found.push({ kind, name, answer, quote });
+    };
+  if (me.places.length && l.areas.length && !me.places.some((p) => l.areas.includes(p) || l.areas.includes(`?${p}`))) {
+    const where = l.locations.join(' or ');
+    add('place', `work in ${where}`, 'no', `Listed in ${where}`);
+  }
+  const terms = term?.quote.startsWith('Listed as') ? (term.value.match(/(?:Winter|Summer|Fall) \d{4}/g) ?? []) : [];
+  if (me.terms.length && terms.length && !terms.some((t) => me.terms.includes(t)))
+    add('dates', `work in ${terms.join(' or ')}`, 'no', term!.quote);
+  if (me.months.length && l.months.length && length?.quote.startsWith('Listed as')) {
+    const { answer } = lengthFit(me, l.months);
+    if (answer !== 'yes') add('length', length.value, answer, length.quote);
+  }
+  if (!found.length) return v;
+  // A firm answer replaces a question about the same thing.
+  const reasons = [...found, ...v.reasons.filter((r) => !found.some((f) => f.kind === r.kind && f.answer === 'no'))];
+  return { answer: reasons.some((r) => r.answer === 'no') ? 'cannot' : 'check', reasons };
 }
 /** A post nobody has read can still rule a person out by its title, but it can never say yes. */
 function verdict(l: Line, v: Viewer): Verdict | null {

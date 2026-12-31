@@ -120,6 +120,7 @@ function moments(text: string): Moment[] {
       named: x.named,
     }));
 }
+const MONTHS_LONG = 'January February March April May June July August September October November December'.split(' ');
 export const monthOf = (d: Date): number => d.getFullYear() * 12 + d.getMonth();
 /** Start and end of something on a resume. A lone date is an end for school and a start for work. */
 function ranged(dates: string, lone: 'from' | 'to', now: number): { from: Months | null; to: Months | null } {
@@ -200,7 +201,7 @@ export function read(profile: Profile | null, setup: Setup, at: Date): Me {
     finish: said
       ? {
           months: [Number(said[1]) * 12 + Number(said[2]) - 1, Number(said[1]) * 12 + Number(said[2]) - 1],
-          proof: mine(`You finish in ${setup.graduates}`)[0]!,
+          proof: mine(`You finish in ${MONTHS_LONG[+said[2]! - 1]} ${said[1]}`)[0]!,
         }
       : last
         ? { months: last.to!, proof: last.proof }
@@ -1064,14 +1065,14 @@ function availabilityLimits(t: string): Raw[] {
         name: `${list(n.map(String))} months`,
         at: long.index,
         end: long.index + long[0].length,
-        ask: (me) => lengthFit(me, n, !!long[4] || /or more|at least|minimum/i.test(t)),
+        ask: (me) => lengthFit(me.setup, n, !!long[4] || /or more|at least|minimum/i.test(t)),
       });
   }
   return out;
 }
 /** Work terms come in blocks of four months, so 11 months is a 12 month job. Between two blocks is a question. */
-export function lengthFit(me: Me, offered: number[], orMore = false): Said {
-  const said = me.setup.months;
+export function lengthFit(me: Pick<Setup, 'months'>, offered: number[], orMore = false): Said {
+  const said = me.months;
   if (!said.length) return { answer: 'ask' };
   const gap = Math.min(...offered.flatMap((n) => said.map((x) => (orMore && x >= n ? 0 : Math.abs(x - n)))));
   return {

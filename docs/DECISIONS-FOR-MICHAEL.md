@@ -54,7 +54,8 @@ You were away, so I picked. Each one says what it would take to change it. The o
 | ★ | Plan as if Workterm is a "job posting platform" | The Act's wording looks like it could cover us. That means a clear way to report a fake post, and a written policy | Same question, same people |
 | | The Ontario check covers pay, AI and vacancy. Not Canadian experience | 0 of 145 Ontario posts asked for Canadian work experience, so the rule couldn't be tested | `docs/product/ONTARIO.md` |
 | ★ | JobPilot is removed, and Workterm is the whole repo | You asked. Its Gmail reply reading and form filling went with it. The old tests for that code went too | `git checkout jobpilot-last` brings it all back |
-| ★ | A job listed outside the places you picked says "You can't take this one" | 46 of 123 "You can apply" answers were for places like Edmonton, for a student who said Ontario | `elsewhere` in `server/jobs.ts` |
+| ★ | A job listed outside the places you picked says "You can't take this one" | 46 of 123 "You can apply" answers were for places like Edmonton, for a student who said Ontario | `listed` in `server/jobs.ts` |
+| | The term and length from the job list count too, quoted as "Listed as Winter 2027" | Sam, free only in summer, was told "You can apply" to a winter job. One test said every quote must come from the post, so I changed that rule and made the test stricter | Same place |
 | | Prettier ran first in Stage A, not last | Several agents were about to edit the same files | |
 | | Work from different stages ran at the same time when it didn't overlap | You said to swarm it. Stage B's three tries and the Ontario study started during Stage A | |
 | | Grades and security clearance always say "Check this" | Your setup doesn't ask for them, so the app can't know | Add a question to setup |

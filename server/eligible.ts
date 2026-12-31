@@ -170,7 +170,7 @@ function judge(job: Job, rules: Rule[], me: Me): Verdict {
   if (term && inPost(job, job.facts.term!.quote)) add('dates', list(terms), term, exact(job.facts.term!.quote));
   if (months.length && me.setup.months.length && inPost(job, job.facts.length!.quote)) {
     const quote = exact(job.facts.length!.quote);
-    add('length', job.facts.length!.value, lengthFit(me, months, OR_MORE.test(quote)).answer, quote);
+    add('length', job.facts.length!.value, lengthFit(me.setup, months, OR_MORE.test(quote)).answer, quote);
   }
   const where = placeOf(job, me);
   if (where) add('place', where.name, where.answer, where.quote);

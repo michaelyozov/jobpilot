@@ -142,7 +142,7 @@ test('a job says whether I can take it, on its card and on its page, once it kno
   await save(a, NOTHING_SAID);
   assert.deepEqual(await cards(a), { 1: null, 2: null, 3: null }, 'cleared again');
 });
-test('a reason always quotes the post, even when only the job list gave the term and the length', async (t) => {
+test('a reason always quotes the post, or the job list word for word when only it gave the term and the length', async (t) => {
   const e = await engine(t),
     a = await e.person('ana');
   await e.scan([listing(1, { terms: ['Fall 2027'], lengths: [16] })]);
@@ -152,8 +152,13 @@ test('a reason always quotes the post, even when only the job list gave the term
   const job = (await a('GET', '/jobs/1')).data,
     said = `${job.title}\n${words(job.post)}`;
 
-  assert.ok(job.verdict.reasons.length > 0);
-  for (const r of job.verdict.reasons) assert.ok(said.includes(r.quote), `${r.quote} is not in the post`);
+  const from = (kind: string) => job.verdict.reasons.filter((r: any) => r.kind === kind);
+  assert.deepEqual([from('dates').length, from('length').length, from('program').length], [1, 1, 1]);
+  assert.equal(from('dates')[0].quote, job.facts.term.quote);
+  assert.equal(from('length')[0].quote, job.facts.length.quote);
+  assert.match(from('dates')[0].quote, /^Listed as Fall 2027/);
+  for (const r of job.verdict.reasons)
+    if (!r.quote.startsWith('Listed ')) assert.ok(said.includes(r.quote), `${r.quote} is not in the post`);
 });
 test('changing an answer, or the post, changes what a job says', async (t) => {
   const e = await engine(t),
