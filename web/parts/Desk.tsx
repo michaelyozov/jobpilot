@@ -198,7 +198,7 @@ export function Spot({
         </button>
       )}
       {on && note && (
-        <div className="beside" data-aside role="group" aria-label="About this line" id={`about-${id}`}>
+        <div className="line-note" data-aside role="group" aria-label="About this line" id={`about-${id}`}>
           {answers.length > 0 && (
             <p className="answers">
               They ask for{' '}
@@ -255,7 +255,7 @@ export function Words({
   return (
     <span
       ref={el}
-      className="words"
+      className="line-text"
       data-end={id}
       data-focus
       data-hint={hint}
@@ -280,7 +280,7 @@ export function Words({
         if (e.key !== 'Enter') return;
         e.preventDefault();
         if (!open) return edit(id);
-        const all = [...document.querySelectorAll<HTMLElement>('.cv .words')],
+        const all = [...document.querySelectorAll<HTMLElement>('.cv .line-text')],
           next = all[all.indexOf(e.currentTarget) + 1];
         if (next) next.focus();
         else e.currentTarget.blur();
@@ -396,7 +396,7 @@ export function Desk({
       e = id && spot(id);
     if (!e) return;
     want.current = null;
-    (e.querySelector<HTMLElement>('[data-focus]') ?? e.querySelector<HTMLElement>('.beside :is(button, a)'))?.focus({
+    (e.querySelector<HTMLElement>('[data-focus]') ?? e.querySelector<HTMLElement>('.line-note :is(button, a)'))?.focus({
       preventScroll: true,
     });
     const r = e.getBoundingClientRect();
@@ -413,11 +413,11 @@ export function Desk({
     const e = box.current;
     if (!e) return;
     for (const x of e.querySelectorAll<HTMLElement>('.para [data-aside]')) {
-      const line = x.parentElement!.querySelector('.words')?.getClientRects()[0],
+      const line = x.parentElement!.querySelector('.line-text')?.getClientRects()[0],
         para = x.closest('.para')!.getBoundingClientRect();
       if (line) x.style.top = `${line.top - para.top}px`;
     }
-    const note = e.querySelector('.beside')?.getBoundingClientRect();
+    const note = e.querySelector('.line-note')?.getBoundingClientRect();
     let low = -Infinity;
     for (const m of e.querySelectorAll<HTMLElement>('.mark')) {
       const r = m.getBoundingClientRect(),
@@ -545,6 +545,6 @@ export const BackTo = ({ job }: { job: Job }) => (
   </Link>
 );
 export const deskColor = (hue: number | null) => ({
-  className: hue === null ? 'desk' : 'desk tinted',
+  className: hue === null ? 'writing' : 'writing tinted',
   style: (hue === null ? {} : { '--h': hue }) as CSSProperties,
 });

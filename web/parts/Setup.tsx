@@ -345,7 +345,7 @@ export function FirstRun({
             </>
           )}
         </section>
-        <aside className="leaf-note known" aria-label="What Workterm knows about you">
+        <aside className="leaf-note so-far" aria-label="What Workterm knows about you">
           {fits.data && q && (
             <p className="count" role="status">
               <b className="num">{fits.data.mine}</b> of {fits.data.open} open jobs could fit you

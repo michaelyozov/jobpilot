@@ -216,26 +216,26 @@
   justify-items: start;
   font-size: var(--t4);
 }
-.known {
+.so-far {
   padding-top: 60px;
   display: grid;
   gap: var(--s3);
 }
-.known h2 {
+.so-far h2 {
   font-size: var(--t3);
   margin-top: var(--s3);
 }
-.known ul {
+.so-far ul {
   display: grid;
   gap: var(--s2);
 }
-.known .own-words {
+.so-far .own-words {
   font-size: var(--t3);
 }
-.known .count {
+.so-far .count {
   font-size: var(--t4);
 }
-.known .count b {
+.so-far .count b {
   font-size: var(--t6);
   letter-spacing: -0.02em;
 }
@@ -451,7 +451,7 @@
   .first-run .leaf-row {
     min-height: calc(100dvh - var(--bar) - 60px);
   }
-  .known {
+  .so-far {
     padding: 0 0 var(--s6);
   }
   .pitch-say {

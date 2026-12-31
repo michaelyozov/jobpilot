@@ -225,13 +225,13 @@ test('the page says what the PDF leaves out when it is too long, and marks the s
   await p.getByText('It’s too long for one page').waitFor();
   await saves(p);
   const { cut } = await s.saved(),
-    gone = await p.locator('.cv .gone .words').allTextContents();
+    gone = await p.locator('.cv .gone .line-text').allTextContents();
   assert.ok(cut > 0);
   assert.equal(gone.length, cut);
   const { text } = await download(p),
     printed = text.replace(/\s+/g, ' ');
   for (const x of gone) assert.ok(!printed.includes(x), x);
-  for (const x of await p.locator('.cv li:not(.gone) .words').allTextContents()) assert.ok(printed.includes(x), x);
+  for (const x of await p.locator('.cv li:not(.gone) .line-text').allTextContents()) assert.ok(printed.includes(x), x);
   assert.deepEqual(s.problems, []);
 });
 

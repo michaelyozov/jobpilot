@@ -129,12 +129,18 @@ export async function site(t: TestContext, more: Partial<Parts> = {}, jobs = 60)
 /** Automatic accessibility check. It finds missing labels and weak contrast, not everything a person would. */
 export async function accessible(p: Page): Promise<string[]> {
   return (
-    await new AxeBuilder({ page: p }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()
-  ).violations.map(
-    (v) =>
-      `${v.id}: ${v.nodes
-        .slice(0, 3)
-        .map((n) => n.target.join(' '))
-        .join(' | ')}`,
+    // An open menu has invisible stops that pass keyboard focus straight on, so nobody ever lands on them.
+    (
+      await new AxeBuilder({ page: p })
+        .exclude('[data-base-ui-focus-guard]')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+    ).violations.map(
+      (v) =>
+        `${v.id}: ${v.nodes
+          .slice(0, 3)
+          .map((n) => n.target.join(' '))
+          .join(' | ')}`,
+    )
   );
 }
