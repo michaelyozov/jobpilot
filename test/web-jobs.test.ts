@@ -1,9 +1,44 @@
 import test from 'node:test';
 import type { Page } from 'playwright';
 import assert from 'node:assert/strict';
-import { takeScan } from '../server/store.ts';
+import { takeDetail, takeScan } from '../server/store.ts';
 import { accessible, site } from './site.ts';
 import { listing, LIST } from './engine.ts';
+import { SAM } from './people.ts';
+
+type Site = Awaited<ReturnType<typeof site>>;
+const NOTHING = {
+  year: null,
+  graduates: null,
+  coop: null,
+  terms: [],
+  months: [],
+  places: [],
+  status: null,
+  languages: [],
+  licence: null,
+};
+const send = (p: Page, method: string, path: string, body?: unknown) =>
+  p.evaluate(
+    async ([m, to, b]) => {
+      const r = await fetch(to!, {
+        method: m!,
+        headers: { 'content-type': 'application/json' },
+        ...(b && { body: b }),
+      });
+      return r.ok ? r.json() : Promise.reject(new Error(`${m} ${to} said ${r.status}`));
+    },
+    [method, path, body === undefined ? null : JSON.stringify(body)],
+  );
+/** Sam is signed in, with a resume and only a year of study in the setup. */
+async function sam(s: Site, size?: { width: number; height: number }) {
+  const p = await s.open('/', size);
+  await s.signUp(p, 'sam');
+  await send(p, 'PUT', '/api/profile', SAM);
+  await send(p, 'PUT', '/api/setup', { ...NOTHING, year: 2 });
+  return p;
+}
+const LICENCE = 'Requirements\n• You must have a valid driver’s licence\n• Python';
 
 test('a visitor finds a job, sees where each fact came from, and can share its address', async (t) => {
   const s = await site(t),
@@ -151,5 +186,183 @@ test('on a slow connection, a filter chosen or a word typed before the page is r
     await p.locator('.row-sub', { hasText: shown }).first().waitFor();
     await p.waitForURL(address);
   }
+  assert.deepEqual(s.problems, []);
+});
+
+test('a thread runs from the words in the post to the line that proves them, and stays on them', async (t) => {
+  const s = await site(t),
+    p = await sam(s);
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  await p.goto(`${s.url}/jobs/1`);
+  const word = p.locator('.words', { hasText: /^SQL$/ });
+  await word.hover();
+  /** How far the strong lines are from the bottom of each strong word, in pixels. */
+  const apart = () =>
+    p.evaluate(() => {
+      const end = document.querySelector('.words[data-end="row 1"]')!,
+        lines = [...document.querySelectorAll('.threads .under.lit')].map((l) => l.getBoundingClientRect());
+      return [end, ...document.querySelectorAll('[data-end^="row 1 proof"]')].map((w) => {
+        const b = w.getBoundingClientRect();
+        return Math.min(...lines.map((l) => Math.abs(l.left - b.left) + Math.abs(l.right - b.right) + Math.abs(l.bottom - b.bottom))); // prettier-ignore
+      });
+    });
+
+  await p.locator('.threads .run.lit').first().waitFor({ state: 'attached' });
+  assert.equal(await p.locator('.threads .run.solid.lit').count(), 2, 'Python and SQL each reach their own line');
+  assert.ok((await apart()).every((n) => n < 6));
+  for (const width of [1180, 900, 390]) {
+    await p.setViewportSize({ width, height: 800 });
+    await p.waitForTimeout(100);
+    assert.ok(
+      (await apart()).every((n) => n < 6),
+      `still on the words at ${width}: ${await apart()}`,
+    );
+  }
+  assert.equal(await p.locator('.threads').getAttribute('aria-hidden'), 'true');
+  assert.equal(await p.locator('.threads .go').count(), 0, 'nothing is drawn slowly when less motion is asked for');
+  assert.deepEqual(s.problems, []);
+});
+test('what only the student knows is asked in place, and saves only that answer', async (t) => {
+  const s = await site(t);
+  await takeDetail(s.db, 2, LICENCE, new Date());
+  const p = await sam(s);
+  await p.goto(`${s.url}/jobs/2`);
+  await p.getByRole('region', { name: 'Can I take this job?' }).getByText('One thing to check').waitFor();
+
+  await p.route('**/api/setup', (r) => (r.request().method() === 'PUT' ? r.abort() : r.continue()));
+  await p.getByRole('button', { name: 'Yes', exact: true }).click();
+  await p.getByText('That didn’t save.').waitFor();
+  await p.getByRole('button', { name: 'Yes', exact: true }).waitFor();
+  await p.unroute('**/api/setup');
+
+  await p.getByRole('button', { name: 'Answer it' }).click();
+  assert.equal(await p.evaluate(() => document.activeElement?.textContent), 'Yes', 'the keyboard is on the answer');
+  await p.keyboard.press('Enter');
+  await p.getByText('You can apply.').waitFor();
+  await p.getByText('You can drive on your own').waitFor();
+  assert.deepEqual(await send(p, 'GET', '/api/setup'), { setup: { ...NOTHING, year: 2, licence: true } });
+
+  await p.getByRole('button', { name: 'Change', exact: true }).click();
+  await p.getByRole('button', { name: 'No', exact: true }).click();
+  await p.getByText('You can’t take this one:').waitFor();
+  assert.deepEqual(await accessible(p), []);
+  assert.deepEqual(s.problems, []);
+});
+test('J, K, S, X and U work, a skip lasts, undo brings it back, and a save that fails says so', async (t) => {
+  const s = await site(t),
+    p = await sam(s),
+    title = () => p.locator('#job-title').textContent();
+  await p.goto(`${s.url}/jobs`);
+  const first = await title();
+  await p.keyboard.press('j');
+  await p.waitForFunction((was) => document.querySelector('#job-title')?.textContent !== was, first);
+  const second = await title();
+  await p.keyboard.press('k');
+  await p.locator('#job-title', { hasText: first! }).waitFor();
+
+  await p.keyboard.press('x');
+  await p.locator('#job-title', { hasText: second! }).waitFor();
+  await p.getByRole('button', { name: 'Show 1 skipped' }).waitFor();
+  assert.equal(await p.locator('.row', { hasText: first! }).count(), 0);
+  await p.reload();
+  await p.getByRole('button', { name: 'Show 1 skipped' }).waitFor();
+  assert.equal(await p.locator('.row', { hasText: first! }).count(), 0, 'still skipped after a reload');
+  await p.keyboard.press('x');
+  await p.getByRole('button', { name: 'Show 2 skipped' }).waitFor();
+  await p.keyboard.press('u');
+  await p.getByRole('button', { name: 'Show 1 skipped' }).waitFor();
+  await p.locator('#job-title', { hasText: second! }).waitFor();
+
+  await p.keyboard.press('s');
+  await p.getByRole('button', { name: 'Saved', exact: true }).waitFor();
+  await p.keyboard.press('u');
+  await p.getByRole('button', { name: 'Save', exact: true }).waitFor();
+  await p.route('**/api/applications/*', (r) => r.abort());
+  await p.keyboard.press('s');
+  await p.getByText('That didn’t save.').waitFor();
+  await p.getByRole('button', { name: 'Save', exact: true }).waitFor();
+  await p.getByRole('searchbox').fill('jksxu');
+  assert.match(p.url(), /q=jksxu/, 'the same letters are only letters while typing');
+  assert.deepEqual(s.problems, []);
+});
+test('on a phone, a swipe saves or skips, and the main button is under the thumb', async (t) => {
+  const s = await site(t),
+    p = await sam(s, { width: 390, height: 844 });
+  const swipe = (on: string, by: number) =>
+    p.evaluate(
+      ([to, x]) => {
+        const el = document.querySelector(to as string)!,
+          b = el.getBoundingClientRect(),
+          y = Math.max(b.top, 120) + 20;
+        const fire = (type: string, clientX: number) => {
+          const touch = new Touch({ identifier: 1, target: el, clientX, clientY: y });
+          el.dispatchEvent(
+            new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [touch], changedTouches: [touch] }), // prettier-ignore
+          );
+        };
+        for (const [type, at] of [
+          ['touchstart', 0],
+          ['touchmove', 0.3],
+          ['touchmove', 1],
+          ['touchend', 1],
+        ] as const)
+          // prettier-ignore
+          fire(type, 195 + (x as number) * at);
+      },
+      [on, by],
+    );
+  await p.goto(`${s.url}/jobs`);
+  const first = p.locator('.row').first(),
+    name = (await first.locator('.row-title').textContent())!;
+
+  await swipe('.row .row-title', 130);
+  await first.getByText('Saved.').waitFor();
+  assert.match(p.url(), /\/jobs$/, 'the list stays');
+  await swipe('.row .row-title', 40);
+  await swipe('.row .row-title', -130);
+  await p.getByText(/^Skipped/).waitFor();
+  assert.equal(await p.locator('.row', { hasText: name }).count(), 0);
+  await p.getByRole('button', { name: 'Undo' }).click();
+  await p.locator('.row', { hasText: name }).waitFor();
+
+  await p.locator('.row').first().click();
+  await p.locator('#job-title').waitFor();
+  const box = (await p.getByRole('link', { name: 'Make my resume' }).boundingBox())!;
+  assert.ok(box.y > 700 && box.height >= 44, 'in reach, and big enough');
+  await swipe('#job-title', -130);
+  await p.waitForFunction((was) => document.querySelector('#job-title')?.textContent !== was, name);
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.deepEqual(await accessible(p), []);
+  assert.deepEqual(s.problems, []);
+});
+test('newer jobs never change what is open, and half typed words survive a look at another job', async (t) => {
+  const s = await site(t),
+    p = await sam(s);
+  await p.clock.install();
+  await p.goto(`${s.url}/jobs`);
+  await p.getByRole('button', { name: 'I have this' }).click();
+  await p.getByLabel(/What did you do with Kubernetes/).fill('Ran a small');
+  const open = await p.locator('#job-title').textContent();
+  await takeScan(
+    s.db,
+    LIST,
+    [...Array(61)].map((_, i) =>
+      listing(i + 1, {
+        postedAt: Date.now() - (i === 60 ? 0 : (i + 1) * 3_600_000),
+        ...(i === 0 && { company: 'Maple Robotics', title: 'Robotics Software Co-op', terms: [] }),
+      }),
+    ),
+    new Date(),
+  );
+
+  await p.clock.runFor('05:05');
+  await p.getByText('61 jobs').waitFor();
+  assert.equal(await p.locator('#job-title').textContent(), open);
+  assert.equal(await p.getByLabel(/What did you do with Kubernetes/).inputValue(), 'Ran a small');
+
+  await p.locator('.row').nth(4).click();
+  await p.waitForFunction((was) => document.querySelector('#job-title')?.textContent !== was, open);
+  await p.locator('.row', { hasText: open! }).click();
+  assert.equal(await p.getByLabel(/What did you do with Kubernetes/).inputValue(), 'Ran a small');
   assert.deepEqual(s.problems, []);
 });

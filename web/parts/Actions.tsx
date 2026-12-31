@@ -149,7 +149,7 @@ const FAR = 84;
 /** Swipe right to save, left to skip. The buttons on the job do the same. Up and down still scrolls. */
 export function useSwipe(act: (way: 'save' | 'skip', el: HTMLElement) => void) {
   const at = useRef<{ x: number; y: number; el: HTMLElement; on: boolean } | null>(null),
-    swiped = useRef(0);
+    swiped = useRef(-1000);
   const end = (go: boolean, x = 0) => {
     const d = at.current;
     at.current = null;
