@@ -12,7 +12,7 @@ export const config = {
   writer: env.WORKTERM_WRITER ?? 'claude-sonnet-5-6',
   /** The most AI requests everyone together can make in one day. */
   dailyRequests: Number(env.WORKTERM_DAILY_REQUESTS ?? 200),
-  perPerson: { resume: 10, letter: 10, upload: 5 },
+  perPerson: { resume: 10, letter: 10, upload: 5, starter: 10 },
 };
 /** Employers whose own public job feeds are read directly. Each name was found in a posting, not guessed. */
 const at = (provider: BoardRef['provider'], list: Record<string, string>): BoardRef[] =>

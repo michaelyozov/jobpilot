@@ -127,4 +127,17 @@ DO $$ DECLARE t text; BEGIN FOREACH t IN ARRAY ARRAY['proofs', 'shares'] LOOP
   EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO person', t);
 END LOOP; END $$;
 `,
+  `
+-- What a person said when asked to back up a line of a resume. Kept as notes for the interview. No answer means they skipped it.
+CREATE TABLE notes (
+  id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY, user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, job_id int NOT NULL REFERENCES jobs ON DELETE CASCADE,
+  key text NOT NULL, line text NOT NULL, question text NOT NULL, answer text, at timestamptz NOT NULL, UNIQUE (user_id, job_id, key)
+);
+ALTER TABLE notes ENABLE ROW LEVEL SECURITY;
+CREATE POLICY own ON notes TO person USING (user_id = nullif(current_setting('app.person', true), '')::uuid) WITH CHECK (user_id = nullif(current_setting('app.person', true), '')::uuid);
+GRANT SELECT, INSERT, UPDATE, DELETE ON notes TO person;
+-- Shortening someone's first lines is one more thing the AI does, with its own daily limit.
+ALTER TABLE work DROP CONSTRAINT work_kind_check;
+ALTER TABLE work ADD CONSTRAINT work_kind_check CHECK (kind IN ('upload', 'resume', 'letter', 'starter'));
+`,
 ];

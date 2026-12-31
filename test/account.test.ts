@@ -77,6 +77,8 @@ test('the database itself hides other people, even from a careless query', async
     kept_posts:
       "INSERT INTO kept_posts (user_id, job_id, title, company, description, facts, kept_at) VALUES ($1, 1, '', '', '', '{}', now())",
     events: "INSERT INTO events (user_id, job_id, at, what) VALUES ($1, 1, now(), 'saved')",
+    notes:
+      "INSERT INTO notes (user_id, job_id, key, line, question, answer, at) VALUES ($1, 1, 'k', '', '', 'x', now())",
     work: "INSERT INTO work (user_id, kind, state, started_at) VALUES ($1, 'upload', 'running', now())",
   };
   for (const [table, sql] of Object.entries(put)) {
@@ -100,7 +102,7 @@ test('the database itself hides other people, even from a careless query', async
   const personal = await db.q<{ t: string; on: boolean }>(
     "SELECT c.relname AS t, c.relrowsecurity AS on FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid WHERE a.attname = 'user_id' AND c.relkind = 'r' AND c.relname <> 'sessions'",
   );
-  assert.equal(personal.length, 12);
+  assert.equal(personal.length, 13);
   assert.ok(
     personal.every((p) => p.on),
     'every table with a person in it is locked',
