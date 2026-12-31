@@ -29,7 +29,7 @@ export function Me({ state, profile, settings, answers, act, saved, scan }: { st
   const a = answers.value!, set = (o: Partial<Answers>) => answers.set({ ...a, ...o }, 'Changed your answers');
   if (state.draft) return <div className="page"><Review draft={state.draft} act={act} saved={saved} old={profile} /></div>;
   return <div className="page"><header className="title"><h1>Me</h1></header><div className="me">
-    <section><h2>My resume <Status doc={profile} /></h2><p className="soft">Click any line to change it. The more true detail here, the better your resumes.</p><Resume value={profile.value!} set={profile.set as (p: Profile, l: string) => void} /><Upload done={saved} /></section>
+    <section><h2>My resume <Status doc={profile} /></h2><p className="soft">Click any line to change it. The more true detail here, the better your resumes. A few minutes after you stop, your jobs are rated again, the best ones first.</p><Resume value={profile.value!} set={profile.set as (p: Profile, l: string) => void} /><Upload done={saved} /></section>
     <div className="column">
       <section><h2>What I’m looking for <Status doc={settings} /></h2><When doc={settings} /><Where doc={settings} /><HowLong doc={settings} />
         <More doc={settings} autostart={state.autostart} setAutostart={(on) => { send('PUT', '/autostart', { on }).then(saved, (e) => act.say((e as Error).message, true)); }} /><p><button disabled={state.scanning} onClick={() => void scan()}>{state.scanning ? 'Looking for jobs…' : 'Look for jobs with these'}</button></p><Credit /></section>

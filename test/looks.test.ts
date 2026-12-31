@@ -19,7 +19,7 @@ async function clean(page: Page, where: string): Promise<void> {
 
 for (const colorScheme of ['light', 'dark'] as const) test(`every screen passes the accessibility checks in ${colorScheme}`, async (t) => {
   const { page, app } = await start(t, { context: { colorScheme, reducedMotion: 'reduce' }, seed }), go = (n: string) => page.getByRole('button', { name: new RegExp(`^${n}`) }).first().click();
-  await page.getByText('Why it fits').waitFor(); await clean(page, 'Jobs');
+  await page.getByText('Why it fits').waitFor(); await clean(page, 'Jobs'); await page.getByRole('button', { name: 'Filter' }).click(); await clean(page, 'filters'); await page.getByRole('button', { name: 'Filter' }).click(); await page.getByLabel('Search jobs').fill('java'); await page.locator('.post mark').first().waitFor(); await clean(page, 'search'); await page.getByLabel('Search jobs').fill(''); await page.locator('.open').click({ position: { x: 5, y: 5 } });
   await page.getByRole('button', { name: 'More', exact: true }).click(); await clean(page, 'More menu'); await page.keyboard.press('Escape');
   await page.keyboard.press('s'); await page.locator('.toast').waitFor(); await clean(page, 'message'); await page.keyboard.press('u');
   await page.locator('.scroll').evaluate((e) => e.scrollTo(0, 9999)); await page.locator('.row', { hasText: 'Software Intern 20' }).click(); await clean(page, 'needs a description');
@@ -28,7 +28,7 @@ for (const colorScheme of ['light', 'dark'] as const) test(`every screen passes 
   app.store.enqueue('tailor', 'tailor', 1, true); await until(() => !!app.record(1).resume && app.store.job(1)!.status === 'tailored', 'the resume is made'); await page.locator('.row', { hasText: 'Software Intern 1' }).first().click();
   await page.getByRole('button', { name: /Check my resume/ }).click(); await page.locator('mark').first().waitFor(); await clean(page, 'resume check');
   await page.getByRole('button', { name: /all true/ }).click(); await page.getByRole('button', { name: /Open application/ }).click(); await page.getByText('Left for you').waitFor(); await clean(page, 'form');
-  await go('Applied'); await page.locator('.app').first().waitFor(); await clean(page, 'board'); await page.locator('.app').first().click(); await page.getByLabel('Notes').waitFor(); await clean(page, 'application'); await page.keyboard.press('Escape');
+  await go('Applied'); await page.locator('.app').first().waitFor(); await clean(page, 'board'); await page.getByRole('button', { name: 'List', exact: true }).click(); await page.locator('.sent').waitFor(); await clean(page, 'list of applications'); await page.getByRole('button', { name: 'Board', exact: true }).click(); await page.locator('.app').first().click(); await page.getByLabel('Notes').waitFor(); await clean(page, 'application'); await page.keyboard.press('Escape');
   await go('Me'); await page.getByText('More choices').click(); await page.getByText('Connect Gmail').click(); await clean(page, 'Me'); await page.getByRole('button', { name: /Built a flashcard/ }).click(); await clean(page, 'editing');
 });
 

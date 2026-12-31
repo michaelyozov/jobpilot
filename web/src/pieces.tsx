@@ -19,6 +19,7 @@ export function Match({ job, words = true }: { job: { score: number | null; esti
   return <span className={`match ${job.score === null ? 'guess' : level(job.score)}`} title={job.score === null && n !== null ? 'Only the title was read so far' : undefined}>
     <svg viewBox="0 0 16 12" aria-hidden="true">{[0, 1, 2].map((i) => <rect key={i} x={i * 6 + 0.5} y={8.5 - i * 4} width="3" height={3 + i * 4} className={i < bars ? 'on' : ''} />)}</svg><span className={words ? '' : 'hidden'}>{text}</span></span>;
 }
+export const WORK = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'On site' } as const;
 export const day = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 /** Job lists give a bare date, stored as midnight in London. Shown as is, it would be a day early in Canada. */
 export const posted = (t: number) => t % 86_400_000 ? day(t) : new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });

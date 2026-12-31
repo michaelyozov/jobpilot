@@ -1,9 +1,9 @@
 import type { Store } from './db.ts';
 import type { Listing } from './types.ts';
 import { randomUUID } from 'node:crypto';
+import { STAGES, type Stage } from './stages.ts';
 
-export const STAGES = ['applied', 'assessment', 'interview', 'offer', 'rejected', 'withdrawn'] as const;
-export type Stage = typeof STAGES[number];
+export { STAGES, type Stage };
 export const isStage = (v: unknown): v is Stage => STAGES.includes(v as Stage);
 export const FOLLOW_UP_DAYS = 10;
 const DAY = 86_400_000;

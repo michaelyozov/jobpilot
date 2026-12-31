@@ -4,7 +4,8 @@ import './style.css';
 import { get, Offline, send, type JobRow, type State } from './api.ts';
 import { Applied } from './Applied.tsx';
 import { Jobs, type JobsUi } from './Jobs.tsx';
-import { viewOf } from './list.ts';
+import { readLook, viewOf } from './list.ts';
+import { recall } from './remember.ts';
 import { Me } from './Me.tsx';
 import { Bar, Special } from './pieces.tsx';
 import { useDoc, type Undoable } from './saving.ts';
@@ -15,7 +16,7 @@ const PLACES: { id: Place; name: string; icon: string }[] = [
   { id: 'jobs', name: 'Jobs', icon: 'M3 7h14v10H3zM7 7V4h6v3M3 11h14' }, { id: 'applied', name: 'Applied', icon: 'M2.500 10 17.500 3 13 17l-3-6z' },
   { id: 'me', name: 'Me', icon: 'M10 3a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7M3.500 17.500c.6-4 3-5.500 6.500-5.500s5.900 1.500 6.500 5.500' }];
 const KEYS = [['↑ ↓', 'Move through jobs'], ['↵', 'Do the yellow button'], ['S', 'Skip'], ['K', 'Keep for later'], ['U', 'Undo'], ['/', 'Search'], ['?', 'Show these keys']];
-const WORK: Record<string, [string, string]> = { estimate: ['list to look over', 'lists to look over'], describe: ['job page to read', 'job pages to read'], score: ['job to rate', 'jobs to rate'], tailor: ['resume to make', 'resumes to make'] };
+const WORK: Record<string, [string, string]> = { estimate: ['list to look over', 'lists to look over'], describe: ['job page to read', 'job pages to read'], score: ['job to rate', 'jobs to rate'], rerate: ['job to rate again', 'jobs to rate again'], tailor: ['resume to make', 'resumes to make'] };
 const ago = (t: number) => { const m = Math.round((Date.now() - t) / 60_000); return m < 2 ? 'just now' : m < 60 ? `${m} minutes ago` : m < 120 ? 'an hour ago' : m < 1440 ? `${Math.round(m / 60)} hours ago` : new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
 
 export interface Actions {
@@ -27,7 +28,7 @@ export interface Actions {
 function App() {
   const [state, setState] = useState<State>(), [jobs, setJobs] = useState<JobRow[]>([]), [due, setDue] = useState(0), [place, setPlace] = useState<Place>('jobs');
   const [offline, setOffline] = useState(''), [toast, setToast] = useState<{ text: string; undo: boolean; bad?: boolean } | null>(null), [keys, setKeys] = useState(false), [seenProblem, setSeenProblem] = useState(0);
-  const ui = useRef<JobsUi>({ view: 'new', find: '', id: undefined, top: 0 });
+  const ui = useRef<JobsUi>({ view: 'new', find: '', id: undefined, top: 0, look: readLook(recall('jobs')) });
   // Answers that were asked for before the latest change are out of date and are thrown away.
   const changes = useRef(0), busy = useRef(0), version = useRef(-1), undos = useRef<Undoable[]>([]), queue = useRef(Promise.resolve()), timer = useRef(0), known = useRef(new Map<number, JobRow>());
 

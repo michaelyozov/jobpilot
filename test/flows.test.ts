@@ -174,3 +174,39 @@ test('an answer that left before a card was moved never puts the card back', asy
   assert.equal(await page.getByRole('region', { name: 'Test' }).locator('.app').count(), 1, 'the card stays where he put it');
   await page.keyboard.press('ArrowRight'); await until(() => app.tracker.applications()[0]!.stage === 'interview', 'it still has the focus');
 });
+
+const rows = (p: Page) => p.locator('.row b').allInnerTexts();
+test('sorting and filters change the list at once and are remembered after a restart', async (t) => {
+  const DAY = 86_400_000, { page } = await start(t, { seed: ({ app, rated }) => { rated(1, 90, { postedAt: Date.now() - 9 * DAY, lengths: [4] }); rated(2, 60, { postedAt: Date.now() - DAY, locations: ['Ottawa, ON (Hybrid)'], lengths: [16] }); rated(3, 30, { postedAt: Date.now() - 3 * DAY, locations: ['Ottawa, ON'] }); app.store.db.prepare('UPDATE jobs SET closes_at=? WHERE id=3').run(Date.now() + DAY); } });
+  await page.locator('.row').first().waitFor();
+
+  await page.getByLabel('Sort by').selectOption('Newest'); assert.deepEqual(await rows(page), ['Software Intern 2', 'Software Intern 3', 'Software Intern 1']); assert.equal(await title(page), 'Software Intern 2', 'the first one opens');
+  await page.getByLabel('Sort by').selectOption('Closing soon'); assert.equal((await rows(page))[0], 'Software Intern 3');
+  await page.getByRole('button', { name: 'Filter' }).click(); await page.getByLabel('Place', { exact: true }).selectOption('Ottawa'); assert.deepEqual((await rows(page)).sort(), ['Software Intern 2', 'Software Intern 3']); await page.getByText('2 of 3').waitFor();
+  await page.getByLabel('Work type').selectOption('hybrid'); assert.deepEqual(await rows(page), ['Software Intern 2']);
+
+  await page.reload(); await page.locator('.row').first().waitFor();
+  assert.deepEqual(await rows(page), ['Software Intern 2']); assert.equal(await page.getByLabel('Sort by').inputValue(), 'closing');
+  await page.keyboard.press('s'); await page.getByText('No jobs fit those filters').waitFor(); await page.keyboard.press('u'); await until(async () => (await rows(page)).length === 1, 'undo brings it back');
+  await page.getByRole('button', { name: 'Clear', exact: true }).click(); assert.equal((await rows(page)).length, 3); assert.equal(await page.getByLabel('Sort by').inputValue(), 'closing', 'clearing the filters keeps the order');
+});
+
+test('a skill that is only in the description finds the job, and the word is marked', async (t) => {
+  const { page, app, unread } = await start(t, { seed: ({ app, rated }) => { rated(1, 90); rated(2, 80); app.store.setDescription(2, 'About the team\nWe build tools that thousands of students across the country use every single day.\n\nWhat you bring\n- Python and SQL\n- Curiosity'); } });
+  await page.locator('.row').first().waitFor(); await page.getByLabel('Search jobs').fill('python'); await until(async () => (await rows(page)).join() === 'Software Intern 2', 'it is found');
+  assert.deepEqual(await page.locator('.post h3').allInnerTexts(), ['About the team', 'What you bring']); assert.deepEqual(await page.locator('.post li').allInnerTexts(), ['Python and SQL', 'Curiosity']); assert.deepEqual(await page.locator('.post mark').allInnerTexts(), ['Python']);
+  const n = unread(3); app.store.setDescription(n, 'Python again'); await until(async () => (await rows(page)).length === 2, 'a description that arrives while searching is found too');
+  await page.getByLabel('Search jobs').fill('cobol'); await page.getByText('Nothing matches that').waitFor();
+});
+
+test('applications: counts per week, and a list that sorts, filters and is remembered', async (t) => {
+  const DAY = 86_400_000, { page } = await start(t, { seed: ({ app, rated }) => { for (const [n, ago, stage] of [[1, 0, 'applied'], [2, 7, 'interview'], [3, 40, 'applied']] as const) { const id = rated(n); app.tracker.apply(id); if (stage !== 'applied') app.tracker.setStage(id, stage); app.store.db.prepare('UPDATE applications SET applied_at=? WHERE job_id=?').run(Date.now() - ago * DAY, id); } } });
+  const names = () => page.locator('.sent b').allInnerTexts(); await page.getByRole('button', { name: /^Applied/ }).click();
+  await page.locator('.weeks').waitFor(); const n = (await page.locator('.weeks dd').allInnerTexts()).map(Number); assert.deepEqual([n[0], n[1], n.at(-1)], [1, 1, 3]);
+
+  await page.getByRole('button', { name: 'List', exact: true }).click(); await page.getByLabel('Sort by').selectOption('Oldest first'); assert.deepEqual(await names(), ['Company 3', 'Company 2', 'Company 1']);
+  await page.getByLabel('Applied', { exact: true }).selectOption('Last 30 days'); assert.deepEqual(await names(), ['Company 2', 'Company 1']); await page.getByLabel('Stage').selectOption('Interview'); assert.deepEqual(await names(), ['Company 2']);
+
+  await page.reload(); await page.getByRole('button', { name: /^Applied/ }).click(); await page.locator('.sent').waitFor(); assert.deepEqual(await names(), ['Company 2']);
+  await page.getByRole('button', { name: /Company 2/ }).click(); await page.getByLabel('Notes').waitFor(); await page.keyboard.press('Escape'); await page.getByRole('button', { name: 'Clear', exact: true }).click(); assert.equal((await names()).length, 3);
+});
