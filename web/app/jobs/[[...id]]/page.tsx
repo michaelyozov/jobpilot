@@ -49,5 +49,15 @@ export default async function Page({ params, searchParams }: Props) {
   const want = id?.[0] ?? (list.jobs[0] ? String(list.jobs[0].id) : null),
     job = want ? await load(want) : null;
   if (id && !job) notFound();
-  return <Jobs first={list} firstJob={job && !('problem' in job) ? job : null} me={me} />;
+  // What they said about themselves and their resume sit next to the post, so both come with the page.
+  const [setup, profile] = me
+    ? await Promise.all([
+        take(api.setup.$get()).then(
+          (r) => r.setup,
+          () => null,
+        ),
+        me.hasProfile ? take(api.profile.$get()).catch(() => null) : null,
+      ])
+    : [null, null];
+  return <Jobs first={list} firstJob={job && !('problem' in job) ? job : null} me={me} about={{ setup, profile }} />;
 }

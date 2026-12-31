@@ -1,114 +1,125 @@
 'use client';
-import { keepPreviousData, useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ArrowLeft, ChevronDown, X } from 'lucide-react';
+import { ArrowLeft, Bookmark } from 'lucide-react';
+import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { api, take, type Job, type JobCard, type JobList, type Me } from '../lib/api.ts';
-import { ago, age, day, daysTo, place } from '../lib/words.ts';
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { api, take, type Job, type JobCard, type JobList, type Me, type SavedProfile, type Setup } from '../lib/api.ts';
 import { PAGE } from '../lib/brand.ts';
+import { STAGE } from '../lib/tracking.ts';
+import { day, daysTo } from '../lib/words.ts';
+import { Actions, AlsoDo, useKeep, useSwipe, type Doing } from './Actions.tsx';
 import { Bar, useMe } from './Bar.tsx';
-import { Actions } from './Actions.tsx';
-import { JobView } from './JobView.tsx';
-import { Match } from './Match.tsx';
-import { VerdictLine } from './Verdict.tsx';
-import { Logo, tint } from './Logo.tsx';
+import { Filters, KEYS, type Query } from './Filters.tsx';
+import { JobView, JobWait } from './JobView.tsx';
+import { leave, Logo, tint } from './Logo.tsx';
+import { slug } from './Match.tsx';
+import { useSay } from './Providers.tsx';
+import { Headline, questionFor, short } from './Verdict.tsx';
 
-const AREAS = [
-  'GTA',
-  'Ontario',
-  'Quebec',
-  'British Columbia',
-  'Alberta',
-  'Manitoba',
-  'Saskatchewan',
-  'Atlantic Canada',
-  'Waterloo Region',
-  'Greater Vancouver',
-  'Ottawa',
-  'Montreal',
-  'Remote',
-];
-const PICKS = [
-  [
-    'sort',
-    'Newest first',
-    [
-      ['closing', 'Closing soon'],
-      ['match', 'Best match'],
-    ],
-  ],
-  ['place', 'Anywhere in Canada', AREAS.map((a) => [a, a])],
-  [
-    'term',
-    'Any term',
-    [
-      ['Winter 2027', 'Winter 2027'],
-      ['Summer 2027', 'Summer 2027'],
-      ['Fall 2027', 'Fall 2027'],
-    ],
-  ],
-  [
-    'months',
-    'Any length',
-    [
-      ['4', '4 months'],
-      ['8', '8 months'],
-      ['12', '12 months'],
-      ['16', '16 months'],
-    ],
-  ],
-  [
-    'work',
-    'Any work type',
-    [
-      ['In person', 'In person'],
-      ['Hybrid', 'Hybrid'],
-      ['Remote', 'Remote'],
-    ],
-  ],
-  ['pay', 'Any pay', [['yes', 'Pay is stated']]],
-  ['take', 'Any job', [['yes', 'Only jobs I can take']]],
-] as const;
-type Filters = Partial<Record<'q' | 'sort' | 'place' | 'term' | 'months' | 'work' | 'pay' | 'take', string>>;
-const KEYS = ['q', 'sort', 'place', 'term', 'months', 'work', 'pay', 'take'] as const;
-const read = (s: URLSearchParams): Filters =>
-  Object.fromEntries(KEYS.flatMap((k) => (s.get(k) ? [[k, s.get(k)!]] : [])));
-const ask = (f: Filters, from: number) =>
+const read = (s: URLSearchParams): Query => Object.fromEntries(KEYS.flatMap((k) => (s.get(k) ? [[k, s.get(k)!]] : [])));
+const ask = (f: Query, from: number) =>
   take(api.jobs.$get({ query: { ...f, from: String(from), count: String(PAGE) } as never }));
+const getJob = (id: number) => ({
+  queryKey: ['job', id],
+  queryFn: () => take(api.jobs[':id'].$get({ param: { id: String(id) } })),
+});
+const SKIPPED = 'workterm-skipped';
+const noted = (): number[] => {
+  try {
+    const all: unknown = JSON.parse(localStorage.getItem(SKIPPED) ?? '[]');
+    return Array.isArray(all) ? all.filter((x): x is number => typeof x === 'number') : [];
+  } catch {
+    return [];
+  }
+};
+const note = (ids: number[]) => {
+  try {
+    localStorage.setItem(SKIPPED, JSON.stringify(ids.slice(-2000)));
+  } catch {
+    // Private windows may refuse. The skip still counts until the page closes.
+  }
+};
+const city = (j: JobCard) =>
+  !j.locations.length
+    ? ''
+    : j.locations[0]!.split(',')[0]! + (j.locations.length > 1 ? ` and ${j.locations.length - 1} more` : '');
 
-function RowEnd({ j }: { j: JobCard }) {
-  const left = j.deadline ? daysTo(j.deadline) : null;
+function Row({ j, byMatch }: { j: JobCard; byMatch: boolean }) {
+  const left = j.deadline ? daysTo(j.deadline) : null,
+    going = j.stage && j.stage !== 'saved',
+    v = going ? ([STAGE[j.stage!], 'can'] as const) : short(j);
   return (
-    <span className="row-end" suppressHydrationWarning>
-      {left !== null && left >= 0 ? (
-        <span className={left < 8 ? 'alert' : ''}>
-          {left === 0 ? 'Closes today' : left === 1 ? 'Closes tomorrow' : `Closes ${day(j.deadline!)}`}
+    <span className="row-in">
+      <Logo src={j.logo} name={j.company} />
+      <span className="row-main">
+        <span className="row-title">{j.title}</span>
+        {left !== null && left >= 0 && (
+          <span className={left < 8 ? 'row-day num alert' : 'row-day num'} suppressHydrationWarning>
+            <span className="sr">Closes </span>
+            {left === 0 ? 'Today' : left === 1 ? 'Tomorrow' : day(j.deadline!)}
+          </span>
+        )}
+        <span className="row-sub">
+          {j.company}
+          {city(j) && ` · ${city(j)}`}
+          {j.unsure.length > 0 && <i> · {j.unsure.join(' and ')} not stated</i>}
         </span>
-      ) : (
-        <span>{age(j.postedAt)}</span>
-      )}
-      <span className={j.stage && j.stage !== 'saved' ? '' : 'fit'}>
-        {j.stage && j.stage !== 'saved'
-          ? 'Applied'
-          : j.match
-            ? `${j.match.met} of ${j.match.of}`
-            : j.stage === 'saved'
-              ? 'Saved'
-              : ''}
+        <span className={`row-says ${v?.[1] ?? ''}`}>
+          {j.stage === 'saved' && (
+            <>
+              <Bookmark size={12} aria-hidden />
+              <span className="sr">Saved. </span>
+            </>
+          )}
+          {byMatch && j.match && !going ? `${j.match.met} of ${j.match.of}` : (v?.[0] ?? '')}
+        </span>
       </span>
     </span>
   );
 }
-export function Jobs({ first, firstJob, me: firstMe }: { first: JobList; firstJob: Job | null; me: Me }) {
+/** Fill the shared answers the server already has, so nothing pops in later. */
+function seed(client: QueryClient, about: About) {
+  if (about.setup && !client.getQueryData(['setup'])) client.setQueryData(['setup'], { setup: about.setup });
+  if (about.profile && !client.getQueryData(['profile'])) client.setQueryData(['profile'], about.profile);
+}
+export interface About {
+  setup: Setup | null;
+  profile: SavedProfile | null;
+}
+export function Jobs({
+  first,
+  firstJob,
+  me: firstMe,
+  about,
+}: {
+  first: JobList;
+  firstJob: Job | null;
+  me: Me;
+  about: About;
+}) {
+  const client = useQueryClient();
+  useState(() => seed(client, about));
   const params = useSearchParams(),
     path = usePathname(),
     chosen = Number(path.split('/')[2]) || null,
-    { data: me } = useMe(firstMe);
-  const [filters, setFilters] = useState<Filters>(() => read(new URLSearchParams(params))),
-    later = useDeferredValue(filters),
-    start = useRef(JSON.stringify(filters)),
-    [born] = useState(() => Date.now());
+    { data: me = null } = useMe(firstMe),
+    say = useSay(),
+    keep = useKeep();
+  const [query, setQuery] = useState<Query>(() => read(new URLSearchParams(params))),
+    later = useDeferredValue(query),
+    start = useRef(JSON.stringify(query)),
+    [born] = useState(() => Date.now()),
+    [skipped, setSkipped] = useState<number[]>([]),
+    [showSkipped, setShowSkipped] = useState(false);
   const list = useInfiniteQuery({
     queryKey: ['jobs', later],
     queryFn: ({ pageParam }) => ask(later, pageParam),
@@ -126,153 +137,309 @@ export function Jobs({ first, firstJob, me: firstMe }: { first: JobList; firstJo
   });
   // A job that moved between two pages while the list was loading shows only once.
   const seen = new Set<number>(),
-    rows = (list.data?.pages ?? []).flatMap((p) => p.jobs).filter((j) => !seen.has(j.id) && seen.add(j.id)),
-    total = list.data?.pages[0]?.total ?? 0,
-    id = chosen ?? rows[0]?.id ?? null;
+    all = (list.data?.pages ?? []).flatMap((p) => p.jobs).filter((j) => !seen.has(j.id) && seen.add(j.id)),
+    hidden = new Set(showSkipped ? [] : skipped),
+    rows = all.filter((j) => !hidden.has(j.id)),
+    gone = all.filter((j) => skipped.includes(j.id)).length,
+    total = list.data?.pages[0]?.total ?? 0;
+  // Before anything is picked the first job is open. It stays open when a newer one arrives above it.
+  const held = useRef<{ of: string; id: number | null }>({ of: '', id: null }),
+    of = JSON.stringify(later);
+  if (held.current.of !== of || held.current.id === null || (!chosen && hidden.has(held.current.id)))
+    held.current = { of, id: rows[0]?.id ?? null };
+  const id = chosen ?? held.current.id,
+    card = all.find((j) => j.id === id);
   const job = useQuery({
-    queryKey: ['job', id],
-    queryFn: () => take(api.jobs[':id'].$get({ param: { id: String(id) } })),
-    enabled: id !== null,
-    placeholderData: (old) => old,
-    ...(firstJob?.id === id && { initialData: firstJob, initialDataUpdatedAt: born }),
-  });
+      ...getJob(id ?? 0),
+      enabled: id !== null,
+      ...(firstJob?.id === id && { initialData: firstJob, initialDataUpdatedAt: born }),
+    }),
+    full = job.data ?? null;
+  const setup = useQuery({ queryKey: ['setup'], queryFn: () => take(api.setup.$get()), enabled: !!me }).data?.setup;
 
-  const go = (f: Filters, to: number | null, push = false) => {
+  const go = useCallback((f: Query, to: number | null, push = false) => {
     const q = new URLSearchParams(f as Record<string, string>).toString();
     history[push ? 'pushState' : 'replaceState'](null, '', `/jobs${to ? `/${to}` : ''}${q ? `?${q}` : ''}`);
-  };
-  const change = (k: keyof Filters, v: string) => {
-    const f = { ...filters };
-    if (v) f[k] = v;
-    else delete f[k];
-    setFilters(f);
+  }, []);
+  const box = useRef<HTMLDivElement>(null),
+    root = useRef<HTMLDivElement>(null),
+    pane = useRef<HTMLElement>(null);
+  const change = (f: Query) => {
+    setQuery(f);
     go(f, null);
     box.current?.scrollTo(0, 0);
   };
+  useLayoutEffect(() => setSkipped(noted()), []);
   useEffect(() => {
-    const back = () => setFilters(read(new URLSearchParams(location.search)));
+    const back = () => setQuery(read(new URLSearchParams(location.search)));
     addEventListener('popstate', back);
     return () => removeEventListener('popstate', back);
   }, []);
-
   // Anything picked or typed before the page was ready is already on screen, but nobody was listening yet.
   useLayoutEffect(() => {
-    const f = { ...filters };
+    const f = { ...query };
     let early = false;
     for (const e of document.querySelectorAll<HTMLSelectElement | HTMLInputElement>('.filters select, .search input')) {
-      const k = e.name as keyof Filters;
-      if (!KEYS.includes(k) || e.value === (filters[k] ?? '')) continue;
+      const k = e.name as keyof Query;
+      if (!KEYS.includes(k) || e.value === (query[k] ?? '')) continue;
       early = true;
       if (e.value) f[k] = e.value;
       else delete f[k];
     }
     if (early) {
-      setFilters(f);
+      setQuery(f);
       go(f, null);
     }
   }, []);
-  const box = useRef<HTMLDivElement>(null),
-    pane = useRef<HTMLDivElement>(null),
-    [height, setHeight] = useState(57);
-  useLayoutEffect(() => {
-    const h = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--row'));
-    if (h) setHeight(h);
-  }, []);
+
   const view = useVirtualizer({
       count: rows.length,
       getScrollElement: () => box.current,
-      estimateSize: () => height,
+      // Titles over about 30 letters take two lines. The real height is measured once a row is on screen.
+      estimateSize: (i) => (rows[i]!.title.length > (rows[i]!.deadline ? 25 : 32) ? 78 : 58),
+      getItemKey: (i) => rows[i]!.id,
       overscan: 8,
       initialRect: { width: 400, height: 760 },
     }),
     items = view.getVirtualItems(),
     last = items.at(-1)?.index ?? 0;
-  useEffect(() => view.measure(), [height, view]);
   useEffect(() => {
     if (last >= rows.length - 10 && list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
   }, [last, rows.length, list]);
+  // Newer jobs come in at the top. If someone is reading further down, what they see stays where it is.
+  const top = useRef<{ of: string; id: number; gap: number } | null>(null);
+  useLayoutEffect(() => {
+    const was = top.current,
+      el = box.current;
+    if (!was || was.of !== of || !el || was.gap < 0) return;
+    const i = rows.findIndex((r) => r.id === was.id),
+      at = i < 0 ? null : view.getOffsetForIndex(i, 'start')?.[0];
+    if (at != null && Math.abs(at + was.gap - el.scrollTop) > 2) el.scrollTop = at + was.gap;
+  }, [list.dataUpdatedAt]);
   useEffect(() => {
-    pane.current?.scrollTo(0, 0);
-  }, [id]);
-  const move = (by: number) => {
-    const at = rows.findIndex((r) => r.id === id),
-      next = rows[Math.min(rows.length - 1, Math.max(0, at + by))];
-    if (!next) return;
-    go(filters, next.id);
-    view.scrollToIndex(rows.indexOf(next));
-    requestAnimationFrame(() =>
-      box.current?.querySelector<HTMLElement>(`[data-id="${next.id}"]`)?.focus({ preventScroll: true }),
-    );
-  };
-  const narrowed = KEYS.some((k) => k !== 'sort' && filters[k]);
+    const y = box.current?.scrollTop ?? 0,
+      v = items.find((x) => x.end > y);
+    top.current = v && y > 0 ? { of, id: rows[v.index]!.id, gap: y - v.start } : null;
+  });
 
+  // The menu and filters scroll away, the headline stays, and the list always reaches the bottom of the window.
+  useEffect(() => {
+    const measure = () => {
+      const el = root.current;
+      if (!el) return;
+      const strip = el.querySelector<HTMLElement>('.strip')!,
+        above = [...el.children].slice(0, [...el.children].indexOf(strip)).reduce((n, c) => n + (c as HTMLElement).offsetHeight, 0); // prettier-ignore
+      el.style.setProperty('--above', `${above}px`);
+      el.style.setProperty('--away', `${Math.min(above, Math.max(0, scrollY))}px`);
+      el.style.setProperty('--strip', `${strip.offsetHeight}px`);
+    };
+    measure();
+    const size = new ResizeObserver(measure);
+    for (const c of root.current!.children) size.observe(c);
+    addEventListener('scroll', measure, { passive: true });
+    addEventListener('resize', measure);
+    return () => {
+      size.disconnect();
+      removeEventListener('scroll', measure);
+      removeEventListener('resize', measure);
+    };
+  }, []);
+  const before = useRef(id);
+  useLayoutEffect(() => {
+    if (before.current === id) return;
+    before.current = id;
+    // Back to the top of the new page, without bringing the menu back down.
+    const above = parseFloat(root.current?.style.getPropertyValue('--above') ?? '') || 0;
+    scrollTo(0, Math.min(scrollY, above));
+  }, [id]);
+
+  // The next two are asked for early, so J and K never wait.
+  const at = rows.findIndex((r) => r.id === id);
+  useEffect(() => {
+    if (!full) return;
+    for (const r of [rows[at + 1], rows[at + 2], rows[at - 1]])
+      if (r) void client.prefetchQuery({ ...getJob(r.id), staleTime: 60_000 });
+  }, [full?.id, at]);
+
+  const [lit, setLit] = useState<{ job: number | null; end: string } | null>(null),
+    undos = useRef<(() => void)[]>([]);
+  const goTo = (end: string) => {
+    setLit({ job: id, end });
+    const words = pane.current?.querySelector<HTMLElement>(`[data-end="${CSS.escape(end)}"]`);
+    if (!words) return;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    words.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+    const to = pane.current?.querySelector<HTMLElement>(`[data-end="${CSS.escape(`note ${end}`)}"]`);
+    (
+      to?.closest('.ask-me')?.querySelector<HTMLElement>('button, input') ??
+      (words.closest('button') as HTMLElement | null) ??
+      (words.matches('[role="button"]') ? words : null)
+    )?.focus({ preventScroll: true });
+  };
+  const undoable = (words: string, undo: () => void) => {
+    const once = () => {
+      undos.current = undos.current.filter((u) => u !== once);
+      undo();
+    };
+    undos.current = [...undos.current.slice(-19), once];
+    say(words, once);
+  };
+  const open = (to: JobCard, push = false) => {
+    leave(to.id, box.current?.querySelector(`[data-id="${to.id}"] .logo`));
+    go(query, to.id, push);
+  };
+  const move = (by: number, focus: boolean) => {
+    const next = rows[at < 0 ? 0 : Math.min(rows.length - 1, Math.max(0, at + by))];
+    if (!next || next.id === id) return;
+    open(next);
+    view.scrollToIndex(rows.indexOf(next));
+    if (focus)
+      requestAnimationFrame(() =>
+        box.current?.querySelector<HTMLElement>(`[data-id="${next.id}"]`)?.focus({ preventScroll: true }),
+      );
+  };
+  const skip = (j: JobCard, stay = false) => {
+    const now = noted(),
+      set = (ids: number[]) => {
+        note(ids);
+        setSkipped(ids);
+      };
+    if (now.includes(j.id)) {
+      set(now.filter((x) => x !== j.id));
+      return undoable(`${j.company} is back`, () => set([...noted(), j.id]));
+    }
+    const i = rows.findIndex((r) => r.id === j.id),
+      next = rows[i + 1] ?? rows[i - 1],
+      from = chosen;
+    set([...now, j.id]);
+    if (!stay && next) open(next);
+    else if (!stay) go(query, null);
+    undoable(`Skipped ${j.company}`, () => {
+      set(noted().filter((x) => x !== j.id));
+      if (!stay) go(query, from ?? j.id);
+    });
+  };
+  /** Saving pops once, on the button that was pressed. */
+  const pop = () =>
+    requestAnimationFrame(() => {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      root.current
+        ?.querySelector('.act .saved svg')
+        ?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.5)' }, { transform: 'scale(1)' }], 180);
+    });
+  const save = (j: JobCard) => {
+    if (!me) return say('Sign in to save jobs');
+    if (j.stage && j.stage !== 'saved') return say(`You already marked this one as ${STAGE[j.stage].toLowerCase()}`);
+    const was = j.stage,
+      to = was ? null : 'saved';
+    keep(j, to);
+    if (to) pop();
+    undoable(to ? 'Saved to Applications' : 'Taken off your list', () => keep({ id: j.id, stage: to }, was));
+  };
+  const apply = (j: JobCard) => {
+    const was = j.stage;
+    keep(j, 'applied');
+    undoable('Marked as applied today', () => keep({ id: j.id, stage: 'applied' }, was));
+  };
+  const now: JobCard | null = full ?? card ?? null;
+  const question = !full?.closed && full?.verdict?.answer === 'check' && setup ? full.verdict.reasons.find((r) => questionFor(r, setup)) : null; // prettier-ignore
+  const doing: Doing = {
+    save: () => now && save(now),
+    skip: () => now && skip(now),
+    apply: () => now && apply(now),
+    answer: question ? () => goTo(slug(question)) : null,
+  };
+  const press = useRef((_: KeyboardEvent) => {});
+  press.current = (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+    if ((e.target as Element).closest?.('input, textarea, select, [contenteditable], dialog, [role="menu"]')) return;
+    const act = {
+      j: () => move(1, !!box.current?.contains(document.activeElement)),
+      k: () => move(-1, !!box.current?.contains(document.activeElement)),
+      s: doing.save,
+      x: doing.skip,
+      u: () => (undos.current.length ? undos.current.at(-1)!() : say('Nothing to undo')),
+    }[e.key.toLowerCase()];
+    if (!act || (e.repeat && !/[jk]/i.test(e.key))) return;
+    e.preventDefault();
+    act();
+  };
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => press.current(e);
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, []);
+  const rowSwipe = useSwipe((way, el) => {
+      const j = rows.find((r) => String(r.id) === el.closest<HTMLElement>('[data-id]')?.dataset.id);
+      if (j) (way === 'save' ? save : (x: JobCard) => skip(x, true))(j);
+    }),
+    pageSwipe = useSwipe((way) => doing[way]());
+
+  const none = !rows.length && !list.isPending && !list.isError,
+    empty = none && !gone;
   return (
-    <>
-      <Bar me={firstMe} search={{ value: filters.q ?? '', set: (v) => change('q', v) }} />
-      <div className="filters" role="group" aria-label="Sort and filter">
-        {PICKS.filter(([k]) => k !== 'take' || me?.hasProfile || me?.hasSetup).map(([k, name, options]) => (
-          <label key={k} className={filters[k] ? 'pick set' : 'pick'}>
-            <span className="sr">{k === 'sort' ? 'Sort' : name}</span>
-            <select name={k} autoComplete="off" value={filters[k] ?? ''} onChange={(e) => change(k, e.target.value)}>
-              <option value="">{name}</option>
-              {options
-                .filter(([v]) => v !== 'match' || me?.hasProfile)
-                .map(([v, t]) => (
-                  <option key={v} value={v}>
-                    {t}
-                  </option>
-                ))}
-            </select>
-            <ChevronDown size={14} aria-hidden />
-          </label>
-        ))}
-        {narrowed && (
-          <button
-            className="button plain slim"
-            onClick={() => {
-              const f = filters.sort ? { sort: filters.sort } : {};
-              setFilters(f);
-              go(f, null);
-            }}
-          >
-            Clear <X size={14} aria-hidden />
-          </button>
+    <div className={chosen ? 'jobs reading' : 'jobs'} ref={root}>
+      <Bar me={firstMe} search={{ value: query.q ?? '', set: (q) => change(q ? { ...query, q } : without(query)) }} />
+      <Filters query={query} set={change} me={me} />
+      <div className="strip">
+        <button className="link back" onClick={() => go(query, null)}>
+          <ArrowLeft size={16} aria-hidden /> All jobs
+        </button>
+        {now && !empty && (
+          <>
+            <Headline job={full ?? now} me={me} go={goTo} />
+            {full ? (
+              <div className="act">
+                <Actions job={full} me={me} on={doing} skipped={skipped.includes(full.id)} />
+              </div>
+            ) : (
+              <div className="act" aria-hidden />
+            )}
+          </>
         )}
       </div>
-      <main className={chosen ? 'main open' : 'main'}>
+      <main className="main">
         <section className="list" aria-label="Job list">
           <div className="list-top">
             <b aria-live="polite">
               {total.toLocaleString('en-CA')} {total === 1 ? 'job' : 'jobs'}
             </b>
-            {list.data?.pages[0]?.checkedAt && (
-              <span className="push" suppressHydrationWarning>
-                Checked {ago(list.data.pages[0].checkedAt)}
-              </span>
+            {gone > 0 && (
+              <button className="link" aria-pressed={showSkipped} onClick={() => setShowSkipped(!showSkipped)}>
+                {showSkipped ? 'Hide' : 'Show'} {gone} skipped
+              </button>
             )}
+            <span className="keys" aria-hidden>
+              <kbd>J</kbd> <kbd>K</kbd> move <kbd>U</kbd> undo
+            </span>
           </div>
           {list.isError && (
-            <p className="problem inset">
+            <p className="problem">
               {list.error.message}{' '}
               <button className="link" onClick={() => void list.refetch()}>
                 Try again
               </button>
             </p>
           )}
-          {!rows.length && !list.isPending && !list.isError ? (
+          {none ? (
             <div className="empty">
-              <h2>No jobs fit all of that</h2>
-              <p className="muted">Take away one filter, or search for a skill instead of a title.</p>
+              <h2>{gone ? 'You’ve been through all of these' : 'No jobs fit all of that'}</h2>
+              <p className="muted">
+                {gone
+                  ? 'Skipped ones are still there if you want another look.'
+                  : 'Take away one filter, or search for a skill instead of a title.'}
+              </p>
             </div>
           ) : (
             <div
               className="scroll"
               ref={box}
+              {...{ ...rowSwipe, justSwiped: undefined }}
               onKeyDown={(e) => {
                 const by = { ArrowDown: 1, ArrowUp: -1 }[e.key];
                 if (by) {
                   e.preventDefault();
-                  move(by);
+                  move(by, true);
                 }
               }}
             >
@@ -283,34 +450,22 @@ export function Jobs({ first, firstJob, me: firstMe }: { first: JobList; firstJo
                   return (
                     <a
                       key={j.id}
+                      ref={view.measureElement}
+                      data-index={v.index}
                       data-id={j.id}
+                      data-swipes
                       href={`/jobs/${j.id}`}
-                      className={`row ${t.className ?? ''}`}
+                      className={`row ${t.className ?? ''} ${skipped.includes(j.id) ? 'skipped' : ''}`}
                       aria-current={j.id === id ? 'true' : undefined}
-                      style={{
-                        ...t.style,
-                        position: 'absolute',
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        height,
-                        transform: `translateY(${v.start}px)`,
-                      }}
+                      style={{ ...t.style, transform: `translateY(${v.start}px)` }}
+                      onPointerEnter={() => void client.prefetchQuery({ ...getJob(j.id), staleTime: 60_000 })}
                       onClick={(e) => {
                         if (e.metaKey || e.ctrlKey || e.shiftKey) return;
                         e.preventDefault();
-                        go(filters, j.id, !chosen);
+                        if (!rowSwipe.justSwiped()) open(j, !chosen);
                       }}
                     >
-                      <Logo src={j.logo} name={j.company} />
-                      <span className="row-main">
-                        <span className="row-title">{j.title}</span>
-                        <span className="row-sub">
-                          {j.company} · {place(j.locations)}
-                          {j.unsure.length > 0 && <i> · {j.unsure.join(' and ')} not stated</i>}
-                        </span>
-                      </span>
-                      <RowEnd j={j} />
+                      <Row j={j} byMatch={later.sort === 'match'} />
                     </a>
                   );
                 })}
@@ -318,28 +473,45 @@ export function Jobs({ first, firstJob, me: firstMe }: { first: JobList; firstJo
             </div>
           )}
         </section>
-        <section className="detail" aria-label="Job" aria-busy={job.isPlaceholderData}>
-          <button className="button plain slim only-small" onClick={() => go(filters, null)}>
-            <ArrowLeft size={16} aria-hidden /> All jobs
-          </button>
-          <div className="scroll" ref={pane}>
-            {job.isError ? (
-              <div className="empty">
-                <h2>{job.error.message}</h2>
-                <p className="muted">It may have been taken down.</p>
-              </div>
-            ) : job.data && rows.length + Number(!!chosen) > 0 ? (
-              <JobView
-                key={job.data.id}
-                job={job.data}
-                actions={<Actions job={job.data} me={me ?? null} />}
-                verdict={<VerdictLine job={job.data} set={!!me?.hasSetup} />}
-                match={<Match job={job.data} />}
-              />
-            ) : null}
-          </div>
+        <section
+          className="detail"
+          aria-label="Job"
+          aria-busy={!full && !job.isError}
+          ref={pane}
+          data-swipes
+          {...{ ...pageSwipe, justSwiped: undefined }}
+        >
+          {full && !empty ? (
+            <JobView
+              key={full.id}
+              job={full}
+              me={me}
+              lit={lit?.job === id ? lit.end : null}
+              light={(end) => setLit({ job: id, end })}
+              also={<AlsoDo job={full} me={me} on={doing} />}
+            />
+          ) : job.isError ? (
+            <div className="empty">
+              <h2>{job.error.message}</h2>
+              <p className="muted">
+                It may have been taken down.{' '}
+                <button className="link" onClick={() => void job.refetch()}>
+                  Try again
+                </button>
+              </p>
+            </div>
+          ) : card ? (
+            <JobWait key={card.id} card={card} />
+          ) : empty && !query.q && KEYS.every((k) => !query[k]) ? (
+            <div className="empty">
+              <p className="muted">
+                New jobs are checked every hour. <Link href="/settings">See where they come from</Link>
+              </p>
+            </div>
+          ) : null}
         </section>
       </main>
-    </>
+    </div>
   );
 }
+const without = ({ q: _, ...rest }: Query): Query => rest;

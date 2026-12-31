@@ -1,6 +1,6 @@
 'use client';
 import { useQuery } from '@tanstack/react-query';
-import { Briefcase, FileText, Search, Settings2, SquareKanban } from 'lucide-react';
+import { Briefcase, CalendarDays, FileText, Search, Settings2, SquareKanban } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -20,6 +20,7 @@ export function Brand() {
   );
 }
 const TABS = [
+  ['/today', 'Today', CalendarDays],
   ['/jobs', 'Jobs', Briefcase],
   ['/applications', 'Applications', SquareKanban],
   ['/resume', 'Resume', FileText],
