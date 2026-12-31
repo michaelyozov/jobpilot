@@ -373,7 +373,10 @@ export function Desk({
     want = useRef<string | null>(null),
     held = useRef<{ e: Element; top: number } | null>(null);
   const spot = (id: string) => box.current?.querySelector<HTMLElement>(`[data-spot="${CSS.escape(id)}"]`);
+  const here = useRef(at);
+  here.current = at;
   const pick = useCallback((id: string) => {
+    if (here.current === id) return;
     const e = spot(id);
     if (e) held.current = { e, top: e.getBoundingClientRect().top };
     setAt(id);
@@ -381,9 +384,10 @@ export function Desk({
   const go = useCallback(
     (id: string) => {
       want.current = id;
+      // Already there, so nothing will redraw. Otherwise it arrives as soon as the note is drawn.
+      if (here.current === id) arrive();
       pick(id);
-      // Already there: nothing will redraw, so go now.
-      requestAnimationFrame(() => arrive());
+      if (want.current) requestAnimationFrame(() => arrive());
     },
     [pick],
   );
