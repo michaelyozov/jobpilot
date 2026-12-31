@@ -20,7 +20,7 @@ export function Shared({ name, lines, title: Title = 'h1' }: { name: string; lin
               lit="line"
               links={l.proofs.map((_, j) => ({ from: 'line', to: `shows:${j}`, state: 'solid' }))}
             >
-              <div className="shared-did">
+              <div className="shared-did" data-edge>
                 <p className="own">
                   <span data-end="line">{l.text}</span>
                 </p>

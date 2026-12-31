@@ -261,7 +261,7 @@ export function LetterPage({
       again={
         <>
           {any.length > 0 && (
-            <button className="button plain" onClick={nextAny}>
+            <button className="button plain any-company" onClick={nextAny}>
               {any.length === 1 ? 'One sentence fits' : `${any.length} sentences fit`} any company
             </button>
           )}

@@ -40,7 +40,11 @@ async function ready(t: TestContext, profile: Profile = SAM, size = { width: 144
 const words = (p: Page, name: string | RegExp) => p.getByRole('textbox', { name });
 const saves = (p: Page) => p.getByRole('status').getByText('Saved', { exact: true }).waitFor();
 const download = async (p: Page) => {
-  const [f] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Download PDF' }).click()]);
+  // The engine starts a browser to print the PDF, which is slow when every test runs at once.
+  const [f] = await Promise.all([
+    p.waitForEvent('download', { timeout: 25_000 }),
+    p.getByRole('button', { name: 'Download PDF' }).click(),
+  ]);
   return { name: f.suggestedFilename(), text: await fileText(new Uint8Array(readFileSync((await f.path())!))) };
 };
 const fits = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
