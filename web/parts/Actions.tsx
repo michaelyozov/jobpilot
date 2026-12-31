@@ -161,7 +161,7 @@ export function useSwipe(act: (way: 'save' | 'skip', el: HTMLElement) => void) {
   };
   return {
     /** True right after a swipe, so letting go doesn't also open the job. */
-    justSwiped: () => performance.now() - swiped.current < 400,
+    justSwiped: () => performance.now() - swiped.current < 60,
     onTouchStart: (e: React.TouchEvent) => {
       const el = (e.target as Element).closest<HTMLElement>('[data-swipes]'),
         t = e.touches[0]!;

@@ -34,10 +34,12 @@ const send = (p: Page, method: string, path: string, body?: unknown) =>
 async function sam(s: Site, size?: { width: number; height: number }) {
   const p = await s.open('/', size);
   await s.signUp(p, 'sam');
-  await send(p, 'PUT', '/api/profile', SAM);
+  await send(p, 'PUT', '/api/profile', { profile: SAM, version: 0 });
   await send(p, 'PUT', '/api/setup', { ...NOTHING, year: 2 });
   return p;
 }
+/** What the engine says when it can't save right now. */
+const BUSY = { status: 429, json: { problem: 'Too many at once.' } };
 const LICENCE = 'Requirements\n• You must have a valid driver’s licence\n• Python';
 
 test('a visitor finds a job, sees where each fact came from, and can share its address', async (t) => {
@@ -144,6 +146,22 @@ test('every design passes the automatic accessibility check, light and dark', as
       await c.waitForTimeout(250);
       found.push(...(await accessible(c)).map((v) => `${design} ${mode} ${v}`));
     }
+  await takeDetail(s.db, 2, LICENCE, new Date());
+  const mine = await sam(s);
+  for (const job of [1, 2])
+    for (const design of ['daylight', 'timetable', 'evening'])
+      for (const mode of ['light', 'dark']) {
+        await mine.goto(`${s.url}/jobs/${job}`);
+        await mine.evaluate(
+          ([d, m]) => {
+            document.documentElement.dataset.design = d;
+            document.documentElement.dataset.mode = m;
+          },
+          [design, mode],
+        );
+        await mine.waitForTimeout(250);
+        found.push(...(await accessible(mine)).map((v) => `signed in, job ${job}, ${design} ${mode} ${v}`));
+      }
   for (const path of ['/', '/sign-in'])
     found.push(...(await accessible(await s.open(path))).map((v) => `${path} ${v}`));
   const phone = await s.open('/jobs', { width: 390, height: 844 });
@@ -229,9 +247,9 @@ test('what only the student knows is asked in place, and saves only that answer'
   await p.goto(`${s.url}/jobs/2`);
   await p.getByRole('region', { name: 'Can I take this job?' }).getByText('One thing to check').waitFor();
 
-  await p.route('**/api/setup', (r) => (r.request().method() === 'PUT' ? r.abort() : r.continue()));
+  await p.route('**/api/setup', (r) => (r.request().method() === 'PUT' ? r.fulfill(BUSY) : r.continue()));
   await p.getByRole('button', { name: 'Yes', exact: true }).click();
-  await p.getByText('That didn’t save.').waitFor();
+  await p.getByText('That didn’t save. Too many at once.').waitFor();
   await p.getByRole('button', { name: 'Yes', exact: true }).waitFor();
   await p.unroute('**/api/setup');
 
@@ -277,12 +295,13 @@ test('J, K, S, X and U work, a skip lasts, undo brings it back, and a save that 
   await p.getByRole('button', { name: 'Saved', exact: true }).waitFor();
   await p.keyboard.press('u');
   await p.getByRole('button', { name: 'Save', exact: true }).waitFor();
-  await p.route('**/api/applications/*', (r) => r.abort());
+  await p.route('**/api/applications/*', (r) => r.fulfill(BUSY));
   await p.keyboard.press('s');
-  await p.getByText('That didn’t save.').waitFor();
+  await p.getByText('That didn’t save. Too many at once.').waitFor();
   await p.getByRole('button', { name: 'Save', exact: true }).waitFor();
   await p.getByRole('searchbox').fill('jksxu');
-  assert.match(p.url(), /q=jksxu/, 'the same letters are only letters while typing');
+  // The same letters are only letters while typing.
+  await p.waitForURL(/q=jksxu/);
   assert.deepEqual(s.problems, []);
 });
 test('on a phone, a swipe saves or skips, and the main button is under the thumb', async (t) => {
