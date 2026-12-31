@@ -178,7 +178,7 @@ test('what the post says is not needed is not a limit', () => {
     assert.equal(take(needs(line), { licence: false, coop: false }).answer, 'can', line);
   // Here the words about not needing something are the rule.
   assert.notEqual(
-    take(needs('Must not require visa sponsorship to work in Canada'), { status: 'other' }).answer,
+    take(needs('Candidates who do not need to be sponsored for a work permit'), { status: 'other' }).answer,
     'can',
   );
 });
