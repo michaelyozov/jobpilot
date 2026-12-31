@@ -56,7 +56,10 @@ test('Today shows three things at most, and doing one brings the next with a way
   await p.getByRole('link', { name: 'See them in Applications' }).click();
 
   await p.getByText('Phone interview for Company 9, tomorrow').waitFor();
-  await p.getByLabel(/^Stage for/).nth(4).waitFor();
+  await p
+    .getByLabel(/^Stage for/)
+    .nth(4)
+    .waitFor();
   assert.equal(await p.getByLabel(/^Stage for/).count(), 5);
   assert.deepEqual(s.problems, []);
 });

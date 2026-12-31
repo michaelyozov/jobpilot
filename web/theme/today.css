@@ -50,6 +50,9 @@
   max-width: 860px;
   margin: 0 auto;
 }
+.letter-top h1 + .big-words {
+  margin-top: var(--s4);
+}
 .plain-leaf .leaf-row {
   display: block;
   padding-right: var(--pad);
@@ -76,7 +79,8 @@
 }
 
 /* Today */
-.letter h1 {
+.letter h1,
+.plain-leaf .letter-top h1 {
   font-size: var(--t7);
   letter-spacing: -0.03em;
   line-height: 1.06;
@@ -401,6 +405,7 @@
     padding-left: 14px;
   }
   .letter h1,
+  .plain-leaf .letter-top h1,
   .rules h1 {
     font-size: calc(var(--t6) * 1.2);
   }

@@ -9,7 +9,7 @@ import { take, type JobCard } from '../../lib/api.ts';
 import { NAME } from '../../lib/brand.ts';
 import { questions } from '../../lib/questions.ts';
 import { engine } from '../../lib/server.ts';
-import { calm, dateIn, things, visit, type Facts, type Thing } from '../../lib/today.ts';
+import { calm, dateIn, postBy, things, visit, type Facts, type Thing } from '../../lib/today.ts';
 import { nextTerms } from '../../lib/words.ts';
 
 export const metadata: Metadata = { title: `Today · ${NAME}` };
@@ -46,7 +46,7 @@ async function proven(api: Api, all: Thing[]): Promise<Thing[]> {
             proof: {
               text: f.quote,
               hit: dateIn(f.quote, f.value),
-              where: /^Listed as/.test(f.quote) ? 'From the list this job is on' : `From ${t.job.company}’s post`,
+              where: /^Listed as/.test(f.quote) ? 'From the list this job is on' : postBy(t.job.company),
               own: false,
             },
           }

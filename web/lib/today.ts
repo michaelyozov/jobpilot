@@ -123,7 +123,7 @@ function bestQuestion(f: Facts): Thing | null {
     ask,
     clears: n,
     say: [`${many(n, 'job')} `, SAY[ask]![n === 1 ? 0 : 1], '. One answer clears that up.'],
-    proof: { text: quote, hit: SAY[ask]![2].exec(quote)?.[0] ?? quote, where: `From ${company}’s post`, own: false },
+    proof: { text: quote, hit: SAY[ask]![2].exec(quote)?.[0] ?? quote, where: postBy(company), own: false },
   };
 }
 const or = (list: string) => list.replace(/, (?=[^,]*$)/, ' or ');
@@ -138,6 +138,7 @@ function told(f: Facts): Proof | null {
   const cap = (s: string) => s.replace(/^\p{L}/u, (c) => c.toUpperCase());
   return { text: cap(parts.join(', ')), hit: cap(parts[0]!), where: 'You told us', own: false };
 }
+export const postBy = (company: string) => `From ${company}’${/s$/i.test(company) ? '' : 's'} post`;
 const closed = (a: Application) => a.stage === 'closed';
 /** "Soon" is two weeks: enough time to write something good, and no reason to panic. */
 const SOON = 14;
@@ -192,7 +193,7 @@ export function things(f: Facts): Thing[] {
     .flatMap((j) => {
       const n = j.deadline && !j.closed ? days(today, j.deadline) : -1,
         a = mine.get(j.id);
-      return n >= 0 && n <= SOON && (!a || a.stage === 'saved') && j.verdict?.answer !== 'cannot'
+      return n >= 0 && n <= SOON && (!a || a.stage === 'saved') && (a || (j.verdict && j.verdict.answer !== 'cannot'))
         ? [{ j, n, saved: !!a }]
         : [];
     })

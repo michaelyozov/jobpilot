@@ -193,7 +193,9 @@ test('two weeks of silence gets a gentle line, thirteen days doesn’t', () => {
   );
 });
 test('someone who has said nothing is asked, and never told what they can take', () => {
-  const [t, ...rest] = things(facts({ setup: NOTHING, hasProfile: false, jobs: [job(1, { verdict: null })] }));
+  const [t, ...rest] = things(
+    facts({ setup: NOTHING, hasProfile: false, jobs: [job(1, { verdict: null, deadline: '2027-01-02' })] }),
+  );
 
   assert.equal(t?.kind, 'start');
   assert.deepEqual(rest, []);
