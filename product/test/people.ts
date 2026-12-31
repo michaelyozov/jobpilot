@@ -35,3 +35,5 @@ export class FakeModel implements Model {
 }
 /** What Claude returns for Sam's resume: the same facts, without ids. */
 export const SAM_READ = { ...SAM, education: SAM.education.map(({ id: _, ...e }) => e), projects: SAM.projects.map(({ id: _, ...e }) => ({ ...e, bullets: e.bullets.map((b) => b.text) })), experience: SAM.experience.map(({ id: _, ...e }) => ({ ...e, bullets: e.bullets.map((b) => b.text) })) };
+export const SAM_DRAFT = { summary: '', skills: [{ group: 'Languages', items: ['Python', 'SQL'] }], projects: [{ id: 'p1', bullets: [{ text: 'Built a Python and Flask web app that shows live bus times for 3 routes', sources: ['f1'] }] }], experience: [{ id: 'e1', bullets: [{ text: 'Trained 2 new cashiers', sources: ['f3'] }] }] };
+export const SAM_LETTER = { paragraphs: [{ sentences: [{ text: 'I would like to join Company 1 as a Developer Intern 1.', about: 'them', sources: [] }, { text: 'I built a web app in Python and Flask that shows live bus times for 3 routes.', about: 'me', sources: ['f1'] }] }, { sentences: [{ text: 'At Corner Grocer I helped 100 customers a day.', about: 'me', sources: ['f3'] }] }] };
