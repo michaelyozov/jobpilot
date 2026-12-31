@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Applications } from '../../parts/Applications.tsx';
-import { Page } from '../../parts/Bar.tsx';
+import { Bar } from '../../parts/Bar.tsx';
 import { take } from '../../lib/api.ts';
 import { engine } from '../../lib/server.ts';
 import { NAME } from '../../lib/brand.ts';
@@ -12,8 +12,11 @@ export default async function ApplicationsPage() {
     me = await take(api.me.$get());
   if (!me) redirect('/sign-in?next=/applications');
   return (
-    <Page me={me} title="Applications">
-      <Applications first={await take(api.applications.$get())} />
-    </Page>
+    <>
+      <Bar me={me} />
+      <main className="desk track-desk">
+        <Applications first={await take(api.applications.$get())} />
+      </main>
+    </>
   );
 }

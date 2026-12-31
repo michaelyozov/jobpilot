@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { Page } from '../../parts/Bar.tsx';
+import { Bar } from '../../parts/Bar.tsx';
 import { Settings } from '../../parts/Settings.tsx';
 import { engine } from '../../lib/server.ts';
 import { DESIGN, NAME } from '../../lib/brand.ts';
@@ -13,13 +13,16 @@ export default async function SettingsPage() {
   if (!me) redirect('/sign-in?next=/settings');
   const jar = await cookies();
   return (
-    <Page me={me} title="Settings">
-      <Settings
-        me={me}
-        design={jar.get('design')?.value ?? DESIGN}
-        mode={jar.get('mode')?.value ?? 'auto'}
-        sources={await (await api.sources.$get()).json()}
-      />
-    </Page>
+    <>
+      <Bar me={me} />
+      <main className="desk">
+        <Settings
+          me={me}
+          design={jar.get('design')?.value ?? DESIGN}
+          mode={jar.get('mode')?.value ?? 'auto'}
+          sources={await (await api.sources.$get()).json()}
+        />
+      </main>
+    </>
   );
 }

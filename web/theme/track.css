@@ -1,0 +1,311 @@
+/* Applications: a strip of what happened for each one, in the company's color, and the kept post. */
+.track-desk {
+  max-width: 1328px;
+}
+.track-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s2) var(--s4);
+  padding: var(--s3) 0 var(--s4);
+}
+.track-top h1 {
+  font-size: var(--t7);
+  letter-spacing: -0.03em;
+  line-height: 1.06;
+}
+.track-top > .push {
+  align-self: center;
+}
+.tracked {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 232px;
+  gap: var(--s6);
+  align-items: start;
+}
+.tracked.wide,
+.tracked:not(:has(.coming)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.coming {
+  grid-column: 2;
+  grid-row: 1;
+  position: sticky;
+  top: calc(var(--bar) + var(--s4));
+}
+.wide .coming {
+  grid-column: 1;
+  position: static;
+}
+.coming h2 {
+  font-size: var(--t3);
+  margin-bottom: var(--s2);
+}
+.coming ul {
+  display: grid;
+  gap: var(--s3);
+}
+.wide .coming ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s5);
+}
+.coming .link {
+  font-weight: 400;
+  color: var(--ink);
+}
+.coming .alert .link {
+  color: var(--alert);
+  font-weight: 600;
+}
+.apps {
+  background: var(--surface);
+  border: 1px solid var(--paper-edge);
+  border-radius: 2px;
+  box-shadow: 0 1px 0 var(--paper-edge);
+}
+.app {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr) auto;
+  gap: var(--s4) var(--s5);
+  align-items: start;
+  padding: var(--s4) var(--s5);
+  scroll-margin: calc(var(--bar) + var(--s4)) 0 80px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 110px;
+}
+.app + .app {
+  border-top: 1px solid var(--line);
+}
+.app-job {
+  display: flex;
+  gap: var(--s3);
+}
+.app-job a {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.app-job a b {
+  font-size: var(--t4);
+  line-height: 1.3;
+}
+.app-job a:hover b {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.app-job a span {
+  font-size: var(--t2);
+  color: var(--ink2);
+}
+.app-went {
+  display: grid;
+  gap: var(--s2);
+}
+.went {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.went li {
+  display: grid;
+  min-width: 84px;
+  padding: 6px var(--s3) 7px;
+  background: var(--tint, var(--sunken));
+  line-height: 1.35;
+}
+.went b {
+  font-size: var(--t2);
+  color: var(--tint-ink, var(--ink));
+  overflow-wrap: anywhere;
+}
+.went span {
+  font-size: var(--t2);
+  color: var(--ink2);
+}
+/* Not yet: an outline waiting to be filled. */
+.went .next {
+  background: none;
+  outline: 1px dashed var(--tint-ink, var(--ink3));
+  outline-offset: -1px;
+}
+.went .late {
+  outline-color: var(--alert);
+}
+.went .late > * {
+  color: var(--alert);
+}
+.app.closed .went li {
+  background: var(--sunken);
+}
+.app.closed .went b {
+  color: var(--ink2);
+}
+.app-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
+  font-size: var(--t2);
+}
+.app-links:empty {
+  display: none;
+}
+.app-links a {
+  font-weight: 600;
+  text-decoration: none;
+}
+.app-links a:hover {
+  text-decoration: underline;
+}
+.app-act {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+.app-more {
+  grid-column: 1 / -1;
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+.track-desk .board > section {
+  background: none;
+  border-radius: 0;
+  border-top: 2px solid var(--ink);
+  padding: var(--s3) 0;
+}
+.track-desk .ticket {
+  border: 1px solid var(--paper-edge);
+  border-top: 6px solid var(--tint, var(--sunken));
+  border-radius: 2px;
+  box-shadow: 0 1px 0 var(--paper-edge);
+}
+.track-desk .ticket a {
+  overflow-wrap: anywhere;
+}
+
+/* The post you applied to */
+.kept {
+  width: min(760px, 100vw);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--paper-edge);
+  background: var(--surface);
+  color: var(--ink);
+}
+.kept::backdrop {
+  background: color-mix(in oklab, #000 45%, transparent);
+}
+.kept-in {
+  display: grid;
+  gap: var(--s4);
+  align-content: start;
+  min-height: 100%;
+  padding: 0 var(--s6) var(--s8);
+}
+.kept header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  gap: var(--s3);
+  align-items: center;
+  margin: 0 calc(var(--s6) * -1);
+  padding: var(--s4) var(--s6);
+  background: var(--tint, var(--sunken));
+}
+.kept header h2 {
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.kept-when {
+  color: var(--ink2);
+}
+
+@media (max-width: 1100px) {
+  .tracked {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .coming {
+    grid-column: 1;
+    position: static;
+  }
+  .app {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .app-went {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+@media (max-width: 820px) {
+  .track-desk {
+    padding-bottom: 80px;
+  }
+  .track-top {
+    padding: var(--s5) var(--s4) var(--s3);
+  }
+  .track-top h1 {
+    font-size: calc(var(--t6) * 1.2);
+  }
+  .track-top > .push {
+    margin-left: 0;
+    width: 100%;
+  }
+  .track-top .button,
+  .app-act .button {
+    min-height: 44px;
+  }
+  .track-top .pick {
+    margin-right: auto;
+  }
+  .tracked {
+    gap: var(--s4);
+  }
+  .coming {
+    padding: 0 var(--s4);
+  }
+  .apps {
+    border-width: 1px 0;
+    border-radius: 0;
+  }
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--s4);
+    gap: var(--s3);
+  }
+  .app-went {
+    grid-row: auto;
+  }
+  .app-act {
+    justify-content: space-between;
+  }
+  .app-links {
+    gap: 0 var(--s5);
+  }
+  .app-links > * {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+  }
+  .went li {
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+  .board {
+    padding: 0 var(--s4) var(--s2);
+  }
+  .kept-in {
+    padding: 0 20px var(--s7);
+  }
+  .kept header {
+    margin: 0 -20px;
+    padding: var(--s3) 20px;
+  }
+}
