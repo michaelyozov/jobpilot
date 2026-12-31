@@ -1,37 +1,52 @@
 {
-  "name": "jobpilot",
+  "name": "workterm",
   "private": true,
-  "version": "0.1.0",
   "type": "module",
-  "engines": {
-    "node": ">=24"
-  },
   "scripts": {
-    "start": "npm run build --silent && node src/main.ts",
-    "build": "vite build web --logLevel warn",
+    "start": "node start.ts",
+    "test": "node --test --test-concurrency=4 'test/*.test.ts'",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p web",
+    "build": "next build web",
+    "design": "node design/sample.ts",
     "pretest": "npm run build --silent",
-    "test": "node --test \"test/*.test.ts\"",
-    "typecheck": "tsc --noEmit && tsc -p web --noEmit"
+    "pictures": "node design/pictures.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
-    "imapflow": "^2.15.3",
-    "mailparser": "^3.15.17",
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@electric-sql/pglite": "^0.6.4",
+    "@fontsource-variable/bricolage-grotesque": "^6.0.3",
+    "@fontsource-variable/figtree": "^6.0.1",
+    "@fontsource-variable/instrument-sans": "^6.0.1",
+    "@fontsource-variable/schibsted-grotesk": "^6.0.2",
+    "@fontsource/ibm-plex-sans": "^6.0.2",
+    "@fontsource/ibm-plex-sans-condensed": "^6.0.2",
+    "@hono/node-server": "^2.2.0",
+    "@hono/zod-openapi": "^1.7.3",
+    "@tanstack/react-query": "^5.109.0",
+    "@tanstack/react-virtual": "^3.15.6",
+    "fast-check": "^5.0.1",
+    "hono": "^5.0.7",
+    "lucide-react": "^1.97.0",
     "mammoth": "^1.13.1",
+    "next": "^16.5.3",
     "playwright": "^1.66.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "unpdf": "^3.1.1"
+    "unpdf": "^3.1.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@types/mailparser": "^3.9.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.4.0",
-    "fast-check": "^5.0.1",
-    "typescript": "^7.1.2",
-    "vite": "^8.4.6"
+    "prettier": "3.10.3",
+    "typescript": "^5.9.3"
   },
-  "description": "Finds matching jobs, tailors a truthful resume to each, and keeps you in control of every application."
+  "description": "Internships and co-ops for Canadian students, with an honest answer to \"can I take this job?\"",
+  "engines": {
+    "node": ">=24"
+  }
 }

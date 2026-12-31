@@ -1,6 +1,6 @@
 # How Workterm finds and shows jobs
 
-Slices 1 and 2. This is the new product in `product/`, separate from the app you use now.
+Slices 1 and 2. This is the new product in the main folder, separate from the app you use now.
 
 ```
 job lists ----> worker ----> database ----> engine ----> website ----> you

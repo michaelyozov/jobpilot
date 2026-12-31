@@ -57,7 +57,7 @@ The skill or the subject matches, and the rest of the sentence is ignored.
 Start with this test. All of these fail today:
 
 ```ts
-// product/test/eligibility.test.ts
+// test/eligibility.test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { requirementsIn } from '../server/facts.ts';
@@ -236,7 +236,7 @@ Each stage ends with something Michael can click. Stop there.
 1. The "You have it" fix and its tests, from section 2.
 2. Feature 1, Can I take this job?
 3. Save the job post when someone applies, and record each change to a job. This starts the history that later ideas need.
-4. Tidy the code: 130 lines in `product/` are over 300 characters long. Add Prettier in its own commit, with no other changes.
+4. Tidy the code: 130 lines in the main folder are over 300 characters long. Add Prettier in its own commit, with no other changes.
 
 ### Stage B: make it memorable
 1. Three quick clickable tries at **the thread** and **Today**, using real jobs and an invented student. Stop and let him pick.

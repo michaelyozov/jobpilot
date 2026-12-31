@@ -1,6 +1,6 @@
 # How Workterm looks
 
-Open `product/design/index.html` to click through all three. If it is empty, run `npm run design` in `product` first, while online.
+Open `design/index.html` to click through all three. If it is empty, run `npm run design` in `product` first, while online.
 
 ## What I studied
 
@@ -37,8 +37,8 @@ A stressed student should feel that someone tidy got here first. The job is the 
 
 ## Switching
 
-- Everything is in `product/web/theme/`. Each design is one short file of names: colors, type sizes, corners, row height.
-- To change the design for everyone, edit one word in `product/web/lib/brand.ts`.
+- Everything is in `web/theme/`. Each design is one short file of names: colors, type sizes, corners, row height.
+- To change the design for everyone, edit one word in `web/lib/brand.ts`.
 - To compare inside the real app, use Settings, then Look.
 - `base.css` builds every part from those names. A test fails if a color or a font size is written anywhere else.
 

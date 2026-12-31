@@ -86,13 +86,12 @@ There are three designs to pick from in Settings. The first pictures show Daylig
 git clone https://github.com/michaelyozov/workterm.git
 cd workterm
 npm install
-npm install --prefix product
 ```
 
 **Start it**
 
 ```sh
-npm start --prefix product
+npm start
 ```
 
 Open **http://localhost:4400**. The first jobs take a moment to arrive, and details keep filling in after that, because Workterm reads employers' pages slowly on purpose. Press Control and C to stop it.
@@ -110,11 +109,11 @@ Open **http://localhost:4400**. The first jobs take a moment to arrive, and deta
 
 | What you see | What to do |
 |---|---|
-| `Cannot find package 'playwright'` | Run `npm install` in the main folder too, not only in `product` |
-| The address is already in use | Pick other ports: `WEB_PORT=4500 API_PORT=4501 npm start --prefix product` |
+| `Cannot find package 'playwright'` | Run `npm install` again |
+| The address is already in use | Pick other ports: `WEB_PORT=4500 API_PORT=4501 npm start` |
 | No jobs in the list | Wait a minute and check your internet connection |
 | Resumes can't be written | Run `claude` in a terminal and make sure you're signed in |
-| You want to start over | Stop Workterm and delete `product/.data`. This also deletes your account and resumes |
+| You want to start over | Stop Workterm and delete `.data`. This also deletes your account and resumes |
 
 </details>
 
@@ -179,7 +178,7 @@ You can still type anything you like into your own resume. Workterm warns you wh
 
 ## Privacy
 
-- Your account, resume and applications stay in `product/.data` on your computer. Git ignores that folder.
+- Your account, resume and applications stay in `.data` on your computer. Git ignores that folder.
 - When you add a resume or ask for a new one, its words are sent to Claude. The file you upload isn't kept.
 - Each person's data is locked to them inside the database itself. A test signs in as one person and tries to open another's.
 - You can download everything or delete your account in Settings.
@@ -196,27 +195,26 @@ You can still type anything you like into your own resume. Workterm warns you wh
 ## For developers
 
 ```sh
-npm test --prefix product            # everything, including a real browser
-npm run typecheck --prefix product
-npm run build --prefix product && npm run pictures --prefix product   # retake the pictures above
+npm test            # everything, including a real browser
+npm run typecheck
+npm run build && npm run pictures   # retake the pictures above
 ```
 
-The 65 tests run offline with invented people and a pretend AI, so they cost nothing. They cover the fact rules, the honesty checks, one person trying to read another's data, and whole visits in a real browser. Automatic accessibility checks run on all three designs, light and dark. GitHub runs everything on each push.
+The tests run offline with invented people and a pretend AI, so they cost nothing. They cover the fact rules, the honesty checks, one person trying to read another's data, and whole visits in a real browser. Automatic accessibility checks run on all three designs, light and dark. GitHub runs everything on each push.
 
 **Find your way around**
 
 ```
-product/            Workterm
-  server/           engine and worker
-    facts.ts        reads pay, dates and requirements from a post
-    match.ts        compares a job with a resume
-    letter.ts       checks cover letters
-    model.ts        the only place that talks to Claude
-    config.ts       ports, daily limits, list of employers
-  web/              website
-    theme/          one file of colors, type and spacing per design
-  test/             tests
-src/, web/, test/   JobPilot, the first version. Workterm shares some of its code
+server/           engine and worker
+  facts.ts        reads pay, dates and requirements from a post
+  match.ts        compares a job with a resume
+  letter.ts       checks cover letters
+  model.ts        the only place that talks to Claude
+  config.ts       ports, daily limits, list of employers
+web/              website
+  theme/          one file of colors, type and spacing per design
+test/             tests
+src/                 shared pieces: job lists, resume files, logos
 docs/               plans, designs and how each part works
 ```
 
@@ -227,15 +225,11 @@ docs/               plans, designs and how each part works
 | `WORKTERM_AI` | `claude-code` | `api` uses an API key, `off` turns AI off |
 | `WORKTERM_DAILY_REQUESTS` | `200` | The most AI requests everyone together can make in a day |
 | `WEB_PORT`, `API_PORT` | `4400`, `4401` | Where the website and engine run |
-| `WORKTERM_DATA` | `product/.data` | Where everything is saved |
+| `WORKTERM_DATA` | `.data` | Where everything is saved |
 
 **Read more:** [what it should do](docs/product/REQUIREMENTS.md) · [system design and what I didn't choose](docs/product/DESIGN.md) · [the three designs](docs/product/LOOK.md) · [progress](docs/PROGRESS.md)
 
 How each part works, in plain words: [jobs](docs/learn/04-workterm-skeleton-and-jobs.md) · [match](docs/learn/05-workterm-match.md) · [resume and letter](docs/learn/06-workterm-resume-and-letter.md) · [applications](docs/learn/07-workterm-applications.md)
-
-## The first version
-
-Workterm grew out of **JobPilot**, a personal tool that's still in this repo and still works. It also fills in application forms for you to review, and spots replies in Gmail. [Read about JobPilot](docs/JOBPILOT.md).
 
 ## License
 

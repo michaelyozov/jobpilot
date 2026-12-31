@@ -6,10 +6,13 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export function resumeHtml(d: Draft, p: Profile, size = 10.5): string {
   const row = (left: string, right: string) => `<div class="row"><b>${esc(left)}</b><i>${esc(right)}</i></div>`;
   const section = (title: string, body: string) => body && `<h2>${title}</h2>${body}`;
-  const entries = (kind: 'projects' | 'experience') => d[kind].map((t) => {
-    const e = p[kind].find((x) => x.id === t.id)!;
-    return `<div class="entry">${row([e.title, e.org].filter(Boolean).join(', '), e.dates)}${e.note ? `<i>${esc(e.note)}</i>` : ''}<ul>${t.bullets.map((b) => `<li>${esc(b.text)}</li>`).join('')}</ul></div>`;
-  }).join('');
+  const entries = (kind: 'projects' | 'experience') =>
+    d[kind]
+      .map((t) => {
+        const e = p[kind].find((x) => x.id === t.id)!;
+        return `<div class="entry">${row([e.title, e.org].filter(Boolean).join(', '), e.dates)}${e.note ? `<i>${esc(e.note)}</i>` : ''}<ul>${t.bullets.map((b) => `<li>${esc(b.text)}</li>`).join('')}</ul></div>`;
+      })
+      .join('');
   const c = p.contact;
   return `<!doctype html><html lang="en"><meta charset="utf-8"><title>${esc(c.name)} - Resume</title><style>
     @page { size: Letter; margin: 0.55in 0.65in } * { box-sizing: border-box } body { margin: 0; font: ${size}pt/1.32 Carlito, Calibri, Arial, sans-serif; color: #111 }
@@ -26,13 +29,22 @@ export function resumeHtml(d: Draft, p: Profile, size = 10.5): string {
 
 /** Remove the least important bullet: the last one in the longest, lowest entry. */
 export function trimOnce(d: Draft): boolean {
-  const longest = [...d.projects, ...d.experience].reduce<Draft['projects'][number] | null>((a, e) => e.bullets.length > 1 && e.bullets.length >= (a?.bullets.length ?? 2) ? e : a, null);
+  const longest = [...d.projects, ...d.experience].reduce<Draft['projects'][number] | null>(
+    (a, e) => (e.bullets.length > 1 && e.bullets.length >= (a?.bullets.length ?? 2) ? e : a),
+    null,
+  );
   return !!longest?.bullets.pop();
 }
 
 export async function launch(headless = true): Promise<Browser> {
-  try { return await chromium.launch({ headless, channel: 'chrome' }); } catch {
-    try { return await chromium.launch({ headless }); } catch { throw new Error('No browser found. Install Google Chrome, or run: npx playwright install chromium'); }
+  try {
+    return await chromium.launch({ headless, channel: 'chrome' });
+  } catch {
+    try {
+      return await chromium.launch({ headless });
+    } catch {
+      throw new Error('No browser found. Install Google Chrome, or run: npx playwright install chromium');
+    }
   }
 }
 
@@ -40,7 +52,10 @@ export async function launch(headless = true): Promise<Browser> {
 export async function renderPdf(d: Draft, p: Profile): Promise<{ pdf: Buffer; trimmed: number }> {
   const browser = await launch();
   try {
-    const page = await browser.newPage({ viewport: { width: Math.floor(7.2 * 96), height: 900 }, javaScriptEnabled: false });
+    const page = await browser.newPage({
+      viewport: { width: Math.floor(7.2 * 96), height: 900 },
+      javaScriptEnabled: false,
+    });
     await page.emulateMedia({ media: 'print' });
     let trimmed = 0;
     for (let size = 10.5; ;) {
@@ -51,5 +66,7 @@ export async function renderPdf(d: Draft, p: Profile): Promise<{ pdf: Buffer; tr
       else if (trimOnce(d)) trimmed++;
       else throw new Error('This resume cannot fit on one page. Shorten the profile and try again.');
     }
-  } finally { await browser.close(); }
+  } finally {
+    await browser.close();
+  }
 }

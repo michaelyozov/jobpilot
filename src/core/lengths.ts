@@ -11,6 +11,9 @@ export function lengthFits(lengths: number[], wanted: number[]): boolean {
 /** Lengths a title states outright, such as "12-16 Months" or "4 or 8 month". */
 export function lengthsIn(title: string): number[] {
   const out = new Set<number>();
-  for (const m of title.matchAll(/(?<![\d.])(\d{1,2})(?:\s*(?:-|–|to|or|\/|,)\s*(\d{1,2}))?\s*-?\s*(?:months?|mos?\b|mois)/gi)) for (const n of [m[1], m[2]]) if (n && Number(n) >= 1 && Number(n) <= 24) out.add(Number(n));
+  for (const m of title.matchAll(
+    /(?<![\d.])(\d{1,2})(?:\s*(?:-|–|to|or|\/|,)\s*(\d{1,2}))?\s*-?\s*(?:months?|mos?\b|mois)/gi,
+  ))
+    for (const n of [m[1], m[2]]) if (n && Number(n) >= 1 && Number(n) <= 24) out.add(Number(n));
   return [...out];
 }

@@ -46,14 +46,14 @@ Checked with the real lists and pages, an invented resume and a pretend model.
 
 ## The product, Workterm: in progress (30 December 2026)
 
-New work lives in `product/`. Everything is on one branch, `main`. The app you use now is untouched, apart from one bug fix (the list that jumped).
+New work lives in the main folder. Everything is on one branch, `main`. The app you use now is untouched, apart from one bug fix (the list that jumped).
 
-**Open it:** run `npm install` once in the main folder and once in `product/`. Then run `npm start` in `product/`. It opens at http://localhost:4400.
+**Open it:** run `npm install` once in the main folder and once in the main folder. Then run `npm start` in the main folder. It opens at http://localhost:4400.
 
 | Step | State |
 |---|---|
 | Phase 1, requirements | Done. `docs/product/REQUIREMENTS.md`. Your approval is still needed |
-| Phase 2, design | Done. Three looks in `product/design/index.html`, Daylight picked. Your approval is still needed |
+| Phase 2, design | Done. Three looks in `design/index.html`, Daylight picked. Your approval is still needed |
 | Slice 1, skeleton | Works on this Mac. No real web address, because that needs an account |
 | Slice 5, applications | Works. Save, mark as applied, stages, next steps, notes, list or board, sorting, reminders on the page |
 | Slice 4, resume | Works. One page resume and a cover letter from confirmed facts, with an editor, a preview and a PDF |
@@ -97,10 +97,12 @@ Branch `next-level`, not pushed. The plan is `prompts/workterm-plan.md`. Stages 
 | Piece | State |
 |---|---|
 | A: tests for a false "You have it" | Added, and seen failing: 6 of 7 |
-| A: the fix, and the rules for "Can I take this job?" | Being written |
+| A: the fix, and the rules for "Can I take this job?" | Done |
 | A: 150 labeled lines and separate tests | Added. Today's "You have it" is right 18 of 47 times on them. They were picked to be hard |
-| A: setup questions, verdict line, filter, kept posts, post history | Written, not finished. Not run in a browser yet |
+| A: setup questions, verdict line, filter, kept posts, post history | Built, engine tested. Not looked at in a browser yet |
 | B: three clickable tries | Done. Margin notes picked. Not built into the app yet |
 | C: Ontario study | Done, `docs/product/ONTARIO.md` |
 | C: everything else | Not started |
 | D: preparation | Not started |
+
+**JobPilot is gone (31 December 2026).** Workterm is now the whole repo, not a folder inside it. The code it shared is in `src/`. The last version with JobPilot in it is tagged `jobpilot-last` on this Mac. Its data was moved, unopened, to `~/jobpilot-data`. Anything above this line that mentions `product/` or JobPilot is history.

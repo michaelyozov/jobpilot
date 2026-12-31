@@ -2,12 +2,11 @@ node_modules/
 data/
 out/
 .DS_Store
-web/dist/
 
 .claude/worktrees/
 .claude/settings.local.json
 
-product/.data/
-product/web/.next/
-product/web/next-env.d.ts
-product/design/private/
+.data/
+web/.next/
+web/next-env.d.ts
+design/private/

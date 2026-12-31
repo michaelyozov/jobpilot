@@ -1,8 +1,18 @@
 export type JobKind = 'internship' | 'full_time' | 'unknown';
 
 export type JobStatus =
-  | 'discovered' | 'described' | 'scored' | 'tailored' | 'ready' | 'filling' | 'applied'
-  | 'filtered' | 'needs_description' | 'closed' | 'skipped' | 'failed';
+  | 'discovered'
+  | 'described'
+  | 'scored'
+  | 'tailored'
+  | 'ready'
+  | 'filling'
+  | 'applied'
+  | 'filtered'
+  | 'needs_description'
+  | 'closed'
+  | 'skipped'
+  | 'failed';
 
 export interface Listing {
   source: string;
@@ -23,7 +33,10 @@ export interface Listing {
   scope?: string;
 }
 
-export interface JobDetail { description: string; title?: string }
+export interface JobDetail {
+  description: string;
+  title?: string;
+}
 
 export interface Job extends Listing {
   id: number;
@@ -33,7 +46,11 @@ export interface Job extends Listing {
   description: string | undefined;
 }
 
-export interface BoardRef { provider: 'greenhouse' | 'lever' | 'ashby'; board: string; company?: string }
+export interface BoardRef {
+  provider: 'greenhouse' | 'lever' | 'ashby';
+  board: string;
+  company?: string;
+}
 
 export interface SearchConfig {
   kinds: JobKind[];
@@ -57,5 +74,12 @@ export interface HttpClient {
   json<T = unknown>(url: string, keep?: boolean): Promise<T>;
 }
 
-export interface ListingSource { id: string; list(http: HttpClient, config: SearchConfig, report?: (problem: string) => void): AsyncIterable<Listing> }
-export interface DetailAdapter { id: string; matches(url: URL): boolean; fetch(url: URL, http: HttpClient): Promise<JobDetail> }
+export interface ListingSource {
+  id: string;
+  list(http: HttpClient, config: SearchConfig, report?: (problem: string) => void): AsyncIterable<Listing>;
+}
+export interface DetailAdapter {
+  id: string;
+  matches(url: URL): boolean;
+  fetch(url: URL, http: HttpClient): Promise<JobDetail>;
+}

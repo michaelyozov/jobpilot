@@ -2,7 +2,15 @@ import type { DetailAdapter } from '../../core/types.ts';
 import { HttpError } from '../../core/http.ts';
 
 export interface AshbyBoard {
-  jobs: { id: string; title: string; jobUrl: string; location?: string; secondaryLocations?: { location: string }[]; publishedAt?: string; descriptionPlain?: string }[];
+  jobs: {
+    id: string;
+    title: string;
+    jobUrl: string;
+    location?: string;
+    secondaryLocations?: { location: string }[];
+    publishedAt?: string;
+    descriptionPlain?: string;
+  }[];
 }
 export const ashby: DetailAdapter = {
   id: 'ashby',

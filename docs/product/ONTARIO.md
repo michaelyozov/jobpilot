@@ -66,7 +66,7 @@ Read these numbers with care:
 - "No vacancy" was seen in only 3 posts, all from one employer. "AI is not used" was seen in only 3 posts, all with the same sentence. Always show the sentence itself.
 - French is mostly not covered. For a French post, hide the AI and vacancy rows.
 
-**The app's pay reader misses pay.** `payIn` in `product/server/facts.ts` was right every time, but found 19 of the 29. It drops amounts with no unit next to them, such as "Hiring Range: $25 - $28", and "CAD 60,000 per year" with no dollar sign. The checklist would say "not found" when pay is there. Use the rule below for the checklist row, or fix `payIn` first.
+**The app's pay reader misses pay.** `payIn` in `server/facts.ts` was right every time, but found 19 of the 29. It drops amounts with no unit next to them, such as "Hiring Range: $25 - $28", and "CAD 60,000 per year" with no dollar sign. The checklist would say "not found" when pay is there. Use the rule below for the checklist row, or fix `payIn` first.
 
 ## The rules
 

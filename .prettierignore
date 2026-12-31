@@ -1,0 +1,11 @@
+node_modules
+web/.next
+.data
+web/next-env.d.ts
+package-lock.json
+design/private
+*.html
+prompts
+docs
+README.md
+.claude

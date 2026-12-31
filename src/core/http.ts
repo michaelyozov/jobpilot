@@ -39,9 +39,27 @@ const CACHE_TTL = 10 * 60_000;
 const MAX_BYTES = 40 * 1024 * 1024;
 
 const blocked = new BlockList();
-for (const [net, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16],
-  ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 3]] as const) blocked.addSubnet(net, bits, 'ipv4');
-for (const [net, bits] of [['::', 128], ['::1', 128], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8]] as const) blocked.addSubnet(net, bits, 'ipv6');
+for (const [net, bits] of [
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.0.0.0', 24],
+  ['192.168.0.0', 16],
+  ['198.18.0.0', 15],
+  ['224.0.0.0', 3],
+] as const)
+  blocked.addSubnet(net, bits, 'ipv4');
+for (const [net, bits] of [
+  ['::', 128],
+  ['::1', 128],
+  ['fc00::', 7],
+  ['fe80::', 10],
+  ['ff00::', 8],
+] as const)
+  blocked.addSubnet(net, bits, 'ipv6');
 
 export function isPrivateAddress(ip: string): boolean {
   const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip)?.[1];
@@ -67,15 +85,28 @@ export interface PoliteOptions {
   checkAddress?: (url: URL) => Promise<void>;
 }
 
-interface Got { body: Buffer; url: string }
-interface Lane { tail: Promise<unknown>; nextAt: number; cooldownUntil: number; strikes: number; interval: number }
+interface Got {
+  body: Buffer;
+  url: string;
+}
+interface Lane {
+  tail: Promise<unknown>;
+  nextAt: number;
+  cooldownUntil: number;
+  strikes: number;
+  interval: number;
+}
 
 export class PoliteHttp implements HttpClient {
   #lanes = new Map<string, Lane>();
   #cache = new Map<string, { at: number; got: Got }>();
   /** Whole job lists, with the tag that says which version they are. */
   #kept = new Map<string, { tag: string; got: Got }>();
-  #fetch; #now; #sleep; #random; #check;
+  #fetch;
+  #now;
+  #sleep;
+  #random;
+  #check;
 
   constructor(o: PoliteOptions = {}) {
     this.#fetch = o.fetch ?? fetch;
@@ -89,14 +120,28 @@ export class PoliteHttp implements HttpClient {
     return JSON.parse((await this.#queue(url, 'application/json', MAX_BYTES, keep)).body.toString('utf8')) as T;
   }
 
-  async text(url: string, init: { accept?: string } = {}): Promise<string> { return (await this.#queue(url, init.accept ?? 'text/html', MAX_BYTES)).body.toString('utf8'); }
+  async text(url: string, init: { accept?: string } = {}): Promise<string> {
+    return (await this.#queue(url, init.accept ?? 'text/html', MAX_BYTES)).body.toString('utf8');
+  }
   /** Raw bytes with a size limit, and the address they finally came from. */
-  bytes(url: string, max: number): Promise<Got> { return this.#queue(url, '*/*', max); }
+  bytes(url: string, max: number): Promise<Got> {
+    return this.#queue(url, '*/*', max);
+  }
 
   #queue(url: string, accept: string, max: number, keep = false): Promise<Got> {
     const provider = providerFor(url);
     let lane = this.#lanes.get(provider);
-    if (!lane) this.#lanes.set(provider, lane = { tail: Promise.resolve(), nextAt: 0, cooldownUntil: 0, strikes: 0, interval: MIN_INTERVAL[provider] ?? DEFAULT_INTERVAL });
+    if (!lane)
+      this.#lanes.set(
+        provider,
+        (lane = {
+          tail: Promise.resolve(),
+          nextAt: 0,
+          cooldownUntil: 0,
+          strikes: 0,
+          interval: MIN_INTERVAL[provider] ?? DEFAULT_INTERVAL,
+        }),
+      );
     const run = lane.tail.then(() => this.#request(provider, lane, url, accept, max, keep));
     lane.tail = run.catch(() => {});
     return run;
@@ -111,13 +156,19 @@ export class PoliteHttp implements HttpClient {
     if (wait > 0) await this.#sleep(wait);
 
     try {
-      let current = new URL(url); const kept = keep ? this.#kept.get(url) : undefined;
+      let current = new URL(url);
+      const kept = keep ? this.#kept.get(url) : undefined;
       for (let hop = 0; hop < 6; hop++) {
         if (NEVER.test(current.hostname)) throw new BlockedAddress('This site does not allow automated reading');
         await this.#check(current);
         const res = await this.#fetch(current, {
-          headers: { accept, 'user-agent': 'JobPilot/0.1 (personal job search tool)', ...(kept && { 'if-none-match': kept.tag }) },
-          redirect: 'manual', signal: AbortSignal.timeout(45_000),
+          headers: {
+            accept,
+            'user-agent': 'Workterm/0.1 (personal job search tool)',
+            ...(kept && { 'if-none-match': kept.tag }),
+          },
+          redirect: 'manual',
+          signal: AbortSignal.timeout(45_000),
         });
         const location = res.headers.get('location');
         if (res.status >= 300 && res.status < 400 && location) {
@@ -125,18 +176,27 @@ export class PoliteHttp implements HttpClient {
           current = new URL(location, current);
           continue;
         }
-        if (res.headers.get('cf-mitigated') === 'challenge') { await res.body?.cancel(); throw new HumanOnly('This site only lets people read its job pages, not apps'); }
+        if (res.headers.get('cf-mitigated') === 'challenge') {
+          await res.body?.cancel();
+          throw new HumanOnly('This site only lets people read its job pages, not apps');
+        }
         if (res.status === 429 || res.status === 503) {
           await res.body?.cancel();
           lane.strikes++;
           // Learn a pace the site accepts instead of hitting its limit again and again.
           lane.interval = Math.min(lane.interval * 1.5, 120_000);
-          lane.cooldownUntil = this.#now() + Math.max(this.#backoff(lane.strikes), retryAfter(res.headers.get('retry-after'), this.#now()));
+          lane.cooldownUntil =
+            this.#now() +
+            Math.max(this.#backoff(lane.strikes), retryAfter(res.headers.get('retry-after'), this.#now()));
           throw new RetryLater(provider, lane.cooldownUntil);
         }
         const same = res.status === 304 && kept;
-        if (!res.ok && !same) { await res.body?.cancel(); throw new HttpError(res.status, url); }
-        const got = same ? kept.got : { body: await readLimited(res, max), url: current.href }, tag = res.headers.get('etag');
+        if (!res.ok && !same) {
+          await res.body?.cancel();
+          throw new HttpError(res.status, url);
+        }
+        const got = same ? kept.got : { body: await readLimited(res, max), url: current.href },
+          tag = res.headers.get('etag');
         if (keep && tag && !same) this.#kept.set(url, { tag, got });
         lane.strikes = 0;
         lane.interval = Math.max(lane.interval * 0.98, MIN_INTERVAL[provider] ?? DEFAULT_INTERVAL);
@@ -163,7 +223,8 @@ function retryAfter(value: string | null, now: number): number {
 }
 
 async function readLimited(res: Response, max: number): Promise<Buffer> {
-  const out: Uint8Array[] = []; let size = 0;
+  const out: Uint8Array[] = [];
+  let size = 0;
   if (!res.body) return Buffer.alloc(0);
   for await (const chunk of res.body) {
     size += chunk.byteLength;

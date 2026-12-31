@@ -12,6 +12,7 @@ export async function fileText(bytes: Uint8Array): Promise<string> {
 /** The text of a resume the user chose. Almost none means a scan. */
 export async function resumeText(bytes: Uint8Array): Promise<string> {
   const text = await fileText(bytes);
-  if (text.trim().length < 100) throw new Error('Could not read text from that file. If it is a scan, use the original document.');
+  if (text.trim().length < 100)
+    throw new Error('Could not read text from that file. If it is a scan, use the original document.');
   return text;
 }

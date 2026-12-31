@@ -4,10 +4,13 @@ import { plain } from '../../core/plain.ts';
 import type { AshbyBoard } from '../details/ashby.ts';
 import { leverText, type LeverPosting } from '../details/lever.ts';
 
-interface GreenhouseBoard { jobs: { title: string; absolute_url: string; location?: { name: string }; content?: string; updated_at?: string }[] }
+interface GreenhouseBoard {
+  jobs: { title: string; absolute_url: string; location?: { name: string }; content?: string; updated_at?: string }[];
+}
 
 /** Jobs about students or interns, such as "Student Success Manager" or "Intern Program Manager". */
-const ABOUT_STUDENTS = /\b(students?|interns?|internships?|co-?ops?|campus)\s+(?:[\w&]+\s+){0,2}(manager|coordinator|recruiter|director|advis[eo]r|lead|specialist|officer|counsell?or|ambassador|teacher|support)\b/i;
+const ABOUT_STUDENTS =
+  /\b(students?|interns?|internships?|co-?ops?|campus)\s+(?:[\w&]+\s+){0,2}(manager|coordinator|recruiter|director|advis[eo]r|lead|specialist|officer|counsell?or|ambassador|teacher|support)\b/i;
 const STUDENT_JOB = /\b(interns?|internships?|co-?op|students?|stage|stagiaire|pey|practicum|work[- ]term)\b/i;
 const MAYBE = /\b(summer|fall|winter|spring|campus|early (career|talent)|trainee|apprentice|20\d\d)\b/i;
 
@@ -40,18 +43,36 @@ async function readBoard(http: HttpClient, { provider, board, company = board }:
   const b = encodeURIComponent(board);
   if (provider === 'greenhouse') {
     const r = await http.json<GreenhouseBoard>(`https://boards-api.greenhouse.io/v1/boards/${b}/jobs?content=true`);
-    return r.jobs.map((j) => ({ ...base(j.title), source: 'greenhouse', company, url: j.absolute_url,
-      locations: j.location ? [j.location.name] : [], postedAt: j.updated_at ? Date.parse(j.updated_at) : null,
-      description: j.content ? jobText(decodeEntities(j.content)) : undefined }));
+    return r.jobs.map((j) => ({
+      ...base(j.title),
+      source: 'greenhouse',
+      company,
+      url: j.absolute_url,
+      locations: j.location ? [j.location.name] : [],
+      postedAt: j.updated_at ? Date.parse(j.updated_at) : null,
+      description: j.content ? jobText(decodeEntities(j.content)) : undefined,
+    }));
   }
   if (provider === 'lever') {
     const r = await http.json<LeverPosting[]>(`https://api.lever.co/v0/postings/${b}?mode=json`);
-    return r.map((j) => ({ ...base(j.text), source: 'lever', company, url: j.hostedUrl,
+    return r.map((j) => ({
+      ...base(j.text),
+      source: 'lever',
+      company,
+      url: j.hostedUrl,
       locations: j.categories?.allLocations ?? (j.categories?.location ? [j.categories.location] : []),
-      postedAt: j.createdAt ?? null, description: leverText(j) }));
+      postedAt: j.createdAt ?? null,
+      description: leverText(j),
+    }));
   }
   const r = await http.json<AshbyBoard>(`https://api.ashbyhq.com/posting-api/job-board/${b}`);
-  return r.jobs.map((j) => ({ ...base(j.title), source: 'ashby', company, url: j.jobUrl,
+  return r.jobs.map((j) => ({
+    ...base(j.title),
+    source: 'ashby',
+    company,
+    url: j.jobUrl,
     locations: [j.location, ...(j.secondaryLocations ?? []).map((s) => s.location)].filter((x): x is string => !!x),
-    postedAt: j.publishedAt ? Date.parse(j.publishedAt) : null, description: j.descriptionPlain }));
+    postedAt: j.publishedAt ? Date.parse(j.publishedAt) : null,
+    description: j.descriptionPlain,
+  }));
 }
