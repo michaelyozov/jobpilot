@@ -6,3 +6,8 @@ web/dist/
 
 .claude/worktrees/
 .claude/settings.local.json
+
+product/.data/
+product/web/.next/
+product/web/next-env.d.ts
+product/design/private/
