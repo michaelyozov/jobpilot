@@ -7,4 +7,13 @@ import { engine } from '../../lib/server.ts';
 import { NAME } from '../../lib/brand.ts';
 
 export const metadata: Metadata = { title: `Applications · ${NAME}` };
-export default async function ApplicationsPage() { const api = await engine(), me = await take(api.me.$get()); if (!me) redirect('/sign-in?next=/applications'); return <Page me={me} title="Applications"><Applications first={await take(api.applications.$get())} /></Page>; }
+export default async function ApplicationsPage() {
+  const api = await engine(),
+    me = await take(api.me.$get());
+  if (!me) redirect('/sign-in?next=/applications');
+  return (
+    <Page me={me} title="Applications">
+      <Applications first={await take(api.applications.$get())} />
+    </Page>
+  );
+}

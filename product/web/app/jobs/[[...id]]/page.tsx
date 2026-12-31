@@ -6,16 +6,48 @@ import { take, type Trouble } from '../../../lib/api.ts';
 import { engine } from '../../../lib/server.ts';
 import { NAME, PAGE } from '../../../lib/brand.ts';
 
-interface Props { params: Promise<{ id?: string[] }>; searchParams: Promise<Record<string, string | string[] | undefined>> }
-const load = cache(async (id: string) => { const r = await (await engine()).jobs[':id'].$get({ param: { id } }); return r.ok ? await r.json() : null; });
+interface Props {
+  params: Promise<{ id?: string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+const load = cache(async (id: string) => {
+  const r = await (await engine()).jobs[':id'].$get({ param: { id } });
+  return r.ok ? await r.json() : null;
+});
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { id } = await params, j = id?.[0] ? await load(id[0]) : null; if (!j || 'problem' in j) return { title: `Internships and co-ops in Canada · ${NAME}` };
-  return { title: `${j.title} at ${j.company} · ${NAME}`, description: [j.locations.join(' or '), j.facts.pay?.value, j.facts.term?.value, j.deadline && `apply by ${j.deadline}`].filter(Boolean).join(', '), robots: j.closed ? { index: false } : undefined };
+  const { id } = await params,
+    j = id?.[0] ? await load(id[0]) : null;
+  if (!j || 'problem' in j) return { title: `Internships and co-ops in Canada · ${NAME}` };
+  return {
+    title: `${j.title} at ${j.company} · ${NAME}`,
+    description: [
+      j.locations.join(' or '),
+      j.facts.pay?.value,
+      j.facts.term?.value,
+      j.deadline && `apply by ${j.deadline}`,
+    ]
+      .filter(Boolean)
+      .join(', '),
+    robots: j.closed ? { index: false } : undefined,
+  };
 }
 export default async function Page({ params, searchParams }: Props) {
-  const { id } = await params, asked = await searchParams, api = await engine(); if (id && (id.length > 1 || !/^\d{1,9}$/.test(id[0]!))) notFound();
-  const query = Object.fromEntries(Object.entries(asked).filter((e): e is [string, string] => typeof e[1] === 'string'));
-  const [list, me] = await Promise.all([take(api.jobs.$get({ query: { ...query, from: '0', count: String(PAGE) } as never })).catch((e: Trouble) => { if (e.status === 400) redirect(id?.[0] ? `/jobs/${id[0]}` : '/jobs'); throw e; }), api.me.$get().then((r) => r.json())]);
-  const want = id?.[0] ?? (list.jobs[0] ? String(list.jobs[0].id) : null), job = want ? await load(want) : null; if (id && !job) notFound();
+  const { id } = await params,
+    asked = await searchParams,
+    api = await engine();
+  if (id && (id.length > 1 || !/^\d{1,9}$/.test(id[0]!))) notFound();
+  const query = Object.fromEntries(
+    Object.entries(asked).filter((e): e is [string, string] => typeof e[1] === 'string'),
+  );
+  const [list, me] = await Promise.all([
+    take(api.jobs.$get({ query: { ...query, from: '0', count: String(PAGE) } as never })).catch((e: Trouble) => {
+      if (e.status === 400) redirect(id?.[0] ? `/jobs/${id[0]}` : '/jobs');
+      throw e;
+    }),
+    api.me.$get().then((r) => r.json()),
+  ]);
+  const want = id?.[0] ?? (list.jobs[0] ? String(list.jobs[0].id) : null),
+    job = want ? await load(want) : null;
+  if (id && !job) notFound();
   return <Jobs first={list} firstJob={job && !('problem' in job) ? job : null} me={me} />;
 }

@@ -18,11 +18,27 @@ export type Application = Tracked['all'][number];
 export type Me = InferResponseType<Api['me']['$get'], 200>;
 
 /** What to say when something fails, in the engine's own words when it has any. */
-export class Trouble extends Error { status: number; constructor(message: string, status: number) { super(message); this.status = status; } }
-interface Answer { ok: boolean; status: number; json(): Promise<unknown> }
+export class Trouble extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+interface Answer {
+  ok: boolean;
+  status: number;
+  json(): Promise<unknown>;
+}
 type Good<R extends Answer> = Exclude<Awaited<ReturnType<R['json']>>, { problem: string }>;
 export async function take<R extends Answer>(asked: Promise<R>): Promise<Good<R>> {
-  let r: R; try { r = await asked; } catch { throw new Trouble('Can’t reach Workterm. Check your connection and try again.', 0); }
-  if (r.ok) return await r.json() as Good<R>;
-  const said = await r.json().catch(() => null) as { problem?: string } | null; throw new Trouble(said?.problem ?? 'Workterm can’t do that right now. Try again in a minute.', r.status);
+  let r: R;
+  try {
+    r = await asked;
+  } catch {
+    throw new Trouble('Can’t reach Workterm. Check your connection and try again.', 0);
+  }
+  if (r.ok) return (await r.json()) as Good<R>;
+  const said = (await r.json().catch(() => null)) as { problem?: string } | null;
+  throw new Trouble(said?.problem ?? 'Workterm can’t do that right now. Try again in a minute.', r.status);
 }

@@ -9,7 +9,9 @@
     "build": "next build web",
     "design": "node design/sample.ts",
     "pretest": "npm run build --silent",
-    "pictures": "node design/pictures.ts"
+    "pictures": "node design/pictures.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
@@ -38,6 +40,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "playwright": "^1.66.1",
+    "prettier": "3.10.3",
     "typescript": "^5.9.3"
   }
 }

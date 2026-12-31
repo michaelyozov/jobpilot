@@ -2,4 +2,6 @@
 import { config } from './config.ts';
 import { openDb } from './db.ts';
 import { rederive } from './store.ts';
-const db = await openDb(config.data); console.log(`${await rederive(db)} jobs read again.`); await db.close();
+const db = await openDb(config.data);
+console.log(`${await rederive(db)} jobs read again.`);
+await db.close();

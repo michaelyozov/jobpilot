@@ -1,12 +1,44 @@
 /* Daylight: white sheets on cool gray, one pine green, a sturdy newspaper sans. The one the app uses. */
-@font-face { font-family: Schibsted; src: url(../../node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2) format('woff2'); font-weight: 400 900; font-display: swap; }
+@font-face {
+  font-family: Schibsted;
+  src: url(../../node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2)
+    format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
 [data-design='daylight'] {
-  --font: Schibsted, system-ui, sans-serif; --font-title: Schibsted, system-ui, sans-serif;
-  --t1: 12px; --t2: 13px; --t3: 15px; --t4: 17px; --t5: 21px; --t6: 28px; --t7: 46px; --bold: 650; --title-gap: -0.018em;
-  --page: light-dark(#eef1f0, #111413); --surface: light-dark(#ffffff, #1a1e1d); --sunken: light-dark(#f4f6f5, #232827); --line: light-dark(#dde2e0, #313836);
-  --ink: light-dark(#141a18, #eef2f0); --ink2: light-dark(#4b5653, #b0bbb7); --ink3: light-dark(#64706c, #93a09b);
-  --accent: light-dark(#0b6a4c, #62cda5); --accent-ink: light-dark(#ffffff, #06281c); --accent-soft: light-dark(#e2f1eb, #1d3a30);
-  --ok: light-dark(#0b6a4c, #62cda5); --part: light-dark(#3d5f8c, #9dbce6); --alert: light-dark(#ad3a1f, #f2957d); --alert-soft: light-dark(#fbeae5, #40231b);
-  --r1: 6px; --r2: 10px; --r3: 16px; --round: 999px; --row: 57px; --list: 420px; --logo: 36px;
-  --lift: 0 1px 2px light-dark(#14201b14, #0006), 0 6px 20px light-dark(#14201b0d, #0004); --tint-c: 0.035;
+  --font: Schibsted, system-ui, sans-serif;
+  --font-title: Schibsted, system-ui, sans-serif;
+  --t1: 12px;
+  --t2: 13px;
+  --t3: 15px;
+  --t4: 17px;
+  --t5: 21px;
+  --t6: 28px;
+  --t7: 46px;
+  --bold: 650;
+  --title-gap: -0.018em;
+  --page: light-dark(#eef1f0, #111413);
+  --surface: light-dark(#ffffff, #1a1e1d);
+  --sunken: light-dark(#f4f6f5, #232827);
+  --line: light-dark(#dde2e0, #313836);
+  --ink: light-dark(#141a18, #eef2f0);
+  --ink2: light-dark(#4b5653, #b0bbb7);
+  --ink3: light-dark(#64706c, #93a09b);
+  --accent: light-dark(#0b6a4c, #62cda5);
+  --accent-ink: light-dark(#ffffff, #06281c);
+  --accent-soft: light-dark(#e2f1eb, #1d3a30);
+  --ok: light-dark(#0b6a4c, #62cda5);
+  --part: light-dark(#3d5f8c, #9dbce6);
+  --alert: light-dark(#ad3a1f, #f2957d);
+  --alert-soft: light-dark(#fbeae5, #40231b);
+  --r1: 6px;
+  --r2: 10px;
+  --r3: 16px;
+  --round: 999px;
+  --row: 57px;
+  --list: 420px;
+  --logo: 36px;
+  --lift: 0 1px 2px light-dark(#14201b14, #0006), 0 6px 20px light-dark(#14201b0d, #0004);
+  --tint-c: 0.035;
 }

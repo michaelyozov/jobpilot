@@ -13,77 +13,272 @@ import type { Db } from './db.ts';
 import { findLogo } from './logos.ts';
 import { closeGone, closePast, failScan, plan, takeDetail, takeScan } from './store.ts';
 
-const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
-const SEARCH: SearchConfig = { kinds: ['internship'], terms: [], places: [], remoteCountry: null, lengths: [], categories: [], degrees: [], titleKeywords: [], excludeCompanies: [], excludeTitleWords: [], boards: [] };
-export interface Source { id: string; name: string; lane: string; list(http: HttpClient): Promise<Listing[]> }
-const all = async (list: AsyncIterable<Listing>) => { const out: Listing[] = []; for await (const l of list) out.push(l); return out; };
+const MIN = 60_000,
+  HOUR = 60 * MIN,
+  DAY = 24 * HOUR;
+const SEARCH: SearchConfig = {
+  kinds: ['internship'],
+  terms: [],
+  places: [],
+  remoteCountry: null,
+  lengths: [],
+  categories: [],
+  degrees: [],
+  titleKeywords: [],
+  excludeCompanies: [],
+  excludeTitleWords: [],
+  boards: [],
+};
+export interface Source {
+  id: string;
+  name: string;
+  lane: string;
+  list(http: HttpClient): Promise<Listing[]>;
+}
+const all = async (list: AsyncIterable<Listing>) => {
+  const out: Listing[] = [];
+  for await (const l of list) out.push(l);
+  return out;
+};
 export const SOURCES: Source[] = [
   { id: 'coawp', name: 'coawp.com', lane: 'raw.githubusercontent.com', list: (http) => all(coawp.list(http, SEARCH)) },
-  ...EMPLOYERS.map((b): Source => ({ id: `${b.provider}:${b.board}`, name: b.company!, lane: b.provider, list: async (http) => (await all(boards.list(http, { ...SEARCH, boards: [b] }))).filter((l) => l.kind === 'internship' && inCanada(l.locations)).map((l) => ({ ...l, source: `${b.provider}:${b.board}` })) })),
+  ...EMPLOYERS.map((b): Source => ({
+    id: `${b.provider}:${b.board}`,
+    name: b.company!,
+    lane: b.provider,
+    list: async (http) =>
+      (await all(boards.list(http, { ...SEARCH, boards: [b] })))
+        .filter((l) => l.kind === 'internship' && inCanada(l.locations))
+        .map((l) => ({ ...l, source: `${b.provider}:${b.board}` })),
+  })),
 ];
 /** Says honestly what we are, with no personal details. */
-export const politeHttp = () => new PoliteHttp({ fetch: (url, init) => fetch(url, { ...init, headers: { ...(init?.headers as Record<string, string>), 'user-agent': 'Workterm/0.1 (student job search, reads public job posts)' } }) });
+export const politeHttp = () =>
+  new PoliteHttp({
+    fetch: (url, init) =>
+      fetch(url, {
+        ...init,
+        headers: {
+          ...(init?.headers as Record<string, string>),
+          'user-agent': 'Workterm/0.1 (student job search, reads public job posts)',
+        },
+      }),
+  });
 
-interface Task { id: number; kind: string; ref: string; lane: string; tries: number }
-export interface WorkerOptions { db: Db; http?: HttpClient & LogoHttp; sources?: Source[]; logos: string; painter?: () => Promise<Painter>; now?: () => Date; log?: (s: string) => void }
+interface Task {
+  id: number;
+  kind: string;
+  ref: string;
+  lane: string;
+  tries: number;
+}
+export interface WorkerOptions {
+  db: Db;
+  http?: HttpClient & LogoHttp;
+  sources?: Source[];
+  logos: string;
+  painter?: () => Promise<Painter>;
+  now?: () => Date;
+  log?: (s: string) => void;
+}
 
 /** Takes one task at a time per website, so nobody gets hammered. A task that dies halfway comes back by itself. */
 export class Worker {
-  #o; #http; #sources; #now; #log; #busy = new Set<string>(); #running = new Set<Promise<void>>(); #timer: NodeJS.Timeout | undefined; #stopped = false; #paint: Promise<Painter> | null = null; #painting = 0; #taking = false; #again = false;
-  constructor(o: WorkerOptions) { this.#o = o; this.#http = o.http ?? politeHttp(); this.#sources = o.sources ?? SOURCES; this.#now = o.now ?? (() => new Date()); this.#log = o.log ?? (() => {}); }
+  #o;
+  #http;
+  #sources;
+  #now;
+  #log;
+  #busy = new Set<string>();
+  #running = new Set<Promise<void>>();
+  #timer: NodeJS.Timeout | undefined;
+  #stopped = false;
+  #paint: Promise<Painter> | null = null;
+  #painting = 0;
+  #taking = false;
+  #again = false;
+  constructor(o: WorkerOptions) {
+    this.#o = o;
+    this.#http = o.http ?? politeHttp();
+    this.#sources = o.sources ?? SOURCES;
+    this.#now = o.now ?? (() => new Date());
+    this.#log = o.log ?? (() => {});
+  }
 
   async start(): Promise<void> {
-    for (const s of this.#sources) await this.#o.db.q('INSERT INTO tasks (kind, ref, lane, run_at) VALUES ($1, $2, $3, $4) ON CONFLICT (kind, ref) DO NOTHING', ['scan', s.id, s.lane, this.#now()]);
+    for (const s of this.#sources)
+      await this.#o.db.q(
+        'INSERT INTO tasks (kind, ref, lane, run_at) VALUES ($1, $2, $3, $4) ON CONFLICT (kind, ref) DO NOTHING',
+        ['scan', s.id, s.lane, this.#now()],
+      );
     await plan(this.#o.db.q, 'close', 'past', 'close', this.#now());
-    await this.#tick(); this.#timer = setInterval(() => void this.#tick(), 5000);
+    await this.#tick();
+    this.#timer = setInterval(() => void this.#tick(), 5000);
   }
-  async stop(): Promise<void> { this.#stopped = true; clearInterval(this.#timer); await Promise.race([Promise.all(this.#running), new Promise((r) => setTimeout(r, 3000))]); await (await this.#paint)?.close(); this.#paint = null; }
+  async stop(): Promise<void> {
+    this.#stopped = true;
+    clearInterval(this.#timer);
+    await Promise.race([Promise.all(this.#running), new Promise((r) => setTimeout(r, 3000))]);
+    await (await this.#paint)?.close();
+    this.#paint = null;
+  }
   /** Do everything that is due now, and what that leads to. Used by tests. */
-  async drain(): Promise<void> { for (;;) { await this.#tick(); if (!this.#running.size) return; await Promise.all(this.#running); } }
+  async drain(): Promise<void> {
+    for (;;) {
+      await this.#tick();
+      if (!this.#running.size) return;
+      await Promise.all(this.#running);
+    }
+  }
 
   async #tick(): Promise<void> {
-    if (this.#taking) { this.#again = true; return; } this.#taking = true;
-    try { do { this.#again = false; while (!this.#stopped && this.#running.size < 8) {
-      const now = this.#now();
-      const [t] = await this.#o.db.q<Task>(`UPDATE tasks SET run_at = $2, tries = tries + 1 WHERE id = (SELECT id FROM tasks WHERE run_at <= $1 AND lane <> ALL ($3) ORDER BY CASE kind WHEN 'scan' THEN 0 WHEN 'close' THEN 1 ELSE 2 END, run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id, kind, ref, lane, tries`, [now, new Date(now.getTime() + 15 * MIN), [...this.#busy]]);
-      if (!t) break;
-      this.#busy.add(t.lane); const run: Promise<void> = this.#do(t).catch((e: unknown) => this.#log(`${t.kind} ${t.ref}: ${String(e)}`)).finally(() => { this.#busy.delete(t.lane); this.#running.delete(run); if (!this.#stopped) void this.#tick(); }); this.#running.add(run);
-    } } while (this.#again); } catch (e) { if (!this.#stopped) this.#log(String(e)); } finally { this.#taking = false; }
+    if (this.#taking) {
+      this.#again = true;
+      return;
+    }
+    this.#taking = true;
+    try {
+      do {
+        this.#again = false;
+        while (!this.#stopped && this.#running.size < 8) {
+          const now = this.#now();
+          const [t] = await this.#o.db.q<Task>(
+            `UPDATE tasks SET run_at = $2, tries = tries + 1 WHERE id = (SELECT id FROM tasks WHERE run_at <= $1 AND lane <> ALL ($3) ORDER BY CASE kind WHEN 'scan' THEN 0 WHEN 'close' THEN 1 ELSE 2 END, run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id, kind, ref, lane, tries`,
+            [now, new Date(now.getTime() + 15 * MIN), [...this.#busy]],
+          );
+          if (!t) break;
+          this.#busy.add(t.lane);
+          const run: Promise<void> = this.#do(t)
+            .catch((e: unknown) => this.#log(`${t.kind} ${t.ref}: ${String(e)}`))
+            .finally(() => {
+              this.#busy.delete(t.lane);
+              this.#running.delete(run);
+              if (!this.#stopped) void this.#tick();
+            });
+          this.#running.add(run);
+        }
+      } while (this.#again);
+    } catch (e) {
+      if (!this.#stopped) this.#log(String(e));
+    } finally {
+      this.#taking = false;
+    }
   }
-  #later(t: Task, ms: number, problem: string | null = null, tries = 0) { return this.#o.db.q('UPDATE tasks SET run_at = $2, problem = $3, tries = $4 WHERE id = $1', [t.id, new Date(this.#now().getTime() + ms), problem, tries]); }
-  #done(t: Task) { return this.#o.db.q('DELETE FROM tasks WHERE id = $1', [t.id]); }
+  #later(t: Task, ms: number, problem: string | null = null, tries = 0) {
+    return this.#o.db.q('UPDATE tasks SET run_at = $2, problem = $3, tries = $4 WHERE id = $1', [
+      t.id,
+      new Date(this.#now().getTime() + ms),
+      problem,
+      tries,
+    ]);
+  }
+  #done(t: Task) {
+    return this.#o.db.q('DELETE FROM tasks WHERE id = $1', [t.id]);
+  }
 
   async #do(t: Task): Promise<void> {
     if (t.kind === 'scan') return this.#scan(t);
     if (t.kind === 'detail') return this.#detail(t);
     if (t.kind === 'logo') return this.#logo(t);
-    if (t.kind === 'close') { await closePast(this.#o.db, this.#now()); await this.#later(t, HOUR); return; }
+    if (t.kind === 'close') {
+      await closePast(this.#o.db, this.#now());
+      await this.#later(t, HOUR);
+      return;
+    }
     await this.#done(t);
   }
   async #scan(t: Task): Promise<void> {
-    const s = this.#sources.find((x) => x.id === t.ref); if (!s) { await this.#done(t); return; }
-    try { const r = await takeScan(this.#o.db, s, await s.list(this.#http), this.#now()); if (r.added || r.closed || r.problem) this.#log(`${s.name}: ${r.added} new, ${r.closed} closed${r.problem ? `. ${r.problem}` : ''}`); await this.#later(t, HOUR); }
-    catch (e) { const until = e instanceof RetryLater ? e.until - this.#now().getTime() : Math.min(HOUR, 5 * MIN * t.tries); await failScan(this.#o.db, s, e instanceof Error ? e.message : String(e), this.#now()); await this.#later(t, until, String(e), t.tries); }
+    const s = this.#sources.find((x) => x.id === t.ref);
+    if (!s) {
+      await this.#done(t);
+      return;
+    }
+    try {
+      const r = await takeScan(this.#o.db, s, await s.list(this.#http), this.#now());
+      if (r.added || r.closed || r.problem)
+        this.#log(`${s.name}: ${r.added} new, ${r.closed} closed${r.problem ? `. ${r.problem}` : ''}`);
+      await this.#later(t, HOUR);
+    } catch (e) {
+      const until = e instanceof RetryLater ? e.until - this.#now().getTime() : Math.min(HOUR, 5 * MIN * t.tries);
+      await failScan(this.#o.db, s, e instanceof Error ? e.message : String(e), this.#now());
+      await this.#later(t, until, String(e), t.tries);
+    }
   }
   async #detail(t: Task): Promise<void> {
-    const id = Number(t.ref), { db } = this.#o, [j] = await db.q<{ url: string; detail: string; closed_at: string | null }>('SELECT url, detail, closed_at FROM jobs WHERE id = $1', [id]); if (!j || j.closed_at) { await this.#done(t); return; }
-    const giveUp = async (state: string, wait: number, e: unknown) => { await db.q("UPDATE jobs SET detail = CASE WHEN detail = 'read' THEN detail ELSE $2 END, detail_at = $3 WHERE id = $1", [id, state, this.#now()]); await this.#later(t, wait, String(e)); };
-    try { const url = new URL(j.url), d = await detailAdapterFor(url).fetch(url, this.#http); await takeDetail(db, id, d.description, this.#now()); await this.#later(t, 7 * DAY); }
-    catch (e) {
-      if (e instanceof RetryLater) { await this.#later(t, Math.max(0, e.until - this.#now().getTime()), String(e), t.tries - 1); return; }
-      if (e instanceof HttpError && [404, 410].includes(e.status) && j.detail === 'read') { if (t.tries < 2) await this.#later(t, HOUR, String(e), t.tries); else { await closeGone(db, id, this.#now()); await this.#done(t); } return; }
-      if (e instanceof HumanOnly || e instanceof BlockedAddress || (e instanceof HttpError && [401, 403].includes(e.status))) { await giveUp('blocked', 30 * DAY, e); return; }
-      if (t.tries < 3) await this.#later(t, 10 * MIN * t.tries, String(e), t.tries); else await giveUp('failed', 3 * DAY, e);
+    const id = Number(t.ref),
+      { db } = this.#o,
+      [j] = await db.q<{ url: string; detail: string; closed_at: string | null }>(
+        'SELECT url, detail, closed_at FROM jobs WHERE id = $1',
+        [id],
+      );
+    if (!j || j.closed_at) {
+      await this.#done(t);
+      return;
+    }
+    const giveUp = async (state: string, wait: number, e: unknown) => {
+      await db.q(
+        "UPDATE jobs SET detail = CASE WHEN detail = 'read' THEN detail ELSE $2 END, detail_at = $3 WHERE id = $1",
+        [id, state, this.#now()],
+      );
+      await this.#later(t, wait, String(e));
+    };
+    try {
+      const url = new URL(j.url),
+        d = await detailAdapterFor(url).fetch(url, this.#http);
+      await takeDetail(db, id, d.description, this.#now());
+      await this.#later(t, 7 * DAY);
+    } catch (e) {
+      if (e instanceof RetryLater) {
+        await this.#later(t, Math.max(0, e.until - this.#now().getTime()), String(e), t.tries - 1);
+        return;
+      }
+      if (e instanceof HttpError && [404, 410].includes(e.status) && j.detail === 'read') {
+        if (t.tries < 2) await this.#later(t, HOUR, String(e), t.tries);
+        else {
+          await closeGone(db, id, this.#now());
+          await this.#done(t);
+        }
+        return;
+      }
+      if (
+        e instanceof HumanOnly ||
+        e instanceof BlockedAddress ||
+        (e instanceof HttpError && [401, 403].includes(e.status))
+      ) {
+        await giveUp('blocked', 30 * DAY, e);
+        return;
+      }
+      if (t.tries < 3) await this.#later(t, 10 * MIN * t.tries, String(e), t.tries);
+      else await giveUp('failed', 3 * DAY, e);
     }
   }
   async #logo(t: Task): Promise<void> {
-    const { db, logos } = this.#o; this.#painting++;
+    const { db, logos } = this.#o;
+    this.#painting++;
     try {
       const found = await findLogo(t.ref, this.#http, await (this.#paint ??= (this.#o.painter ?? openPainter)()));
-      if (found) { mkdirSync(logos, { recursive: true, mode: 0o700 }); const file = join(logos, fileFor(t.ref)); writeFileSync(`${file}.new`, found.png); renameSync(`${file}.new`, file); }
-      await db.q('UPDATE companies SET logo = coalesce($2, logo), hue = CASE WHEN $2::text IS NULL THEN hue ELSE $3 END, logo_checked = $4 WHERE site = $1', [t.ref, found ? fileFor(t.ref) : null, found?.hue ?? null, this.#now()]);
+      if (found) {
+        mkdirSync(logos, { recursive: true, mode: 0o700 });
+        const file = join(logos, fileFor(t.ref));
+        writeFileSync(`${file}.new`, found.png);
+        renameSync(`${file}.new`, file);
+      }
+      await db.q(
+        'UPDATE companies SET logo = coalesce($2, logo), hue = CASE WHEN $2::text IS NULL THEN hue ELSE $3 END, logo_checked = $4 WHERE site = $1',
+        [t.ref, found ? fileFor(t.ref) : null, found?.hue ?? null, this.#now()],
+      );
       await this.#later(t, 30 * DAY);
-    } catch (e) { await this.#later(t, DAY, String(e)); }
-    finally { if (!--this.#painting) { const [left] = await db.q("SELECT 1 FROM tasks WHERE kind = 'logo' AND run_at <= $1 LIMIT 1", [this.#now()]); if (!left && !this.#painting && this.#paint) { const p = this.#paint; this.#paint = null; await (await p).close(); } } }
+    } catch (e) {
+      await this.#later(t, DAY, String(e));
+    } finally {
+      if (!--this.#painting) {
+        const [left] = await db.q("SELECT 1 FROM tasks WHERE kind = 'logo' AND run_at <= $1 LIMIT 1", [this.#now()]);
+        if (!left && !this.#painting && this.#paint) {
+          const p = this.#paint;
+          this.#paint = null;
+          await (await p).close();
+        }
+      }
+    }
   }
 }

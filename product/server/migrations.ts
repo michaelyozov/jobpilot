@@ -1,5 +1,6 @@
 /** Applied in order, once each. Never edit one that has shipped: add another. */
-export const MIGRATIONS: string[] = [`
+export const MIGRATIONS: string[] = [
+  `
 CREATE TABLE companies (
   id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY, key text UNIQUE NOT NULL, name text NOT NULL, site text,
   logo text, hue int CHECK (hue BETWEEN 0 AND 359), logo_checked timestamptz
@@ -52,7 +53,8 @@ DO $$ DECLARE t text; BEGIN FOREACH t IN ARRAY ARRAY['profiles', 'resumes', 'let
   EXECUTE format('CREATE POLICY own ON %I TO person USING (user_id = nullif(current_setting(''app.person'', true), '''')::uuid) WITH CHECK (user_id = nullif(current_setting(''app.person'', true), '''')::uuid)', t);
   EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO person', t);
 END LOOP; END $$;
-`, `
+`,
+  `
 -- Slow things the AI does for one person. They finish even if the page is closed.
 CREATE TABLE work (
   user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, kind text NOT NULL CHECK (kind IN ('upload', 'resume', 'letter')), ref int NOT NULL DEFAULT 0,
@@ -63,4 +65,5 @@ CREATE POLICY own ON work TO person USING (user_id = nullif(current_setting('app
 GRANT SELECT, INSERT, UPDATE, DELETE ON work TO person;
 -- AI requests by everyone together. Nothing personal, so deleting an account doesn't give requests back.
 CREATE TABLE spend (day date PRIMARY KEY, n int NOT NULL);
-`];
+`,
+];
