@@ -4,12 +4,14 @@ Finds jobs that match you, tailors a truthful one-page resume to each, and track
 
 ## What it does
 
-- **Finds jobs** from public listings and company job pages, and from the alert emails LinkedIn, Indeed and Glassdoor send you.
+- **Looks for jobs every hour while it's open,** from public listings and company job pages, and from the alert emails LinkedIn, Indeed and Glassdoor send you.
+- **Closes dead listings** once a job has been missing from its list two times in a row.
+- **Sorts and filters** by date, closing date, match, place, length and work type, and searches whole descriptions.
 - **Rates each match** in words and tells you what's missing, such as a graduation date outside the required window.
 - **Fits your resume** to each job. Code checks every line against facts you confirmed and rejects invented skills, numbers and claims. Reworded lines are marked, with your own wording underneath.
 - **Checks what they ask for:** which of the job's skills your resume covers, and whether the PDF's text reads back correctly.
 - **Fills application forms** in a visible Chrome window on Greenhouse, Lever, Ashby and other standard forms. It learns the answers you save, and leaves personal, legal and unclear questions for you. It never submits.
-- **Tracks applications** on a board, with notes, history and reminders.
+- **Tracks applications** on a board or in a list, with notes, history, reminders and a count for each week.
 - **Spots replies in Gmail** and suggests the next stage. Nothing changes until you confirm.
 
 ## Start
@@ -50,7 +52,8 @@ Listings come from [SimplifyJobs](https://github.com/SimplifyJobs/Summer2027-Int
 - Some career sites, including most Workday ones, only allow human visitors. JobPilot doesn't try to get around that: you open the page and paste the description.
 - The checker catches many kinds of false claims, not all of them. Read each resume before you send it.
 - Logos come from each company's own website. A company without a usable one gets a letter.
-- Changing your resume doesn't rate old jobs again.
+- Remote, hybrid or on site is shown only when the post says so. Most posts don't, and those are under "Not stated".
+- A company page with no jobs left at all is treated as broken, so its last jobs stay in the list.
 - Form filling works on one page at a time. Workday and other sites that check for human visitors may not work with it.
 
 ## Privacy

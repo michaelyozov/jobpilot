@@ -19,3 +19,9 @@
 | The font is bundled | A font service | Works offline and tells nobody |
 | Undo copies in memory | Undo history in the database | Simple and exact. The cost is that a restart forgets it |
 | Fact check allows harmless words | Blocking bad words | A block list always misses the next one. The cost is that some honest wording is refused, and then his own line is used |
+| SQLite's built-in search (FTS5) | Searching text in the browser | Descriptions stay on the server, and 3,000 long ones answer in about a millisecond |
+| A job closes after two complete looks without it, at least 30 minutes apart | Closing at the first miss | One broken download would close everything |
+| An empty list counts as broken | Believing it | Wrongly closing every job is worse than keeping a few dead ones |
+| Rate again two minutes after the last resume edit | After each edit | Edits save as he types, and every rating uses his Claude plan |
+| Layout worked out from plain text | Keeping the page's HTML | Works for pasted text too, and no code from a website is ever shown |
+| Sort and filter kept in the browser | In the database | It is only how one screen looks |

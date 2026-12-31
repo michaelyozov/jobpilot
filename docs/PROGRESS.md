@@ -28,9 +28,25 @@ The app is now Inbox: Jobs, Applied, Me and a short first run. All 14 annoyances
 
 A live run with an invented resume found 324 Ontario jobs with no errors. It also showed four problems the tests had missed: the list moved while new jobs arrived, logos and guesses started late, guesses waited behind ratings, and weak matches sat at the top when they closed soon. All four are fixed and tested.
 
+## Phase 0 of the product plan: built, waiting for the owner (30 December 2026)
+
+| Item | Result |
+|---|---|
+| Filters and sorting | Newest, closing soon and best match. Place, length, work type and match. Remembered after a restart |
+| Search | Reads descriptions too. On 269 real jobs, "python" finds 49. It finds only descriptions JobPilot has |
+| Freshness | Looks every hour while open. A job closes after two complete looks without it |
+| Description | Open by default, with headings and lists. 91 of 118 real posts had headings to show |
+| Rating again | Two to three minutes after the last resume edit, best jobs first |
+| Applied | Board or list, sorted and filtered by date, company and stage, with counts per week |
+| Flaky test | See below |
+
+**The flaky test:** the original failure never came back in dozens of runs, so its cause isn't proven. Reading the code turned up a race on the Applied board that breaks the board test when forced. It is fixed, with its own test. Tests also wait longer for slow computers now.
+
+Checked with the real lists and pages, an invented resume and a pretend model.
+
 ## Not done
 
-- Jobs aren't rated again after the resume changes.
+- Work type is stated in fewer than half of the posts. The rest are under "Not stated".
 - Undo is forgotten when the app restarts.
 - The "found by reading" list in the brief hasn't been confirmed item by item.
 - Ratings run one at a time, so a first scan with 150 readable jobs takes a while. Jobs can be used meanwhile.
@@ -45,4 +61,4 @@ A live run with an invented resume found 324 Ontario jobs with no errors. It als
 
 ## Next
 
-The owner uses it for one real application and says where he got stuck. Then the plan in `prompts/START-HERE.md`.
+The gate for phase 0: the owner uses it for one real application and says where he got stuck. After that, only bugs get fixed here, and phase 1 of `prompts/10-product.md` starts when he asks for it.

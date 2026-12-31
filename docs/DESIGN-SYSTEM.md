@@ -25,6 +25,8 @@ Instrument Sans. 30 page title, 26 job title, 19 and 16 headings, 15 text, 13 sm
 - **Main button:** one per screen, yellow, with its key on it. Everything rare goes under `•••`.
 - **Logo:** always on white, in a fixed box. Without one, a letter whose color comes from the company name.
 - **Match:** three bars and words. Solid is a real rating, outlined is a guess.
+- **Sort and filter:** plain menus at the top of the list. Each choice shows how many jobs it would leave. The last choice is remembered in the browser.
+- **Job post:** at most 68 characters wide, with its own headings and lists. Words searched for are marked.
 - **Message:** says what happened, with Undo. 7 seconds, or 12 for a problem.
 - **Line:** text that becomes a box when clicked. Enter saves, Escape puts it back.
 - **States:** every list has an empty, loading and problem version that says what to do.

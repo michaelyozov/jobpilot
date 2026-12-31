@@ -193,7 +193,7 @@ test('sorting and filters change the list at once and are remembered after a res
 
 test('a skill that is only in the description finds the job, and the word is marked', async (t) => {
   const { page, app, unread } = await start(t, { seed: ({ app, rated }) => { rated(1, 90); rated(2, 80); app.store.setDescription(2, 'About the team\nWe build tools that thousands of students across the country use every single day.\n\nWhat you bring\n- Python and SQL\n- Curiosity'); } });
-  await page.locator('.row').first().waitFor(); await page.getByLabel('Search jobs').fill('python'); await until(async () => (await rows(page)).join() === 'Software Intern 2', 'it is found');
+  await page.locator('.row').first().waitFor(); await page.getByLabel('Search jobs').fill('python'); await until(async () => (await rows(page)).join() === 'Software Intern 2', 'it is found'); await page.locator('.post mark').first().waitFor();
   assert.deepEqual(await page.locator('.post h3').allInnerTexts(), ['About the team', 'What you bring']); assert.deepEqual(await page.locator('.post li').allInnerTexts(), ['Python and SQL', 'Curiosity']); assert.deepEqual(await page.locator('.post mark').allInnerTexts(), ['Python']);
   const n = unread(3); app.store.setDescription(n, 'Python again'); await until(async () => (await rows(page)).length === 2, 'a description that arrives while searching is found too');
   await page.getByLabel('Search jobs').fill('cobol'); await page.getByText('Nothing matches that').waitFor();
