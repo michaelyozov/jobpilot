@@ -97,8 +97,30 @@ export const SKILLS: Skill[] = LIST.flatMap(([group, all]) =>
     };
   }),
 );
+/** Money, not drawing software: "$25 CAD", "CAD $53" and "20-30 CAD/hr". */
+const DOLLARS = /\bCAD\s?\$|\$\s?[\d.,]+k?\s?CAD\b|\d\s?CAD\b|\bCAD\s?(?=\d)|\bCAD\s?(?=\/|per\b)/g;
+/** "GitHub projects you can point to" asks for work to look at, not for knowing Git. */
+const SHOWN = /\bGitHub (?=projects?\b|profile\b|portfolio\b|account\b|link\b|page\b)/gi;
+const spaces = (m: string) => ' '.repeat(m.length);
+const clean = (text: string) => (text.includes('CAD') ? text.replace(DOLLARS, spaces) : text).replace(SHOWN, spaces);
 /** The words "R&D" and "C-suite" aren't languages, and "excel in school" isn't software. */
 export function skillsIn(text: string): string[] {
-  return SKILLS.filter((s) => s.test.some((t) => t.test(text))).map((s) => s.name);
+  const t = clean(text);
+  return SKILLS.filter((s) => s.test.some((re) => re.test(t))).map((s) => s.name);
+}
+const EVERYWHERE = new Map(
+  SKILLS.map((s) => [s.name, s.test.map((re) => new RegExp(re.source, `g${re.flags}`))] as const),
+);
+/** Every place these skills are named. A name inside a longer one doesn't count twice. */
+export function skillsAt(text: string, names: Iterable<string>): { name: string; at: number; end: number }[] {
+  const t = clean(text),
+    all = [...names]
+      .flatMap((name) =>
+        (EVERYWHERE.get(name) ?? []).flatMap((re) =>
+          [...t.matchAll(re)].map((m) => ({ name, at: m.index, end: m.index + m[0].length })),
+        ),
+      )
+      .sort((a, b) => a.at - b.at || b.end - a.end);
+  return all.filter((x, i) => !all.slice(0, i).some((y) => y.end >= x.end));
 }
 export const skillGroup = (name: string): string => SKILLS.find((s) => s.name === name)?.group ?? 'Other';

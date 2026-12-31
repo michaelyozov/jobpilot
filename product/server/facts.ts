@@ -62,7 +62,7 @@ function around(s: string, at: number): string {
   return `${from ? '…' : ''}${from ? cut.replace(/^\S*\s/, '') : cut}…`;
 }
 
-const MONEY = String.raw`\$\s?(\d[\d,]*(?:\.\d+)?)\s?(k)?`,
+const MONEY = String.raw`(?:\$|\bCAD|\bCA\$)\s?(\d[\d,]*(?:\.\d+)?)\s?(k)?`,
   PAY = new RegExp(
     String.raw`(?:CAD|CA|C|USD|US)?\s?${MONEY}(?:\s?(?:CAD|USD))?(?:\s*(?:-|–|—|to|and)\s*(?:CAD|CA|C|USD|US)?\s?\$?\s?(\d[\d,]*(?:\.\d+)?)\s?(k)?)?`,
     'gi',
@@ -78,6 +78,8 @@ const NOT_PAY =
   /\b(million|billion|bonus|allowance|stipend for|reimburs\w*|fund(?:ing|s)?|assets|revenue|scholarship|discount|credit|referral|wellness|grant|worth of|raised)\b/i;
 const say = (n: number) =>
   `$${n.toLocaleString('en-CA', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
+const PAY_WORD = /\b(?:pay|salary|salaries|wages?|compensation|hiring range|taux horaire|salaire|rémunération)\b/i,
+  EXTRA = /\b(?:reward|bursary|gift|budget|donat\w+|prize|sales)\b|\$\s?[\d.,]+\s?(?:M|B|bn)\b/i;
 /** Pay, only when the amount, the unit and the size all make sense together. */
 export function payIn(all: string[]): Fact | null {
   let us: Fact | null = null;
@@ -96,11 +98,21 @@ export function payIn(all: string[]): Fact | null {
         fits(after) ??
         fits(before) ??
         (i > 0 && /\b(pay|salary|compensation|wage|rate)\b/i.test(all[i - 1]!) ? fits(all[i - 1]!) : undefined);
-      if (!unit || (hi !== null && hi < lo)) continue;
+      // "Hiring range: $25 - $28" is pay too. The post gives no unit, so none is added.
+      const bare =
+        !unit &&
+        (PAY_WORD.test(s.slice(0, m.index)) || (i > 0 && PAY_WORD.test(all[i - 1]!) && all[i - 1]!.length < 60)) &&
+        !EXTRA.test(near) &&
+        !/^\s?(?:an?|per|each|every|\/)\s?\w/i.test(after) &&
+        [
+          [15, 120],
+          [28000, 400000],
+        ].some(([min, max]) => lo >= min! && (hi ?? lo) <= max!);
+      if ((!unit && !bare) || (hi !== null && hi < lo)) continue;
       const own = m[0] + s.slice(m.index + m[0].length, m.index + m[0].length + 8),
         american = /US\$|USD/.test(own) && !/CAD|CA\$|C\$/.test(own);
       const fact = {
-        value: `${say(lo)}${hi && hi !== lo ? ` to ${say(hi)}` : ''} ${unit[1]}${american ? ' (US dollars)' : ''}`,
+        value: `${say(lo)}${hi && hi !== lo ? ` to ${say(hi)}` : ''}${unit ? ` ${unit[1]}` : ''}${american ? ' (US dollars)' : ''}`,
         quote: around(s, m.index),
       };
       // Many posts give both. The Canadian amount is the one that applies here.
@@ -112,6 +124,7 @@ export function payIn(all: string[]): Fact | null {
 const SEASON =
   /\b(winter|spring|summer|fall|autumn)\s*(?:\/\s*\w+\s*)?(?:of\s+)?(20\d\d)\b|\b(20\d\d)\s+(winter|spring|summer|fall|autumn)\b/i;
 const START = /\b(january|may|september)\s+(?:\d{1,2}(?:st|nd|rd|th)?,?\s+)?(20\d\d)\b/i;
+const SAISON = /(?<!\p{L})(hiver|printemps|été|automne)\s+(20\d\d)\b/iu;
 /** Last year's term left in a reused post is a mistake, not a fact. */
 const current = (year: string) => Number(year) >= new Date().getFullYear();
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1).toLowerCase();
@@ -119,6 +132,12 @@ function termIn(p: Post, all: string[]): Fact | null {
   const inTitle = SEASON.exec(p.title);
   if (inTitle && current(inTitle[2] ?? inTitle[3]!))
     return { value: `${cap(inTitle[1] ?? inTitle[4]!)} ${inTitle[2] ?? inTitle[3]}`, quote: p.title };
+  const enTitre = SAISON.exec(p.title);
+  if (enTitre && current(enTitre[2]!))
+    return {
+      value: `${{ hiver: 'Winter', printemps: 'Spring', été: 'Summer', automne: 'Fall' }[enTitre[1]!.toLowerCase()]} ${enTitre[2]}`,
+      quote: p.title,
+    };
   for (const s of all) {
     const m = SEASON.exec(s);
     if (
@@ -134,7 +153,7 @@ function termIn(p: Post, all: string[]): Fact | null {
       m &&
       current(m[2]!) &&
       /\b(start|begin|term|commenc|from|duration|work period|date)/i.test(s) &&
-      !/graduat|clos|deadline|apply by/i.test(s)
+      !/graduat|clos|deadline|apply by|\bdue\b/i.test(s)
     )
       return {
         value: `${{ january: 'Winter', may: 'Summer', september: 'Fall' }[m[1]!.toLowerCase()]} ${m[2]}`,
@@ -189,12 +208,14 @@ const DOCS: [string, RegExp][] = [
 const ASKS =
   /\b(submit|attach|include|upload|provide|send|along with|must (?:have|be accompanied)|(?:required|following) (?:documents?|materials)|application (?:package|must|should)|apply with|with your)\b/i;
 const STUDY =
-  /\b(degree|diploma|bachelor'?s?|undergraduate|master'?s?|ph\.?d|enrol+ed|post-secondary|university|college|pursuing|student)\b/i;
+  /\b(degree(?! of)|diploma|bachelor['’]?s?|undergraduate|master['’]?s?|ph\.?d|enrol+(?:ed|ment)|post-?\s?secondary|university|college|pursuing|student(?! organi| satellite| club| team| group| leader| life))\b/i;
 const REQUIRED =
   /\b(requirements?|qualifications?|you(?:'ll| will)? (?:have|need|bring|are)|you(?:’ll|'re|’re)?(?: have| need| bring)|must[- ]haves?|what (?:we(?:’re|'re| are)? (?:looking|need)|you)|looking for|who you are|skills?|experience|eligib|about you|your background|bring to|need to succeed|candidates?|education|experience)\b/i;
 const NICE = /\b(nice[- ]to[- ]haves?|preferred|assets?|bonus|plus(?:es)?|desirable|desired|good to have|extra)\b/i;
 const OTHER =
   /\b(responsibilit|what you(?:’ll|'ll| will)? (?:do|be doing|learn|get|gain)|you will do|duties|day[- ]to[- ]day|benefits?|perks|we offer|offer you|why (?:join|work|you)|about (?:us|the (?:team|company|role))|how to apply|compensation|equal|accommodat|our (?:values|culture)|your impact|(?:about|in) (?:the|this) role|role overview|assignments|opportunity|next steps?)\b/i;
+const PROSE =
+  /^(?:you(?:['’]ll| will) (?!have|need|bring|be\b)|we(?:['’]re| are| have|['’]ve| offer| provide)\b|this data\b|our \w+ (?:is|are|has|have)\b)/i;
 /** What the post asks for, one entry per line, in its own words. */
 export function requirementsIn(description: string): Requirement[] {
   const out: Requirement[] = [];
@@ -202,10 +223,14 @@ export function requirementsIn(description: string): Requirement[] {
   const add = (raw: string, must: boolean) => {
     const text = raw.replace(/\s+/g, ' ').trim();
     const skills = skillsIn(text);
+    // Pay, and what the company does or promises, ask for nothing.
+    if (payIn([text]) || (PROSE.test(text) && !/\byou(?:['’]ll| will)? (?:have|need|bring|are)\b/i.test(text))) return;
     if (text.length < (skills.length ? 1 : 8) || text.length > 420 || out.some((r) => r.text === text)) return;
     const study =
       STUDY.test(text) &&
-      /\b(degree|diploma|bachelor|enrol|pursuing|student|program|graduat|master|ph\.?d|studying)/i.test(text);
+      /\b(degree(?! of)|diploma|bachelor|enrol|pursuing (?!an? (?:\w+ )?(?:career|role|job))|student(?! organi| satellite| club| team| group| leader| life)|program(?!ming)|graduat|master['’]?s|ph\.?d|studying)/i.test(
+        text,
+      );
     out.push({
       text,
       must:
