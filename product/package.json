@@ -7,7 +7,8 @@
     "test": "node --test --test-concurrency=4 'test/*.test.ts'",
     "typecheck": "tsc --noEmit && tsc --noEmit -p web",
     "build": "next build web",
-    "design": "node design/sample.ts"
+    "design": "node design/sample.ts",
+    "pretest": "npm run build --silent"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
@@ -30,9 +31,11 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "playwright": "^1.66.1",
     "typescript": "^5.9.3"
   }
 }

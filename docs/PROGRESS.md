@@ -44,6 +44,21 @@ A live run with an invented resume found 324 Ontario jobs with no errors. It als
 
 Checked with the real lists and pages, an invented resume and a pretend model.
 
+## The product, Workterm: in progress (30 December 2026)
+
+New work lives in `product/` on the branch `product`. The app you use now is untouched, apart from one bug fix (the list that jumped).
+
+**Open it:** `cd product`, then `npm install` once, then `npm start`. It opens at http://localhost:4400.
+
+| Step | State |
+|---|---|
+| Phase 1, requirements | Done. `docs/product/REQUIREMENTS.md`. Your approval is still needed |
+| Phase 2, design | Done. Three looks in `product/design/index.html`, Daylight picked. Your approval is still needed |
+| Slice 1, skeleton | Works on this Mac. No real web address, because that needs an account |
+| Slice 2, jobs | Works. 427 open student jobs from coawp.com and 24 employers |
+
+What I chose for you is in `docs/DECISIONS-FOR-MICHAEL.md`.
+
 ## Not done
 
 - Work type is stated in fewer than half of the posts. The rest are under "Not stated".

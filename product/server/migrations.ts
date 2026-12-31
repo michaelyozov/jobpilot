@@ -1,0 +1,55 @@
+/** Applied in order, once each. Never edit one that has shipped: add another. */
+export const MIGRATIONS: string[] = [`
+CREATE TABLE companies (
+  id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY, key text UNIQUE NOT NULL, name text NOT NULL, site text,
+  logo text, hue int CHECK (hue BETWEEN 0 AND 359), logo_checked timestamptz
+);
+CREATE TABLE jobs (
+  id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY, key text UNIQUE NOT NULL, posting text UNIQUE, company_id int NOT NULL REFERENCES companies, company text NOT NULL,
+  title text NOT NULL, url text NOT NULL, locations text[] NOT NULL DEFAULT '{}', areas text[] NOT NULL DEFAULT '{}', category text,
+  terms text[] NOT NULL DEFAULT '{}', lengths int[] NOT NULL DEFAULT '{}', listed_work text, description text NOT NULL DEFAULT '', facts jsonb NOT NULL, skills text[] NOT NULL DEFAULT '{}',
+  term text, work text, deadline date, months int[] NOT NULL DEFAULT '{}', paid boolean NOT NULL DEFAULT false,
+  posted_at timestamptz, first_seen timestamptz NOT NULL, last_seen timestamptz NOT NULL, closed_at timestamptz,
+  detail text NOT NULL DEFAULT 'waiting' CHECK (detail IN ('waiting', 'read', 'blocked', 'failed')), detail_at timestamptz,
+  search tsvector NOT NULL DEFAULT ''
+);
+CREATE INDEX jobs_search ON jobs USING gin (search); CREATE INDEX jobs_skills ON jobs USING gin (skills); CREATE INDEX jobs_open ON jobs (first_seen DESC) WHERE closed_at IS NULL;
+CREATE TABLE postings (
+  source text NOT NULL, url text NOT NULL, job_id int NOT NULL REFERENCES jobs ON DELETE CASCADE, first_seen timestamptz NOT NULL, last_seen timestamptz NOT NULL, misses int NOT NULL DEFAULT 0,
+  PRIMARY KEY (source, url)
+);
+CREATE INDEX postings_job ON postings (job_id);
+CREATE TABLE changes (id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY, job_id int NOT NULL REFERENCES jobs ON DELETE CASCADE, at timestamptz NOT NULL, what text NOT NULL, was text, now text);
+CREATE TABLE sources (id text PRIMARY KEY, name text NOT NULL, tried_at timestamptz, checked_at timestamptz, problem text, found int NOT NULL DEFAULT 0);
+CREATE TABLE tasks (
+  id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY, kind text NOT NULL, ref text NOT NULL, lane text NOT NULL, run_at timestamptz NOT NULL, tries int NOT NULL DEFAULT 0, problem text, UNIQUE (kind, ref)
+);
+CREATE INDEX tasks_due ON tasks (run_at);
+
+CREATE TABLE users (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), email text UNIQUE NOT NULL, password text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE sessions (token text PRIMARY KEY, user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, expires_at timestamptz NOT NULL);
+CREATE TABLE profiles (user_id uuid PRIMARY KEY REFERENCES users ON DELETE CASCADE, profile jsonb NOT NULL, version int NOT NULL DEFAULT 1, updated_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE resumes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, job_id int NOT NULL REFERENCES jobs,
+  draft jsonb NOT NULL, profile jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE (user_id, job_id)
+);
+CREATE TABLE letters (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, job_id int NOT NULL REFERENCES jobs,
+  letter jsonb NOT NULL, profile jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE (user_id, job_id)
+);
+CREATE TABLE applications (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, job_id int NOT NULL REFERENCES jobs,
+  stage text NOT NULL CHECK (stage IN ('saved', 'applied', 'test', 'interview', 'offer', 'closed')), applied_on date, next_step text NOT NULL DEFAULT '', next_on date, notes text NOT NULL DEFAULT '', seen_count int CHECK (seen_count >= 0),
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE (user_id, job_id)
+);
+CREATE TABLE usage (user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, day date NOT NULL, kind text NOT NULL, n int NOT NULL DEFAULT 0, PRIMARY KEY (user_id, day, kind));
+
+-- One person, one set of rows. The engine becomes this role before touching anything personal.
+DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'person') THEN CREATE ROLE person NOLOGIN; END IF; END $$;
+GRANT SELECT ON companies, jobs, postings, changes, sources TO person;
+DO $$ DECLARE t text; BEGIN FOREACH t IN ARRAY ARRAY['profiles', 'resumes', 'letters', 'applications', 'usage'] LOOP
+  EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+  EXECUTE format('CREATE POLICY own ON %I TO person USING (user_id = nullif(current_setting(''app.person'', true), '''')::uuid) WITH CHECK (user_id = nullif(current_setting(''app.person'', true), '''')::uuid)', t);
+  EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO person', t);
+END LOOP; END $$;
+`];

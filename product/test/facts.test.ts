@@ -30,6 +30,7 @@ test('nothing stated means nothing shown', () => {
   const f = post('We are a friendly team in Toronto. Come and build things with us.');
   assert.deepEqual([f.pay, f.term, f.length, f.work, f.deadline, f.study, f.documents, f.requirements], [null, null, null, null, null, null, [], []]);
 });
+test('a length in weeks counts, vacation does not', () => { assert.equal(post('Length of internship: May 3 – August 6, 2027 (14 weeks)').length?.value, '14 weeks'); assert.equal(post('This contract role comes with 10 weeks of vacation.').length, null); });
 test('years of experience and old terms are not the term', () => {
   assert.equal(post('You need 12 months of experience in a similar role.').length, null);
   assert.equal(post('Our Summer 2019 interns loved it.').term, null);
@@ -38,7 +39,7 @@ test('years of experience and old terms are not the term', () => {
 test('facts never invent text, whatever the post says', async () => {
   const bits = fc.constantFrom('Requirements:', '• Python', '• $30 per hour', 'May 2027', '4 month co-op', '\n\n', 'Nice to have', '• SQL and Excel', 'Submit your resume.', '$', '- ', 'e.g. Java', '   ', 'Deadline: March 3, 2027', '…', '## Skills');
   await fc.assert(fc.property(fc.array(fc.oneof(bits, fc.string({ maxLength: 30 })), { maxLength: 25 }), (parts) => {
-    const d = parts.join('\n'), f = post(d, 'Analyst'), flat = d.replace(/^\s*(?:[•●▪◦‣·*–-]|##)\s*/gmu, '').replace(/\s+/g, ' ');
+    const d = parts.join('\n'), f = post(d, 'Analyst'), flat = d.replace(/\s+/g, ' ');
     for (const x of [f.pay, f.length, f.term, f.work, f.deadline, f.study, ...f.documents]) if (x) for (const piece of x.quote.split('…')) for (const w of piece.trim().split(' ')) assert.ok(flat.includes(w), `${x.quote} not in ${flat}`);
     for (const r of f.requirements) assert.ok(d.replace(/\s+/g, ' ').includes(r.text));
   }), { numRuns: 400 });

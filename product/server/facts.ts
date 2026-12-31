@@ -68,6 +68,7 @@ const months = (n: number[]) => { const u = [...new Set(n)].sort((a, b) => a - b
 function lengthIn(p: Post, all: string[]): Fact | null {
   const t = lengthsIn(p.title); if (t.length) return { value: months(t), quote: p.title };
   for (const s of all) if (/\b(co-?op|intern(?:ship)?|work term|term|placement|duration|contract|length|position|opportunity|role)\b/i.test(s) && !/\b(experience|recent|within|past|last|every|probation|after|graduat\w*|review)\b/i.test(s)) { const n = lengthsIn(s); if (n.length) return { value: months(n), quote: short(s) }; }
+  for (const s of all) { const w = /\b(\d{1,2})[- ]weeks?\b/i.exec(s); if (w && Number(w[1]) >= 8 && Number(w[1]) <= 52 && /\b(co-?op|intern(?:ship)?|work term|placement|duration|contract|length|program)\b/i.test(s) && !/\b(vacation|leave|notice|experience|every|within|before|after)\b/i.test(s)) return { value: `${w[1]} weeks`, quote: around(s, w.index) }; }
   return p.lengths?.length ? { value: months(p.lengths), quote: `Listed as ${months(p.lengths)}${p.list ? ` on ${p.list}` : ''}` } : null;
 }
 const DOCS: [string, RegExp][] = [['Resume', /\b(?:r[ée]sum[ée]|CV|curriculum vitae)\b/i], ['Cover letter', /\bcover(?:ing)? letter\b/i], ['Transcript', /\btranscripts?\b|\bgrades\b/i], ['Portfolio', /\bportfolio\b(?! compan| manag| of (?!work|your))/i], ['Proof of enrolment', /\b(?:proof of enrol|enrol+ment letter|confirmation of enrol)/i], ['References', /\breferences\b/i], ['Writing sample', /\bwriting samples?\b/i]];
