@@ -60,6 +60,8 @@ test('nice to have is never a limit', () => {
     needs('Third year standing preferred'),
     needs('French is an asset'),
     'Preference will be given to Canadian citizens.',
+    'Candidates should ideally be in third or fourth year of study.',
+    'English is required, and French is an asset for applicants.',
   ])
     assert.equal(take(d, { year: 1, languages: ['English'], status: 'permit' }).answer, 'can', d);
 });
