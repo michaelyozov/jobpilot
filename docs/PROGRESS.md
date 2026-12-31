@@ -106,3 +106,15 @@ Branch `next-level`, not pushed. The plan is `prompts/workterm-plan.md`. Stages 
 | D: preparation | Not started |
 
 **JobPilot is gone (31 December 2026).** Workterm is now the whole repo, not a folder inside it. The code it shared is in `src/`. The last version with JobPilot in it is tagged `jobpilot-last` on this Mac. Its data was moved, unopened, to `~/jobpilot-data`. Anything above this line that mentions `product/` or JobPilot is history.
+
+**Where Stage B stands (31 December 2026):**
+
+| Piece | State |
+|---|---|
+| Stage A | Built. All 264 tests passed. An independent check is running |
+| B: filters with several choices, counts, saved searches | The engine part is done and tested (`GET /counts`, `/searches`). No menus on screen yet |
+| B: job screen with threads | Being built, in its own worktree |
+| B: resume and letter edited on the page | Being built, in its own worktree |
+| B: Today, first five minutes, applications, front page | Being built, in its own worktree |
+
+To pick this up after a cutoff: look in `.claude/worktrees/`, merge what is committed there into `next-level`, add the filter menus, then run every test and the verifier.
