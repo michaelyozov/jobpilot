@@ -23,7 +23,9 @@ export default async function WritePage({
   if (!me.hasProfile) redirect(`/resume?next=/write/${id}`);
   const r = await api.jobs[':id'].$get({ param });
   if (!r.ok) notFound();
-  const job = await take(Promise.resolve(r));
+  const job = await take(Promise.resolve(r)),
+    saved = await take(api.profile.$get());
+  if (!saved) redirect(`/resume?next=/write/${id}`);
   return (
     <Write
       key={letter ? 'letter' : 'resume'}
@@ -32,6 +34,8 @@ export default async function WritePage({
       letter={letter}
       resume={letter ? null : await take(api.jobs[':id'].resume.$get({ param }))}
       first={letter ? await take(api.jobs[':id'].letter.$get({ param })) : null}
+      profile={saved.profile}
+      today={new Date().toLocaleDateString('en-CA', { timeZone: 'America/Toronto', dateStyle: 'long' })}
     />
   );
 }

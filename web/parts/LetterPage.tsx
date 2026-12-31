@@ -1,0 +1,264 @@
+'use client';
+import { useQueryClient } from '@tanstack/react-query';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { api, take, type Job, type MyLetter, type Profile } from '../lib/api.ts';
+import { asksFor, backing, findProof, readParagraph, sentences, whereFrom, type Sentence } from './claims.ts';
+import { ChangeIt, Desk, leftBehind, onPaper, Spot, useAutosave, useSettled, Words } from './Desk.tsx';
+import { useSay } from './Providers.tsx';
+import { GetPdf } from './ResumePage.tsx';
+import type { Link as Thread } from './Thread.tsx';
+
+type Letter = NonNullable<MyLetter['letter']>;
+interface Sheet {
+  greeting: string;
+  paragraphs: Sentence[][];
+  closing: string;
+}
+/** 6.5 inches of width at 96 dots an inch, and the height the engine fits a letter into. */
+const WIDTH = 624,
+  HEIGHT = 860;
+function toSheet(l: Letter): Sheet {
+  const used = new Set<string>(),
+    all = l.paragraphs.map((x, i) => readParagraph(x, i, l.proof, used));
+  return { greeting: l.greeting, paragraphs: all.map((x) => findProof(x, l.proof, used)), closing: l.closing };
+}
+const toLetter = (s: Sheet) => ({
+  greeting: s.greeting.trim(),
+  paragraphs: s.paragraphs
+    .map((x) =>
+      x
+        .map((y) => y.text.trim())
+        .filter(Boolean)
+        .join(' '),
+    )
+    .filter(Boolean),
+  closing: s.closing.trim(),
+});
+
+export function LetterPage({
+  l,
+  job,
+  who,
+  profile: p,
+  today,
+  again,
+}: {
+  l: Letter;
+  job: Job;
+  who: string;
+  profile: Profile;
+  today: string;
+  again: (s: { flush: () => Promise<unknown>; drop: () => void }) => ReactNode;
+}) {
+  const id = String(job.id),
+    key = `letter:${who}:${id}`,
+    client = useQueryClient(),
+    say = useSay(),
+    [saved] = useState(() => toSheet(l)),
+    [s, set] = useState<Sheet>(() => leftBehind<Sheet>(key) ?? saved),
+    page = useRef<HTMLDivElement>(null),
+    made = useRef(0),
+    c = p.contact;
+  const saving = useAutosave(key, s, saved, async (v) => {
+    const json = toLetter(v);
+    if (!json.paragraphs.length) throw new Error('The letter is empty. Write one sentence, then it will save.');
+    await take(api.jobs[':id'].letter.$put({ param: { id }, json }));
+    client.setQueryData<MyLetter>(['letter', id], (was) =>
+      was?.letter ? { ...was, letter: { ...was.letter, ...json } } : was,
+    );
+  });
+  const change = (f: (d: Sheet) => void) =>
+      set((was) => {
+        const n = structuredClone(was);
+        f(n);
+        return n;
+      }),
+    put = (k: string, text: string) =>
+      change((d) => {
+        const x = d.paragraphs.flat().find((y) => y.key === k);
+        if (x) x.text = text;
+      });
+  const settled = useSettled(s),
+    check = (x: Sheet) => new Map(x.paragraphs.flat().map((y) => [y.key, backing(y, p, job)])),
+    now = useMemo(() => check(s), [s, p, job]),
+    then = useMemo(() => check(settled), [settled, p, job]),
+    all = s.paragraphs.flat(),
+    past = new Map(
+      all.flatMap((x) => {
+        const v = now.get(x.key)?.past;
+        return v && then.get(x.key)?.past ? [[x.key, v] as const] : [];
+      }),
+    ),
+    fromOf = (k: string) => now.get(k)?.from ?? [];
+  const [fit, setFit] = useState({ size: 11, over: 0 });
+  useLayoutEffect(() => {
+    if (!page.current) return;
+    const next = onPaper(page.current, WIDTH, (_, height) => {
+      for (let size = 11; ; size -= 0.5) {
+        const h = height(size);
+        if (h <= HEIGHT) return { size, over: 0 };
+        if (size <= 9.5) return { size, over: Math.ceil((h - HEIGHT) / ((size * 4 * 1.5) / 3)) };
+      }
+    });
+    setFit((was) => (was.size === next.size && was.over === next.over ? was : next));
+  }, [s]);
+
+  const { asks, lacks } = asksFor(
+    job.rows,
+    all.map((x) => ({ spot: x.key, from: fromOf(x.key), text: x.text })),
+  );
+  const threads = (at: string | null): Thread[] => {
+    const quiet = [...past.keys()].filter((k) => k !== at).map((k) => ({ from: k, to: '', state: 'broken' as const }));
+    if (!at) return quiet;
+    if (past.has(at)) return [{ from: at, to: '', state: 'broken' }, ...quiet];
+    return [
+      ...asks
+        .filter((a) => a.spots.includes(at))
+        .map((a) => ({ from: at, to: `ask:${a.name}`, state: 'solid' as const })),
+      ...fromOf(at).map((_, i) => ({ from: at, to: `from:${i}`, state: 'solid' as const })),
+      ...quiet,
+    ];
+  };
+  const takeOut = (x: Sentence, was = x.text) => {
+    const i = s.paragraphs.findIndex((y) => y.some((z) => z.key === x.key)),
+      j = s.paragraphs[i]!.findIndex((z) => z.key === x.key);
+    change((d) => {
+      d.paragraphs[i] = d.paragraphs[i]!.filter((z) => z.key !== x.key);
+    });
+    say('Sentence taken out', () => change((d) => void d.paragraphs[i]!.splice(j, 0, { ...x, text: was })));
+  };
+  /** When someone leaves a sentence: an empty one goes, and extra ones typed after it get their own place. */
+  const done = (x: Sentence, was: string) => {
+    if (!x.text.trim()) return takeOut(x, was);
+    const parts = sentences(x.text);
+    if (parts.length < 2 || sentences(x.first).length > 1) return;
+    change((d) => {
+      const line = d.paragraphs.find((y) => y.some((z) => z.key === x.key))!,
+        i = line.findIndex((z) => z.key === x.key);
+      line[i]!.text = parts[0]!;
+      line.splice(
+        i + 1,
+        0,
+        ...parts.slice(1).map((text) => ({ key: `${x.key}.${++made.current}`, text, from: [], first: text })),
+      );
+    });
+  };
+  const note = (x: Sentence): ReactNode => {
+    const bad = past.get(x.key),
+      from = fromOf(x.key);
+    return (
+      <>
+        {bad && <p className="said no">{bad.say}.</p>}
+        {from.map((t, i) => (
+          <div key={t}>
+            <p className="own">
+              <span data-end={`from:${i}`}>{t}</span>
+            </p>
+            <p className="said">
+              {whereFrom(t, p) === 'your resume' ? 'On your resume' : `${whereFrom(t, p)}, on your resume`}
+            </p>
+          </div>
+        ))}
+        {!from.length && !bad && <p className="said">This makes no claim about you, so it needs no proof.</p>}
+        <div className="line">
+          {x.text !== x.first && (
+            <button
+              className="button slim"
+              onClick={() => {
+                const was = x.text;
+                put(x.key, x.first);
+                say('Put back', () => put(x.key, was));
+              }}
+            >
+              Put it back
+            </button>
+          )}
+          <ChangeIt id={x.key} />
+          <button className="button slim plain" onClick={() => takeOut(x)}>
+            Take it out
+          </button>
+        </div>
+      </>
+    );
+  };
+  const line = (k: 'greeting' | 'closing', label: string) => (
+    <Spot id={k} as="span" note={<ChangeIt id={k} />}>
+      <Words id={k} label={label} value={s[k]} set={(t) => change((d) => void (d[k] = t))} hint={label} />
+    </Spot>
+  );
+  const n = past.size;
+  return (
+    <Desk
+      job={job}
+      letter
+      title={
+        n
+          ? `${n === 1 ? 'One sentence has' : `${n} sentences have`} no proof on your resume`
+          : 'Every claim points to a line on your resume'
+      }
+      bad={n > 0}
+      full={
+        fit.over > 0 &&
+        `This runs onto a second page by about ${fit.over === 1 ? 'one line' : `${fit.over} lines`}. Take something out to keep it to one.`
+      }
+      start={
+        [...past.keys()][0] ?? all.find((x) => asks.some((a) => a.spots.includes(x.key)))?.key ?? all[0]?.key ?? null
+      }
+      asks={asks}
+      off={[]}
+      lacks={lacks}
+      threads={threads}
+      past={new Map([...past].map(([k, v]) => [k, v.words]))}
+      saving={saving}
+      again={again(saving)}
+      main={() => <GetPdf flush={saving.flush} href={`/api/jobs/${id}/letter/pdf`} />}
+    >
+      <div
+        className="cv letter-paper"
+        data-edge
+        ref={page}
+        role="group"
+        aria-label={`${c.name}’s cover letter`}
+        style={{ '--size': fit.size } as React.CSSProperties}
+      >
+        <div className="cv-in">
+          <p className="name">{c.name}</p>
+          <p className="contact">{[c.location, c.phone, c.email, ...c.links].filter(Boolean).join(' • ')}</p>
+          <p className="gap" suppressHydrationWarning>
+            {today}
+          </p>
+          <div className="para">{line('greeting', 'Greeting')}</div>
+          {s.paragraphs.map((x, i) =>
+            x.length ? (
+              <div className="para" key={i}>
+                {x.map((y) => (
+                  <Spot
+                    key={y.key}
+                    id={y.key}
+                    as="span"
+                    mark={past.has(y.key) ? { text: 'No proof', kind: 'no' } : null}
+                    note={note(y)}
+                  >
+                    <Words
+                      id={y.key}
+                      label={`Paragraph ${i + 1}, sentence ${x.indexOf(y) + 1}`}
+                      value={y.text}
+                      set={(t) => put(y.key, t)}
+                      done={(was) => done(y, was)}
+                      hint="Leave it empty to take it out"
+                    />{' '}
+                  </Spot>
+                ))}
+              </div>
+            ) : null,
+          )}
+          <div className="para">
+            {line('closing', 'Ending')}
+            <br />
+            {c.name}
+          </div>
+        </div>
+      </div>
+    </Desk>
+  );
+}

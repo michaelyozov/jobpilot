@@ -96,7 +96,11 @@ export function useSettled<T>(value: T, ms = 400): T {
 // ---------------------------------------------------------------- the page itself
 
 /** Runs `fits` on a full size copy of the page, laid out the way the PDF is. Works at any screen width. */
-export function onPaper<T>(page: HTMLElement, width: number, fits: (copy: HTMLElement, size: (pt: number) => number) => T): T {
+export function onPaper<T>(
+  page: HTMLElement,
+  width: number,
+  fits: (copy: HTMLElement, size: (pt: number) => number) => T,
+): T {
   const copy = page.cloneNode(true) as HTMLElement;
   copy.querySelectorAll('[data-aside]').forEach((x) => x.remove());
   copy.querySelectorAll('[data-end]').forEach((x) => x.removeAttribute('data-end'));
@@ -136,6 +140,8 @@ interface Place {
   /** The line being typed in. On a phone the first tap only reads. */
   editing: string | null;
   edit: (id: string | null) => void;
+  /** What the picked line answers, when there is no room for the left margin. */
+  answers: string[];
 }
 const Where = createContext<Place>(null!);
 export const usePlace = () => useContext(Where);
@@ -165,7 +171,7 @@ export function Spot({
   children: ReactNode;
   line?: string;
 }) {
-  const { at, pick, go } = usePlace(),
+  const { at, pick, go, answers } = usePlace(),
     on = at === id;
   return (
     <Tag
@@ -193,6 +199,17 @@ export function Spot({
       )}
       {on && note && (
         <div className="beside" data-aside role="group" aria-label="About this line" id={`about-${id}`}>
+          {answers.length > 0 && (
+            <p className="answers">
+              They ask for{' '}
+              {answers.map((a, i) => (
+                <span key={a}>
+                  {i > 0 && (i === answers.length - 1 ? ' and ' : ', ')}
+                  <span data-end={`ask:${a}`}>{a}</span>
+                </span>
+              ))}
+            </p>
+          )}
           {note}
         </div>
       )}
@@ -413,7 +430,7 @@ export function Desk({
   usePastWords(box, past);
   const lit = asks.filter((a) => at && a.spots.includes(at));
   return (
-    <Where value={{ at, pick, go, phone, editing, edit }}>
+    <Where value={{ at, pick, go, phone, editing, edit, answers: narrow ? lit.map((a) => a.name) : [] }}>
       <div ref={box}>
         <Strip title={title} bad={bad} job={job} saving={saving} main={main(go)} again={again} />
         {full && <p className="desk-full">{full}</p>}
@@ -460,7 +477,6 @@ export function Desk({
           </div>
         </Threads>
       </div>
-      {narrow && lit.length > 0 && <span className="sr">Answers what they ask: {lit.map((a) => a.name).join(', ')}</span>}
     </Where>
   );
 }
