@@ -1,0 +1,752 @@
+[
+  {
+    "line": "Currently enrolled in a Graphic Design, Visual Communication, Creative Marketing, engineering, or related program at a university or college.",
+    "label": "check",
+    "why": "engineering or \"related\" might include computer science, the employer decides"
+  },
+  {
+    "line": "Curious about how systems work and excited to solve challenging technical problems",
+    "label": "judge",
+    "why": "an attitude"
+  },
+  {
+    "line": "Good communication and documentation skills.",
+    "label": "judge",
+    "why": "a soft skill"
+  },
+  {
+    "line": "Strong Knowledge of programming (Javascript or Python preferred) and web development fundamentals",
+    "label": "have",
+    "why": "Python, and a web app in Flask. \"Strong\" is praise, not a bar anyone can check"
+  },
+  {
+    "line": "Willing and able to travel to field facilities as required.",
+    "label": "judge",
+    "why": "travel: neither the resume nor the setup covers it"
+  },
+  {
+    "line": "Initiative & Innovation: you proactively identify and solve problems.",
+    "label": "judge",
+    "why": "a soft skill"
+  },
+  {
+    "line": "A project you can demonstrate and explain what you personally built. Experience with coding agents, APIs, data integrations, or AI workflows.",
+    "label": "partly",
+    "why": "has a project to show, nothing about agents, APIs or integrations"
+  },
+  {
+    "line": "Some courses completed in application development.",
+    "label": "none",
+    "why": "the courses named are Data Structures and Databases"
+  },
+  {
+    "line": "Ability to work independently and as part of a team.",
+    "label": "judge",
+    "why": "a soft skill"
+  },
+  {
+    "line": "Recent graduate (or in final year) of a university or college program in agriculture (animal science, agricultural business or related), computer science, data science, engineering or a related field.",
+    "label": "partly",
+    "why": "computer science fits, but he is neither a graduate nor in his final year"
+  },
+  {
+    "line": "Working towards an Undergraduate degree in Mechanical Engineering",
+    "label": "none",
+    "why": "a different degree"
+  },
+  {
+    "line": "You can name which of our seven areas you want to work in and sketch, concretely, what you would try to build or measure there.",
+    "label": "judge",
+    "why": "a question for the person"
+  },
+  {
+    "line": "(ROI) evaluation x activity x account",
+    "label": "judge",
+    "why": "not a requirement anyone could meet"
+  },
+  {
+    "line": "Able to obtain Canadian Controlled Goods Program (CGP) clearance",
+    "label": "check",
+    "why": "clearance is never on the resume or in the setup"
+  },
+  {
+    "line": "Curiosity about current industry trends in technology, performance, and software development practices to deliver business results.",
+    "label": "judge",
+    "why": "an attitude"
+  },
+  {
+    "line": "Experience using Omega 365 and TEDS is an asset.",
+    "label": "none",
+    "why": "neither tool is shown"
+  },
+  {
+    "line": "Collaboration: Demonstrated ability to work on team projects, collaborate effectively with technical groups, and communicate progress to mentors and stakeholders.",
+    "label": "judge",
+    "why": "a soft skill"
+  },
+  {
+    "line": "Basic understanding of data management, databases, or data processing.",
+    "label": "have",
+    "why": "a Databases course, and trip history stored in PostgreSQL"
+  },
+  {
+    "line": "Hands-on prototyping skills: assembly, hand and shop tools, and measuring instruments.",
+    "label": "none",
+    "why": "no workshop skills shown"
+  },
+  {
+    "line": "Research experience in a graduate setting in any of the topics above.",
+    "label": "none",
+    "why": "no research shown"
+  },
+  {
+    "line": "Proficiency in Microsoft Office Suite (Excel, PowerPoint, SharePoint).",
+    "label": "partly",
+    "why": "Excel only"
+  },
+  {
+    "line": "Data analysis experience",
+    "label": "none",
+    "why": "counting stock in Excel is not data analysis experience"
+  },
+  {
+    "line": "Knowledge and understanding of municipal asset management systems would be considered an asset.",
+    "label": "none",
+    "why": "not shown"
+  },
+  {
+    "line": "Solid foundation in regression, classification, and hypothesis testing, with the ability to surface patterns in large-scale tabular data.",
+    "label": "none",
+    "why": "no statistics shown"
+  },
+  {
+    "line": "Experience with Microsoft 365 (Outlook, Teams, SharePoint, OneDrive)",
+    "label": "none",
+    "why": "none of the four apps is shown"
+  },
+  {
+    "line": "Hands on experience working with Pytorch, experimenting with and deploying models, for inference or training.",
+    "label": "none",
+    "why": "not shown"
+  },
+  {
+    "line": "Experience conducting independent research and translating ideas into working systems.",
+    "label": "none",
+    "why": "no research shown"
+  },
+  {
+    "line": "Project management experience and expertise including PMP Certification considered an asset.",
+    "label": "none",
+    "why": "not shown"
+  },
+  {
+    "line": "Record of high academic achievement (GPA 3.0 or higher preferred).",
+    "label": "check",
+    "why": "grades are unknown"
+  },
+  {
+    "line": "Intermediate knowledge of Microsoft Office applications, especially Excel and PowerPoint; familiarity with Power BI, SharePoint, or Power Apps is an asset.",
+    "label": "partly",
+    "why": "Excel, but not PowerPoint"
+  },
+  {
+    "line": "Strong attention to detail, organizational skills, and ability to manage large datasets accurately.",
+    "label": "judge",
+    "why": "soft skills"
+  },
+  {
+    "line": "Familiarity with cloud data platforms such as Databricks, Snowflake, or Google BigQuery",
+    "label": "none",
+    "why": "not shown"
+  },
+  {
+    "line": "Experience working in automation, robotics and/or electromechanical systems.",
+    "label": "none",
+    "why": "not shown"
+  },
+  {
+    "line": "You have good presentation skills and consistently demonstrate professionalism",
+    "label": "judge",
+    "why": "a soft skill"
+  },
+  {
+    "line": "Project coordination and cross-functional collaboration.",
+    "label": "judge",
+    "why": "a soft skill"
+  },
+  {
+    "line": "Experience independently designing experiments, selecting appropriate baselines and analyzing model errors",
+    "label": "none",
+    "why": "not shown"
+  },
+  {
+    "line": "A hands-on work ethic, curiosity, learning agility, and ability to take ownership of assigned deliverables.",
+    "label": "judge",
+    "why": "an attitude"
+  },
+  {
+    "line": "You need to be comfortable working in French.",
+    "label": "check",
+    "why": "languages are unknown"
+  },
+  {
+    "line": "Experience with model routing, inference optimization, prompt compression, or cost optimization.",
+    "label": "none",
+    "why": "not shown"
+  },
+  {
+    "line": "Strong interest in product management, technology products, and innovation.",
+    "label": "judge",
+    "why": "an interest"
+  },
+  {
+    "line": "Ability to analyze and improve efficiency, scalability, and stability of various systems",
+    "label": "judge",
+    "why": "too general for a resume line to prove"
+  },
+  {
+    "line": "A current undergraduate student enrolled at a university or college in Canada and also;",
+    "label": "check",
+    "why": "an undergraduate, but the resume doesn't say the school is in Canada"
+  },
+  {
+    "line": "Currently pursuing a Bachelor’s or Master’s degree in a design-related field, such as UX/UI, Interaction Design, Human Interface, Computer Science, HCI, or a related discipline.",
+    "label": "have",
+    "why": "a bachelor's in computer science, which the line names"
+  },
+  {
+    "line": "Programming or scripting experience used to automate calculations, process test data, or improve engineering workflows",
+    "label": "partly",
+    "why": "programs in Python, but not for calculations, test data or engineering"
+  },
+  {
+    "line": "Interpersonal skills with ability to work in a cross functional, diverse team.",
+    "label": "judge",
+    "why": "a soft skill"
+  },
+  {
+    "line": "Hands-on knowledge of state-of-the-art ML methods, such as Transformers, diffusion models, and reinforcement learning",
+    "label": "none",
+    "why": "not shown"
+  },
+  {
+    "line": "Pouvoir se déplacer entre nos sites de Saint-Hubert et de Chambly",
+    "label": "judge",
+    "why": "travel between sites: neither the resume nor the setup covers it"
+  },
+  {
+    "line": "Candidates must have completed at least their sophomore or 2nd year before the start of the summer internship to be eligible for internship positions.",
+    "label": "check",
+    "why": "second year ends in April 2027, so it isn't completed yet"
+  },
+  {
+    "line": "Exposure to driver or board-level software development and integration is considered an asset.",
+    "label": "none",
+    "why": "not shown"
+  },
+  {
+    "line": "A constant desire to learn and improve",
+    "label": "judge",
+    "why": "an attitude"
+  },
+  {
+    "line": "Currently pursuing a Bachelor's or Master's degree in Computer Science from a university in Canada (required), with a graduation date between December 2027 and Summer 2028 (required). For any candidates who are master's students who worked between their bachelor's and master's programs: candidates should also have less than 2 years of relevant full-time work experience",
+    "label": "partly",
+    "why": "a bachelor's in computer science, but he finishes in April 2029"
+  },
+  {
+    "line": "2nd year Technology Program (Mechanical, Automation, Electrical).",
+    "label": "partly",
+    "why": "second year, but not in one of these programs"
+  },
+  {
+    "line": "Expected graduation date of November 2027 or later.",
+    "label": "have",
+    "why": "finishes in April 2029, which is later"
+  },
+  {
+    "line": "Currently enrolled in, a recognized post-secondary co-op program in Engineering, Computer Science, Business Technology Management, Information Systems, Commerce, Data Analytics or a related discipline, with eligibility for an approved co-op or work-integrated learning program.",
+    "label": "check",
+    "why": "computer science fits, co-op is unknown"
+  },
+  {
+    "line": "Please include your resume and unofficial transcripts in one PDF in the attachment section under Resume/CV when you create your profile to apply",
+    "label": "judge",
+    "why": "an instruction for applying"
+  },
+  {
+    "line": "Legally eligible to work in Canada.",
+    "label": "check",
+    "why": "citizenship or permit is unknown"
+  },
+  {
+    "line": "Valid driver's licence preferred.",
+    "label": "check",
+    "why": "a driver's licence is unknown"
+  },
+  {
+    "line": "Fluency in a language besides English. Our models speak 100+ of them",
+    "label": "check",
+    "why": "languages are unknown"
+  },
+  {
+    "line": "2–5 years of experience writing embedded C/C++ firmware on real hardware.",
+    "label": "none",
+    "why": "no C or C++, and no years of it"
+  },
+  {
+    "line": "Be enrolled in your second or third year in a university program in information technology, information systems, business administration, software engineering or a related field.",
+    "label": "have",
+    "why": "second year, and computer science is plainly related to software engineering and IT"
+  },
+  {
+    "line": "A degree in statistics, data science, applied mathematics, marketing analytics, economics, computer science or a related quantitative field -- completed in 2024, 2025 or 2026, or graduating by August 2027 with no classes or exams during the internship (a final co-op term with us counts)",
+    "label": "partly",
+    "why": "computer science fits, but 2029 is after August 2027"
+  },
+  {
+    "line": "Eligible for a formal co-op or internship program through your university; previous internship experience is an asset.",
+    "label": "check",
+    "why": "co-op is unknown"
+  },
+  {
+    "line": "You have built or maintained production-grade applications.",
+    "label": "partly",
+    "why": "built an app, but nothing says it was used in production"
+  },
+  {
+    "line": "Well-rounded applicants with leadership roles in student organizations or extra-curricular activities. Must be legally authorized to work full-time in the country of hire without requiring current or future sponsorship for employment.",
+    "label": "check",
+    "why": "the right to work is unknown"
+  },
+  {
+    "line": "Valid Ontario G driver's licence and access to a reliable vehicle for farm visits.",
+    "label": "check",
+    "why": "a licence and a vehicle are unknown"
+  },
+  {
+    "line": "Professional working proficiency in English.",
+    "label": "check",
+    "why": "languages are unknown"
+  },
+  {
+    "line": "You are pursuing a B.S. or M.S. Degree in Computer Science or equivalent, have no more than 2 years of full-time work experience, and are graduating between Fall 2027 to Summer 2028.You are available for a May or June 2027 start date (Internships are only hosted during the Summer)",
+    "label": "partly",
+    "why": "a bachelor's in computer science, but he finishes in April 2029"
+  },
+  {
+    "line": "University - enrolled in 3rd Year Computer Engineering or Software Engineering/Technology program",
+    "label": "none",
+    "why": "second year, and neither program is his"
+  },
+  {
+    "line": "A deep understanding of computer science, obtained through the pursuit of a Master's degree in Computer Science, Machine Learning, or a closely related field, with the expectation of graduating in winter 2027 or spring/summer 2028.",
+    "label": "none",
+    "why": "a master's, and he finishes in 2029"
+  },
+  {
+    "line": "Must be enrolled in an accredited post-secondary institution and return to full time studies in the fall",
+    "label": "check",
+    "why": "full time and the plan to return are unknown"
+  },
+  {
+    "line": "Minimum overall GPA of 3.0",
+    "label": "check",
+    "why": "grades are unknown"
+  },
+  {
+    "line": "Legally permitted to work in Canada",
+    "label": "check",
+    "why": "the right to work is unknown"
+  },
+  {
+    "line": "A valid Class 5 Driver's License or extra-provincial equivalent, without learner's restrictions is preferred",
+    "label": "check",
+    "why": "a licence is unknown"
+  },
+  {
+    "line": "Maîtrise de l’anglais (parlé et écrit) niveau intermédiaire. La personne qui occupera le poste aura à communiquer avec nos employé·es et partenaire externes anglophones à l'extérieur du Québec de manière régulière.",
+    "label": "check",
+    "why": "languages are unknown"
+  },
+  {
+    "line": "1+ years of academic experience with programming languages such as C, C++, Python, etc",
+    "label": "check",
+    "why": "knows Python, but the resume doesn't say for how long"
+  },
+  {
+    "line": "Currently enrolled in a bachelor's degree in electrical engineering, computer engineering, mechatronics, or a related field; final-year students are preferred.",
+    "label": "partly",
+    "why": "a bachelor's in a nearby field, and not in his final year"
+  },
+  {
+    "line": "Your anticipated graduation date is between December 2027 and July 2028",
+    "label": "none",
+    "why": "April 2029 is outside the window"
+  },
+  {
+    "line": "Currently enrolled in a post-secondary co-op program in Computer Science, Software Engineering, Computer Engineering, Geomatics, or a related field.",
+    "label": "check",
+    "why": "computer science fits, co-op is unknown"
+  },
+  {
+    "line": "Minimum GPA of 3.0.",
+    "label": "check",
+    "why": "grades are unknown"
+  },
+  {
+    "line": "Authorized to work in Canada and available for 4 or more months.",
+    "label": "check",
+    "why": "the right to work and the months he is free are unknown"
+  },
+  {
+    "line": "Background in Quantum Information Science, or AI for chemistry with expertise in one of the following: quantum chemistry, quantum machine learning, or applied quantum algorithms, robotics for self-driving labs, generative models for chemistry, or computational agentic frameworks.",
+    "label": "none",
+    "why": "not shown"
+  },
+  {
+    "line": "Strong communication and collaboration skills in both French and English, with the ability to communicate clearly with technical and non-technical audiences. English fluency is required to collaborate effectively with colleagues, clients, and partners outside Quebec, where English is the primary working language.",
+    "label": "check",
+    "why": "languages are unknown"
+  },
+  {
+    "line": "At least 1 year of university education, or equivalent work experience.",
+    "label": "have",
+    "why": "at university since September 2025, so more than a year"
+  },
+  {
+    "line": "Preferred candidates will be in their third or fourth year of study.",
+    "label": "none",
+    "why": "he is in second year"
+  },
+  {
+    "line": "Currently pursuing a Bachelors, Masters or PhD degree in a writing or UX-adjacent field like English, Journalism, User Experience, Design, Education, Sociology, Psychology or Creative Writing from a university in Canada, with a graduation date between December 2027 and Summer 2028 (required)",
+    "label": "none",
+    "why": "a writing or design degree, and the date is outside too"
+  },
+  {
+    "line": "Currently enrolled in an MS or PhD program in Computer Science, Machine Learning, Statistics, Mathematics, Operations Research, or a related field, and returning to that program after the co-op.",
+    "label": "none",
+    "why": "a master's or PhD"
+  },
+  {
+    "line": "Proven ability to manage small upgrade projects from planning to execution.",
+    "label": "judge",
+    "why": "too general for a resume line to prove"
+  },
+  {
+    "line": "A valid driver's license and access to a reliable vehicle may be required depending on the project site/location.",
+    "label": "check",
+    "why": "a licence and a vehicle are unknown"
+  },
+  {
+    "line": "Fluency in English and French, both written and spoken.",
+    "label": "check",
+    "why": "languages are unknown"
+  },
+  {
+    "line": "Excellent programming skills in C/C++, at least 2 years of professional or academic experience.",
+    "label": "none",
+    "why": "no C or C++"
+  },
+  {
+    "line": "Completion of 2nd or 3rd year of a Computer Science or computer engineering program registered in a co-op program at a recognized post-secondary institution.",
+    "label": "check",
+    "why": "second year ends in April 2027, and co-op is unknown"
+  },
+  {
+    "line": "A degree in business, information systems, computer science, data or analytics, engineering, health informatics or a related field -- completed in 2024, 2025 or 2026, or graduating by August 2027 with no classes or exams during the internship (a final co-op term with us counts)",
+    "label": "partly",
+    "why": "computer science fits, but 2029 is after August 2027"
+  },
+  {
+    "line": "Actively pursuing a degree in Computer Science, Mathematics, Data Science, or a closely related field, with intent to return to school after the internship",
+    "label": "check",
+    "why": "computer science fits, the plan to return is his to confirm"
+  },
+  {
+    "line": "A valid Ontario driver’s license (minimum Class G), in good standing and reliable vehicle.",
+    "label": "check",
+    "why": "a licence and a vehicle are unknown"
+  },
+  {
+    "line": "Pouvoir communiquer en français; l'anglais est un atout",
+    "label": "check",
+    "why": "languages are unknown"
+  },
+  {
+    "line": "Currently enrolled in a bachelor's degree in software engineering, computer science, computer engineering, or a related field; final-year students are preferred.",
+    "label": "partly",
+    "why": "computer science fits, but he is not in his final year"
+  },
+  {
+    "line": "Currently pursuing a Bachelor's, Master's or PhD degree in Human-Computer Interaction, Anthropology, Design, Psychology, Cognitive Science, or a related field from a university in Canada with a graduation date between December 2027 and Summer 2028 (required)",
+    "label": "partly",
+    "why": "working on a bachelor's, but April 2029 is outside the window"
+  },
+  {
+    "line": "Currently enrolled in a post-secondary program in Aerospace Engineering, Systems Engineering, Electrical Engineering, Mechanical Engineering, Engineering Science, Physics, or a related technical field, with 3+ years completed and returning to studies after the internship.",
+    "label": "none",
+    "why": "second year, and none of these programs is his"
+  },
+  {
+    "line": "Currently pursuing a degree in Computer Science, Software Engineering, or a related field, or have equivalent hands-on experience",
+    "label": "have",
+    "why": "a degree in computer science"
+  },
+  {
+    "line": "Basic understanding of databases and data structures.",
+    "label": "have",
+    "why": "courses in Data Structures and Databases"
+  },
+  {
+    "line": "Analytical and technical curiosity, with comfort working across structured spreadsheets, CRM databases (such as Microsoft Dynamics 365 or Salesforce), Markdown/HTML outputs, or light scripting and API concepts (formal software engineering experience is a bonus, not required)",
+    "label": "check",
+    "why": "Excel is shown, comfort and curiosity can't be"
+  },
+  {
+    "line": "Ability to write, debug, and test code in at least one programming language, demonstrated through a completed project.",
+    "label": "have",
+    "why": "a finished Python project with unit tests"
+  },
+  {
+    "line": "Familiarity with version control (ex. GitHub)",
+    "label": "have",
+    "why": "Git, and a GitHub page"
+  },
+  {
+    "line": "Software Development: Proficiency in Python and foundational software development skills, enabling you to write clean, efficient code.",
+    "label": "have",
+    "why": "Python, shown by a project with unit tests"
+  },
+  {
+    "line": "Strong understanding of data analysis and demonstrated experience using tools such as SQL and Power BI through coursework or practical application.",
+    "label": "partly",
+    "why": "SQL, but not Power BI"
+  },
+  {
+    "line": "Strong Python scripting skills, including hands-on experience with data manipulation libraries (e.g., Pandas, NumPy).",
+    "label": "partly",
+    "why": "Python, but not Pandas or NumPy"
+  },
+  {
+    "line": "Diploma or degree in Computer Science, Information Technology, or equivalent experience",
+    "label": "check",
+    "why": "the right field, but he doesn't have the degree yet and the line doesn't say students count"
+  },
+  {
+    "line": "Coursework or projects in embedded systems, microwave and signal integrity, board-level design, or thermal/mechanical engineering using low-level programming (C/C++, Python) or hardware design and/or simulation tools (e.g., CAD, FEA, Verilog).",
+    "label": "partly",
+    "why": "Python, but no hardware work"
+  },
+  {
+    "line": "Demonstrated experience using MS Office Suite (i.e. Excel, PowerPoint, Project).",
+    "label": "partly",
+    "why": "Excel only"
+  },
+  {
+    "line": "Proficiency in Microsoft Excel, including PivotTables, for organizing, analyzing, and presenting data.",
+    "label": "partly",
+    "why": "Excel, but not PivotTables"
+  },
+  {
+    "line": "You are enrolled in an undergraduate degree in Business, Commerce, Management, Public Policy, Social Sciences, or a related field",
+    "label": "none",
+    "why": "a different kind of degree"
+  },
+  {
+    "line": "Proficiency in Python and experience with a deep learning framework such as PyTorch",
+    "label": "partly",
+    "why": "Python, but no deep learning framework"
+  },
+  {
+    "line": "Experience working with APIs, Git, databases, and standard software engineering practices.",
+    "label": "partly",
+    "why": "Git and databases, but the resume never says API"
+  },
+  {
+    "line": "Technical fluency is an asset (e.g. understanding APIs and cloud services, Git/GitHub, or LLM development experience such as prompt engineering, RAG, or building AI agents).",
+    "label": "have",
+    "why": "Git and GitHub, one of the examples given"
+  },
+  {
+    "line": "Pursuing a Computer Science or Computer Engineering degree or certification or another closely related technology program.",
+    "label": "have",
+    "why": "a computer science degree"
+  },
+  {
+    "line": "An ongoing or recently completed (within the last 12 months) PhD in Computer Science, Mathematics, AI or a related field",
+    "label": "none",
+    "why": "a PhD"
+  },
+  {
+    "line": "Actively enrolled in a bachelor’s or master’s degree throughout the entire duration of the summer internship. Strongly preferred degree in Construction Engineering, Building Management, Construction Management, or equivalent degree.",
+    "label": "partly",
+    "why": "enrolled until 2029, but not in construction"
+  },
+  {
+    "line": "Papers, open-source contributions or GitHub projects you can point to",
+    "label": "check",
+    "why": "has a GitHub link, but nothing says what is on it"
+  },
+  {
+    "line": "Foundational knowledge of at least one programming language: Python, TypeScript, JavaScript, or Java.",
+    "label": "have",
+    "why": "Python and Java"
+  },
+  {
+    "line": "Experience with at least one programming language (SQL preferred; Snowflake considered an asset).",
+    "label": "have",
+    "why": "SQL, Python and Java. Snowflake is only a bonus"
+  },
+  {
+    "line": "Previous customer service, survey, research, or public-facing experience.",
+    "label": "have",
+    "why": "a cashier who helped 100 customers a day"
+  },
+  {
+    "line": "Basic coding or scripting skills (e.g., Python, JavaScript or SQL) are an asset",
+    "label": "have",
+    "why": "Python and SQL"
+  },
+  {
+    "line": "Proficiency in Microsoft Office, with solid data visualization skills in Excel.",
+    "label": "partly",
+    "why": "Excel, but no charts"
+  },
+  {
+    "line": "Exposure to scripting or automation (Python, RPA tools).",
+    "label": "have",
+    "why": "Python"
+  },
+  {
+    "line": "Solid programming skills in Python and familiarity with C++.",
+    "label": "partly",
+    "why": "Python, but not C++"
+  },
+  {
+    "line": "Currently pursuing a degree in Computer Science, Information Systems, Software Engineering, Business Technology Management, or a related discipline.",
+    "label": "have",
+    "why": "a computer science degree"
+  },
+  {
+    "line": "Experience with databases, analytic applications, and programming languages (e.g. data modeling, SQL, R, Java)",
+    "label": "partly",
+    "why": "databases, SQL and Java, but no analytic application"
+  },
+  {
+    "line": "Proficiency in data analysis, statistical modelling, data visualization, Python, or AI software tools is considered an asset.",
+    "label": "have",
+    "why": "Python, and one of the list is enough"
+  },
+  {
+    "line": "Experience with SQL, Python, or data visualization.",
+    "label": "have",
+    "why": "SQL and Python"
+  },
+  {
+    "line": "Currently enrolled in a Computer Science co-op program at Dalhousie University or NSCC.",
+    "label": "partly",
+    "why": "computer science, but at another school"
+  },
+  {
+    "line": "Programming in Python required, with pandas and numpy for cleaning and analyzing real, imperfect data.",
+    "label": "partly",
+    "why": "Python, but not pandas or numpy"
+  },
+  {
+    "line": "Working towards an Undergraduate degree in Mining/Mineral Resource Engineering",
+    "label": "none",
+    "why": "a different degree"
+  },
+  {
+    "line": "Familiar with web application development.",
+    "label": "have",
+    "why": "built a web app in Flask"
+  },
+  {
+    "line": "Proficient with JavaScript and Python",
+    "label": "partly",
+    "why": "Python, but not JavaScript"
+  },
+  {
+    "line": "Familiarity with at least one programming language (e.g., Python, TypeScript, JavaScript, or similar).",
+    "label": "have",
+    "why": "Python"
+  },
+  {
+    "line": "Proficiency in Microsoft 365 (Word, Excel, PowerPoint, Teams, SharePoint).",
+    "label": "partly",
+    "why": "Excel only"
+  },
+  {
+    "line": "Currently pursuing or recently completed a Master’s or PhD in computer science, robotics, electrical engineering or a related field, with a focus on machine learning, reinforcement learning or robotics.",
+    "label": "none",
+    "why": "a master's or PhD"
+  },
+  {
+    "line": "Familiarity with Git or other version control tools is an asset.",
+    "label": "have",
+    "why": "Git"
+  },
+  {
+    "line": "Pursuing a PhD Degree in Chemistry, Physics, Computer Science, Applied Mathematics, Engineering, or related engineering field.",
+    "label": "none",
+    "why": "a PhD"
+  },
+  {
+    "line": "Monitor and evaluate the effectiveness and efficiency of the Order-to-Cash (OTC) business model.",
+    "label": "judge",
+    "why": "a duty, not something to have"
+  },
+  {
+    "line": "Familiarity with SQL, Excel, Power BI, or other data analysis tools.",
+    "label": "have",
+    "why": "SQL and Excel"
+  },
+  {
+    "line": "Must be pursuing a post-secondary education in Geographic Information Systems (GIS), Urban Planning, Environmental Design and Planning or equivalent.",
+    "label": "none",
+    "why": "a different degree"
+  },
+  {
+    "line": "Currently pursuing a Bachelor’s, Master’s, or PhD in Computer Science, Robotics, Mathematics, Statistics, or a related field.",
+    "label": "have",
+    "why": "a bachelor's in computer science"
+  },
+  {
+    "line": "Strong communication and customer service skills",
+    "label": "judge",
+    "why": "soft skills"
+  },
+  {
+    "line": "Currently pursuing a BS, MS, or PhD in EE, Computer Engineering, Computer Science or Mechanical Engineering",
+    "label": "have",
+    "why": "a bachelor's in computer science"
+  },
+  {
+    "line": "Fluency in Python and experience with PyTorch, JAX, or similar frameworks.",
+    "label": "partly",
+    "why": "Python, but neither framework"
+  },
+  {
+    "line": "Pursing a degree in Information Technologies, Computer Science, Software Engineering or related from a recognized accredited college or university. Candidates MUST be returning to full-time studies following this internship.",
+    "label": "check",
+    "why": "computer science fits, full time and the plan to return are unknown"
+  },
+  {
+    "line": "Proficiency in Python, R, or SQL and familiarity with frameworks like TensorFlow or PyTorch.",
+    "label": "partly",
+    "why": "Python and SQL, but neither framework"
+  },
+  {
+    "line": "Proficiency in C or C++, with some exposure to Python",
+    "label": "partly",
+    "why": "Python, but not C or C++"
+  },
+  {
+    "line": "Exposure to functional programming languages or the functional programming paradigm",
+    "label": "none",
+    "why": "not shown"
+  }
+]
