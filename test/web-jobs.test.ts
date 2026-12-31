@@ -423,3 +423,42 @@ test('a filter takes several choices, and a search I keep comes back', async (t)
   await p.waitForURL(/months=4/);
   assert.deepEqual(s.problems, []);
 });
+
+test('an Ontario post shows what it says and what it doesn’t, and anyone can report a job', async (t) => {
+  const s = await site(t),
+    p = await s.open('/jobs/1');
+  const says = p.getByRole('region', { name: 'What this post says' });
+  await says.waitFor();
+  assert.match(await says.innerText(), /Says what it pays\s+.*\$28 to \$34 per hour/);
+  assert.match(
+    await says.innerText(),
+    /We didn’t find this in the post\. Employers only have to say so if they use it/,
+  );
+  assert.match(await says.innerText(), /not legal advice/);
+  assert.doesNotMatch(await says.innerText(), /broke|illegal|must have|violat/i);
+  await p.getByRole('button', { name: 'Report this job' }).click();
+  assert.ok(await p.getByRole('button', { name: 'Send report' }).isDisabled());
+  await p.getByLabel('It looks like a scam').check();
+  await p.getByLabel(/^What did you see/).fill('They asked for a deposit');
+  assert.deepEqual(await accessible(p), []);
+  await p.getByRole('button', { name: 'Send report' }).click();
+  await p.getByText('It’s in the list to check').waitFor();
+  await p.getByRole('link', { name: 'Canadian Anti-Fraud Centre' }).waitFor();
+  const kept = await s.db.q<{ why: string; note: string }>('SELECT why, note FROM reports');
+  assert.deepEqual(kept, [{ why: 'scam', note: 'They asked for a deposit' }]);
+  for (const at of ['/privacy', '/terms', '/reports']) {
+    await p.goto(s.url + at);
+    await p.getByText('A lawyer hasn’t checked it yet').waitFor();
+    assert.deepEqual(await accessible(p), [], at);
+  }
+  assert.deepEqual(s.problems, []);
+});
+
+test('a logo that won’t load turns back into the first letter', async (t) => {
+  const s = await site(t);
+  await s.db.q("UPDATE companies SET logo = 'gone.png'");
+  const p = await s.open('/jobs/1');
+  await p.locator('.sheet .logo-gone', { hasText: /^M$/ }).waitFor();
+  await p.locator('.row .logo-gone').first().waitFor();
+  assert.equal(await p.locator('.sheet .logo img').count(), 0);
+});

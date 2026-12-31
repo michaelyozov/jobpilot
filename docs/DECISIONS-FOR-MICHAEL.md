@@ -67,8 +67,16 @@ You were away, so I picked. Each one says what it would take to change it. The o
 | | Your right to work can change what a job says, but never the order of jobs | Your rule | Same file |
 | | A job you take off your list is really deleted after an hour | So Undo can bring back its notes, post and timeline | Same file |
 | | Undoing a stage within a minute also removes it from the timeline | A slip isn't part of your history | Same file |
+| | The filter is called "Hide jobs I can’t take", not "Only jobs I can take" | It keeps the unsure ones, so the other name promised too much | `web/parts/Filters.tsx` |
+| | Proof is a link or a person who said yes. No photo or file uploads | Uploads need storage, size limits and virus checks. A link does the job today | `server/proofs.ts` |
+| | A proof link counts as broken only after "not found" twice, a day apart. A site that blocks apps never counts | One bad minute shouldn't embarrass you | `server/worker.ts` |
+| | Broken proof is hidden from the public page | An employer shouldn't click a dead link | `server/routes/proofs.ts` |
+| | Reports from "Report this job" don't store who sent them, and nothing is hidden automatically | Otherwise anyone could take down a real job | `server/routes/jobs.ts` |
+| ★ | Privacy, terms and the report policy are drafts, and each page says so | They only claim what the code does. I'm not a lawyer | `web/app/{privacy,terms,reports}` |
+| | An empty job list from an employer never closes its jobs | It's more often a broken list than a real one | `server/store.ts` |
+| ★ | A post with no readable list of requirements says "check", not "You can apply" | Finding nothing against you isn't the same as reading that you fit | `server/eligible.ts` |
 
-New packages in Stage A: Prettier, to format code. Nothing else.
+New packages in Stage A: Prettier, to format code. In Stage B: `@base-ui/react` (MIT), for menus that work with a keyboard, a screen reader and a phone. Nothing else.
 
 ### Why Margin notes
 
