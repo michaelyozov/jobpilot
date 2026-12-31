@@ -37,12 +37,14 @@ test('a job on two lists stays open until both lose it', async (t) => {
   const { scan } = await engine(t),
     a = listing(1),
     other = { id: 'lever:x', name: 'X' };
-  await scan([a]);
-  await scan([{ ...a, source: other.id }], other);
-  await scan([]);
-  assert.equal((await scan([])).closed, 0);
-  await scan([], other);
-  assert.equal((await scan([], other)).closed, 1);
+  const rest = listing(2),
+    theirs = listing(3, { source: other.id });
+  await scan([a, rest]);
+  await scan([{ ...a, source: other.id }, theirs], other);
+  await scan([rest]);
+  assert.equal((await scan([rest])).closed, 0);
+  await scan([theirs], other);
+  assert.equal((await scan([theirs], other)).closed, 1);
 });
 test('the same posting through two links is one job', async (t) => {
   const { scan, db } = await engine(t),
