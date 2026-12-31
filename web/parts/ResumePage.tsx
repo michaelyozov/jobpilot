@@ -78,6 +78,8 @@ export function ResumePage({
     [summing, setSumming] = useState(false),
     read = useRead(`read:${id}`),
     page = useRef<HTMLDivElement>(null),
+    /** Lines someone typed in themselves, so there is nothing left for them to read. */
+    [typed, setTyped] = useState<Set<string>>(new Set()),
     made = useRef(0);
   const change = (f: (d: Sheet) => void) =>
     set((was) => {
@@ -115,8 +117,10 @@ export function ResumePage({
     unread = !read.ready
       ? []
       : [
-          ...(newSummary && !read.has(s.summary) ? ['summary'] : []),
-          ...lines.filter((b) => b.text.trim() && !mine(b) && !read.has(b.text) && !past.has(b.key)).map((b) => b.key),
+          ...(newSummary && !read.has(s.summary) && !typed.has('summary') ? ['summary'] : []),
+          ...lines
+            .filter((b) => b.text.trim() && !mine(b) && !read.has(b.text) && !typed.has(b.key) && !past.has(b.key))
+            .map((b) => b.key),
         ];
 
   // ---- does it fit
@@ -225,6 +229,7 @@ export function ResumePage({
       const b = find(d, k);
       if (b) b.text = text;
     });
+  const byHand = (k: string) => setTyped((was) => (was.has(k) ? was : new Set(was).add(k)));
   const takeOut = (k: Kind, entry: string, b: Line, was = b.text) => {
     const at = s[k].find((e) => e.id === entry)!.bullets.findIndex((x) => x.key === b.key);
     change((d) => {
@@ -335,7 +340,10 @@ export function ResumePage({
           id={b.key}
           label={`${title}, line ${j + 1}`}
           value={b.text}
-          set={(text) => put(b.key, text)}
+          set={(text) => {
+            put(b.key, text);
+            byHand(b.key);
+          }}
           done={(was) => {
             if (!b.text.trim()) takeOut(k, entry, b, was);
             else read.add(b.text);
@@ -560,7 +568,10 @@ export function ResumePage({
                     id="summary"
                     label="Summary"
                     value={s.summary}
-                    set={(t) => change((d) => void (d.summary = t))}
+                    set={(t) => {
+                      change((d) => void (d.summary = t));
+                      byHand('summary');
+                    }}
                     done={() => (s.summary.trim() ? read.add(s.summary) : setSumming(false))}
                     hint="One or two sentences about you"
                   />

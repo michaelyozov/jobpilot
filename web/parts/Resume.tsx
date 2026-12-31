@@ -74,14 +74,11 @@ export function Resume({
     return (
       <>
         <Edit key={saved.version} start={saved.profile} version={saved.version} check={[]} next={null} />
-        {
-          <p className="muted">
-            Have a newer resume?{' '}
-            <button className="link" onClick={() => setAgain(true)}>
-              Read a new file
-            </button>
-          </p>
-        }
+        <p>
+          <button className="link" onClick={() => setAgain(true)}>
+            Read a newer file
+          </button>
+        </p>
       </>
     );
   if (byHand)
@@ -130,9 +127,7 @@ function Upload({
     wrong = send.error?.message ?? problem;
   return (
     <div className="stack upload">
-      <p className="lead">
-        Workterm reads your resume once. You check every line, and nothing goes on a resume later that isn’t in it.
-      </p>
+      <p className="lead">You check every line. Nothing you didn’t say ever goes on a resume.</p>
       {wrong && (
         <p className="problem" role="alert">
           {wrong}
@@ -148,7 +143,7 @@ function Upload({
         onDrop={dropped}
       >
         <FileUp size={28} aria-hidden />
-        <b>{send.isPending ? 'Opening your file' : 'Drop your resume here, or choose a file'}</b>
+        <b>{send.isPending ? 'Opening your file' : 'Drop your resume, or choose a file'}</b>
         <span className="muted">PDF, Word or text, up to 5 MB</span>
         <input
           className="sr"
@@ -186,21 +181,19 @@ function Upload({
       ) : (
         <div className="line">
           <button className="button" onClick={() => setPaste(true)}>
-            Paste the words
+            Paste it
           </button>
           <button className="button" onClick={byHand}>
             Type it in myself
           </button>
           {cancel && (
             <button className="button plain" onClick={cancel}>
-              Keep the one I have
+              Keep mine
             </button>
           )}
         </div>
       )}
-      <p className="small muted">
-        The words are sent to Claude, the AI that sorts them into parts. The file itself isn’t kept.
-      </p>
+      <p className="small muted">The words go to Claude, an AI, to be sorted. The file isn’t kept.</p>
     </div>
   );
 }
@@ -217,8 +210,7 @@ export function Wait({ since, children = 'Reading your resume' }: { since: strin
       <div>
         <b>{children}</b>
         <p suppressHydrationWarning>
-          {s < 60 ? `${s} seconds so far. It usually takes under a minute.` : 'This is taking longer than usual.'} You
-          can leave this page, and it will be here when you’re back.
+          {s < 60 ? `${s} seconds so far. Usually under a minute.` : 'Slower than usual.'} You can leave and come back.
         </p>
       </div>
     </div>
@@ -287,7 +279,7 @@ function Edit({
           {...(more.long && { rows: 1 })}
           onChange={(e) => change((n) => put(n, e.target.value))}
         />
-        {flagged && <small>Not word for word in your resume. Is it right?</small>}
+        {flagged && <small>Not word for word. Is it right?</small>}
       </label>
     );
   };
@@ -333,7 +325,7 @@ function Edit({
             })}
           </div>
           <div className="bullets">
-            <span className="small muted">What you did, one thing per line</span>
+            <span className="small muted">What you did, line by line</span>
             {e.bullets.map((b, j) => (
               <div key={j}>
                 {line(
@@ -375,7 +367,7 @@ function Edit({
   );
   return (
     <form
-      className="resume"
+      className="resume sheet-form"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate();
@@ -385,11 +377,11 @@ function Edit({
         <p className="note">
           {left.length ? (
             <>
-              <b>{left.length === 1 ? 'One part needs' : `${left.length} parts need`} a look.</b> They’re marked below,
-              because they aren’t word for word in your resume.
+              <b>{left.length === 1 ? 'One part needs' : `${left.length} parts need`} a look.</b> We couldn’t find{' '}
+              {left.length === 1 ? 'it' : 'them'} word for word in your file.
             </>
           ) : (
-            'You’ve checked everything that was marked.'
+            'You’ve checked everything.'
           )}
         </p>
       )}
@@ -529,7 +521,7 @@ function Edit({
             Start over
           </button>
         )}
-        {!fresh && !dirty && <span className="muted small">Everything is saved</span>}
+        {!fresh && !dirty && <span className="muted small">Saved</span>}
       </div>
     </form>
   );
