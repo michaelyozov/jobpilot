@@ -1149,6 +1149,11 @@ textarea::placeholder {
 }
 
 .logo-gone {
-  font-weight: 700;
-  color: #41464b;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: var(--sunken);
+  color: var(--ink2);
+  font: 600 calc(var(--size, var(--logo)) * 0.44) / 1 var(--font-title);
 }

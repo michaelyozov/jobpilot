@@ -55,11 +55,15 @@ async function told(who: Send, id: number): Promise<string | null> {
   return verdict?.answer ?? null;
 }
 
-test('a post that was read and asks for nothing can be taken', async (t) => {
-  const { me, job } = await pages(t, [page()]);
+// Two things a second year computer science student has, so the answer can be a real "You can apply".
+const ASKS = `${'We build useful tools for people. '.repeat(5)}</p><h3>Requirements</h3><ul><li>Currently enrolled in a computer science degree</li><li>Python</li></ul><p>`;
+test('a post that was read says "You can apply" only when it has requirements to read', async (t) => {
+  const { me, job } = await pages(t, [page(ASKS), page()]);
 
   assert.equal((await job(1)).detail, 'read');
   assert.equal(await told(me, 1), 'can');
+  assert.equal((await job(2)).detail, 'read');
+  assert.equal(await told(me, 2), 'check', 'nothing was found that says who they want');
 });
 test('a post nobody could read never says "You can apply"', async (t) => {
   const { me, job, pass, settle } = await pages(t, [
@@ -103,7 +107,7 @@ test('once the page can be read, the answer changes, and a later failure does no
   const { me, job, change, pass, settle } = await pages(t, [new HumanOnly('no')]);
   assert.equal(await told(me, 1), 'check');
 
-  change(1, page());
+  change(1, page(ASKS));
   pass(31 * DAY);
   await settle();
   assert.deepEqual([(await job(1)).detail, await told(me, 1)], ['read', 'can']);

@@ -32,7 +32,7 @@
   color: var(--ink2);
 }
 .count {
-  color: var(--ink3);
+  color: var(--ink2);
   font-weight: 400;
 }
 .filter[aria-pressed='true'] .count {
@@ -94,7 +94,7 @@
   justify-content: center;
   width: 36px;
   padding: 0;
-  color: var(--ink3);
+  color: var(--ink2);
 }
 .menu-last {
   color: var(--accent);

@@ -3,7 +3,7 @@
   max-width: 680px;
   margin: 0 auto;
   padding: 56px var(--s5) 96px;
-  font-size: 17px;
+  font-size: var(--t4);
   line-height: 1.6;
 }
 .plain-page h1 {
