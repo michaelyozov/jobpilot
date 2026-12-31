@@ -34,8 +34,8 @@ export function createApi(app: App, token = randomBytes(24).toString('base64url'
     if (id && !job) throw new Bad('Job not found', 404);
     const work = (kind: string) => app.store.db.prepare(`SELECT state, error FROM tasks WHERE key=? AND state IN ('pending','running')`).get(`${kind}:${id}`) !== undefined;
     switch (route) {
-      case 'GET /api/state': return send(res, { profile: app.profile ?? null, settings: app.settings, scanning: app.scanning, lastScan: app.store.get('lastScan') ?? null, pending: app.store.pending(), email: app.email, checkingEmail: app.checkingEmail, answers: app.answers, version: app.store.version() + app.fills.size, draft: app.store.get('draft') ?? null, autostart: autostartAvailable ? autostartOn() : null });
-      case 'PUT /api/profile': app.store.set('profile', normalizeProfile(await json(req))); app.store.set('draft', null); return send(res, app.profile);
+      case 'GET /api/state': return send(res, { profile: app.profile ?? null, settings: app.settings, scanning: app.scanning, lastScan: app.store.get('lastScan') ?? null, pending: app.store.pending().map((p) => p.kind === 'rerate' ? { ...p, count: app.toRate() } : p), email: app.email, checkingEmail: app.checkingEmail, answers: app.answers, version: app.store.version() + app.fills.size, draft: app.store.get('draft') ?? null, autostart: autostartAvailable ? autostartOn() : null });
+      case 'PUT /api/profile': app.saveProfile(normalizeProfile(await json(req))); app.store.set('draft', null); return send(res, app.profile);
       // An imported resume waits here until the user says it is right. Nothing uses it before that.
       case 'PUT /api/draft': { const b = await json(req); app.store.set('draft', b.profile ? { profile: normalizeProfile(b.profile), unverified: (Array.isArray(b.unverified) ? b.unverified : []).filter((x: unknown) => typeof x === 'string').slice(0, 200) } : null); return send(res, app.store.get('draft')); }
       case 'POST /api/import': { const draft = await importResume(app.model, app.settings.tailorModel, await resumeText(new Uint8Array(await body(req)))); app.store.set('draft', draft); return send(res, draft); }

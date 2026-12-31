@@ -56,7 +56,9 @@ export function checkSettings(v: any): Settings {
 /** Names a resume line by the facts behind it, so it survives reordering. */
 export const lineKey = (sources: string[]): string => sources.join('+');
 export interface EmailStatus { address: string; at: number | null; jobs: number; updates: number; error: string | null }
-const HOUR = 3_600_000;
+const HOUR = 3_600_000, QUIET = 2 * 60_000;
+/** Rated, still in play, and rated with an older resume than the current one. */
+const STALE = `score IS NOT NULL AND description IS NOT NULL AND rated_for<? AND status IN ('described','scored','tailored','ready','failed')`;
 const sameJob = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 export class App {
@@ -70,12 +72,23 @@ export class App {
     this.tracker = new Tracker(this.store); this.#mail = o.mail; this.#secrets = o.secrets; this.#notify = o.notify ?? (() => {});
     this.logos = new Logos(this.store, o.http as HttpClient & LogoHttp, join(o.dir, 'logos'));
     this.#forms = o.forms ?? new FormBrowser(join(o.dir, 'browser'));
-    this.worker = new Worker(this.store, { logos: () => this.#allLogos(), estimate: () => this.#estimate(), describe: describeHandler(this.store, o.http), score: (t) => this.#score(t.jobId!), tailor: (t) => this.#tailor(t.jobId!) },
-      (t, error) => { if (t.jobId) this.#failed(t.jobId, t.kind, plain(error)); });
+    this.worker = new Worker(this.store, { logos: () => this.#allLogos(), estimate: () => this.#estimate(), rerate: () => this.#rerate(), describe: describeHandler(this.store, o.http), score: (t) => this.#score(t.jobId!), tailor: (t) => this.#tailor(t.jobId!) },
+      (t, error) => { if (t.kind === 'rerate') this.#rerateAfter = this.store.now() + HOUR; if (t.jobId) this.#failed(t.jobId, t.kind, plain(error)); });
   }
 
   get settings(): Settings { const s = this.store.get<Settings>('settings'); return s ? { ...DEFAULTS, ...s, search: { ...DEFAULTS.search, ...s.search } } : DEFAULTS; }
   get profile(): Profile | undefined { return this.store.get<Profile>('profile'); }
+  /** Which resume ratings are made for. It goes up once he has stopped changing his resume. */
+  get #version(): number { return this.store.get<number>('resumeVersion') ?? 0; }
+  #rerateAfter = 0;
+  saveProfile(p: Profile): void {
+    // Contact details are never part of a rating, so a new phone number changes nothing.
+    const facts = (x: Profile) => JSON.stringify({ ...x, contact: null }), old = this.profile;
+    this.store.set('profile', p);
+    if (old && facts(old) !== facts(p)) this.store.set('resumeChanged', this.store.now());
+  }
+  /** How many jobs still have a rating made for an older resume. */
+  toRate(): number { return (this.store.db.prepare(`SELECT count(*) AS n FROM jobs WHERE ${STALE}`).get(this.#version) as { n: number }).n; }
   get scanning(): boolean { return this.#scanning !== null; }
 
   scan(): Promise<ScanResult> {
@@ -162,19 +175,22 @@ export class App {
   /** Small batches, one after another, so the list fills in as it goes. Stops if a batch gets nowhere. */
   async #allLogos(): Promise<void> { for (let left = Infinity, n; (n = this.logos.due().length) && n < left; left = n) await this.logos.collect(); }
   async #estimate(): Promise<void> {
-    const p = this.profile; if (!p) return;
-    const rows = this.store.db.prepare(`SELECT id FROM jobs WHERE status='needs_description' AND estimate IS NULL ORDER BY id LIMIT 60`).all() as { id: number }[];
+    const p = this.profile, version = this.#version; if (!p) return;
+    const rows = this.store.db.prepare(`SELECT id FROM jobs WHERE status='needs_description' AND (estimate IS NULL OR rated_for<?) ORDER BY id LIMIT 60`).all(version) as { id: number }[];
     if (!rows.length) return;
-    const got = await estimate(this.model, this.settings.scoreModel, rows.map((r) => this.store.job(r.id)!), p), save = this.store.db.prepare('UPDATE jobs SET estimate=? WHERE id=?');
+    const got = await estimate(this.model, this.settings.scoreModel, rows.map((r) => this.store.job(r.id)!), p), save = this.store.db.prepare('UPDATE jobs SET estimate=?, rated_for=? WHERE id=?');
     // A job the model left out gets a middling value, so it isn't asked about forever.
-    for (const r of rows) save.run(got.get(r.id) ?? 40, r.id);
+    for (const r of rows) save.run(got.get(r.id) ?? 40, version, r.id);
     return this.#estimate();
   }
 
   /** Regular work while the app is open: reminders, email every 30 minutes, new jobs every hour. */
   tick(): void {
     const now = this.store.now(), e = this.email, last = this.store.get<{ at: number }>('lastScan');
-    if (this.profile && this.store.db.prepare(`SELECT 1 FROM jobs WHERE status='needs_description' AND estimate IS NULL LIMIT 1`).get()) this.store.enqueue('estimate', 'guess', null, true);
+    const changed = this.store.get<number | null>('resumeChanged');
+    if (changed && now - changed >= QUIET) this.store.tx(() => { this.store.set('resumeVersion', this.#version + 1); this.store.set('resumeChanged', null); });
+    if (this.profile && now >= this.#rerateAfter && this.toRate()) this.store.enqueue('rerate', 'rerate', null, true);
+    if (this.profile && this.store.db.prepare(`SELECT 1 FROM jobs WHERE status='needs_description' AND (estimate IS NULL OR rated_for<?) LIMIT 1`).get(this.#version)) this.store.enqueue('estimate', 'guess', null, true);
     if (this.logos.due().length) this.store.enqueue('logos', 'logos', null, true);
     if (this.profile) this.pickForTailoring();
     for (const r of this.tracker.takeDue()) this.#notify(`${r.company}: ${r.text}`);
@@ -272,11 +288,33 @@ export class App {
     const p = this.profile, j = this.store.job(id)!;
     if (!p) throw new Permanent('Add your resume first');
     if (!this.#active(id, ['described', 'scored', 'failed'])) return;
-    const a = await assess(this.model, this.settings.scoreModel, j, p);
-    this.store.db.prepare('UPDATE jobs SET score=?, assessment=? WHERE id=?').run(a.score, JSON.stringify(a), id);
+    const version = this.#version, a = await assess(this.model, this.settings.scoreModel, j, p);
+    this.store.db.prepare('UPDATE jobs SET score=?, assessment=?, rated_for=? WHERE id=?').run(a.score, JSON.stringify(a), version, id);
     if (!this.#active(id, ['described', 'scored', 'failed'])) return;
     this.store.setStatus(id, 'scored');
     this.pickForTailoring(id);
+  }
+
+  /** Rate jobs again after the resume changed, best first. Each result is saved at once, so stopping loses nothing. */
+  async #rerate(): Promise<void> {
+    const p = this.profile, version = this.#version, tried = new Set<number>(), failed: number[] = []; let rated = 0;
+    const done = this.store.db.prepare('UPDATE jobs SET rated_for=? WHERE id=?'); if (!p) return;
+    for (;;) {
+      const next = (this.store.db.prepare(`SELECT id FROM jobs WHERE ${STALE} ORDER BY score DESC, posted_at DESC, id`).all(version) as { id: number }[]).find((r) => !tried.has(r.id)); if (!next) break;
+      tried.add(next.id);
+      try {
+        const a = await assess(this.model, this.settings.scoreModel, this.store.job(next.id)!, p);
+        this.store.db.prepare('UPDATE jobs SET score=?, assessment=?, rated_for=? WHERE id=?').run(a.score, JSON.stringify(a), version, next.id); rated++;
+        // Claude answers for others, so a job it couldn't rate keeps its old rating.
+        for (const id of failed.splice(0)) done.run(version, id);
+      } catch (e) {
+        failed.push(next.id);
+        // Two in a row means Claude is unavailable, not that the job is odd. Stop, and try again later.
+        if (failed.length > 1 || !rated && tried.size > 1) throw e;
+      }
+    }
+    if (failed.length && !rated) throw new Error('Claude returned no rating');
+    for (const id of failed) done.run(version, id);
   }
 
   /**
@@ -285,7 +323,7 @@ export class App {
    */
   pickForTailoring(justScored = 0): void {
     const s = this.settings, now = this.store.now(), db = this.store.db;
-    const soon = db.prepare(`SELECT 1 FROM tasks WHERE state IN ('pending','running') AND job_id IS NOT ? AND (kind='score' OR kind='describe') AND run_at<=? LIMIT 1`).get(justScored, now + 10 * 60_000);
+    const soon = db.prepare(`SELECT 1 FROM tasks WHERE state IN ('pending','running') AND job_id IS NOT ? AND kind IN ('score','describe','rerate') AND run_at<=? LIMIT 1`).get(justScored, now + 10 * 60_000);
     if (soon) return;
     const midnight = new Date(now).setHours(0, 0, 0, 0);
     const { n } = db.prepare(`SELECT (SELECT count(DISTINCT job_id) FROM events WHERE status='tailored' AND at>=?) + (SELECT count(*) FROM tasks WHERE kind='tailor' AND state IN ('pending','running')) AS n`).get(midnight) as { n: number };

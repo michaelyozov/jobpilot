@@ -21,6 +21,6 @@ test('a database from the original version upgrades with every row intact, and a
     assert.deepEqual(store.db.prepare(`SELECT ${columns} FROM ${t}`).all(), before[t], t);
   }
   assert.equal(new Date(store.rows().find((r) => r.id === 2)!.closesAt!).toLocaleDateString('en-CA'), '2027-01-15');
-  assert.ok(existsSync(`${path}.before-v7`));
+  assert.ok(existsSync(`${path}.before-v8`));
   store.close(); new Store(path).close();
 });

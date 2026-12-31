@@ -51,6 +51,8 @@ const MIGRATIONS = [`
   CREATE TRIGGER job_text_changed AFTER UPDATE OF company, title, locations, description ON jobs
     WHEN old.company IS NOT new.company OR old.title IS NOT new.title OR old.locations IS NOT new.locations OR old.description IS NOT new.description
     BEGIN UPDATE job_text SET company=new.company, title=new.title, places=new.locations, description=coalesce(new.description,'') WHERE rowid=new.id; END;
+`, `
+  ALTER TABLE jobs ADD COLUMN rated_for INTEGER NOT NULL DEFAULT 0;
 `];
 /** Shown on jobs JobPilot closed because their lists dropped them. A job closed for another reason has other words. */
 export const UNLISTED = 'No longer listed. It was missing the last two times JobPilot looked.';
