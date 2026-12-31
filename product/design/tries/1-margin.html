@@ -1,0 +1,821 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workterm try 1: Margin notes</title>
+<style>
+@font-face {
+  font-family: Schibsted;
+  src: url(../../node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2) format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+/* Colors, sizes and spacing are the Daylight tokens. New here: --own, --rest, and the paper sizes. */
+:root {
+  color-scheme: light dark;
+  --font: Schibsted, system-ui, sans-serif;
+  /* Sam's own words are always in the resume's type, wherever they turn up. */
+  --own: Charter, 'Bitstream Charter', 'Iowan Old Style', Georgia, serif;
+  --t1: 12px; --t2: 13px; --t3: 15px; --t4: 17px; --t5: 21px; --t6: 28px; --t7: 46px;
+  --bold: 650;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 72px;
+  --page: light-dark(#eef1f0, #111413);
+  --surface: light-dark(#ffffff, #1a1e1d);
+  --sunken: light-dark(#f4f6f5, #232827);
+  --line: light-dark(#dde2e0, #313836);
+  --ink: light-dark(#141a18, #eef2f0);
+  --ink2: light-dark(#4b5653, #b0bbb7);
+  --accent: light-dark(#0b6a4c, #62cda5);
+  --accent-ink: light-dark(#ffffff, #06281c);
+  --part: light-dark(#3d5f8c, #9dbce6);
+  --alert: light-dark(#ad3a1f, #f2957d);
+  --rest: light-dark(#a9b8b2, #4d5c57);
+  --edge: light-dark(#cdd5d2, #2c3331);
+  --quick: 140ms cubic-bezier(0.2, 0.7, 0.3, 1);
+  --bar: 56px;
+  --strip: 76px;
+  --gutter: 64px;
+  --margin: 296px;
+  --pad: 56px;
+}
+:root[data-mode='light'] { color-scheme: light; }
+:root[data-mode='dark'] { color-scheme: dark; }
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-padding-top: calc(var(--strip) + 40px); }
+body { margin: 0; background: var(--page); color: var(--ink); font: 400 var(--t3)/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; }
+ul { list-style: none; }
+h1, h2, h3 { font-weight: var(--bold); letter-spacing: -0.018em; line-height: 1.18; text-wrap: balance; }
+button, textarea, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--accent); text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+h1:focus { outline: 0; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.num { font-variant-numeric: tabular-nums; }
+.quiet { color: var(--ink2); }
+.small { font-size: var(--t2); }
+
+/* Buttons */
+.button { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 38px; padding: 0 var(--s4); border: 1px solid var(--rest); border-radius: 999px; background: transparent; font-weight: 600; text-decoration: none; color: var(--ink); white-space: nowrap; transition: background var(--quick), border-color var(--quick); }
+.button:hover { background: var(--sunken); border-color: var(--ink2); }
+.button.main { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.button.main:hover { background: color-mix(in oklab, var(--accent) 88%, var(--ink)); }
+.button.slim { min-height: 32px; padding: 0 var(--s3); font-size: var(--t2); }
+.button.on { border-color: var(--accent); color: var(--accent); }
+.link { border: 0; background: none; padding: 0; color: var(--accent); font-weight: 600; text-align: left; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+kbd { font: 600 var(--t1)/1 var(--font); opacity: 0.8; }
+.buttons { display: flex; flex-wrap: wrap; gap: var(--s2); }
+
+/* Top bar: no box, just words on the desk */
+.bar { display: flex; align-items: center; gap: var(--s5); height: var(--bar); padding: 0 var(--s6); max-width: 1440px; margin: 0 auto; }
+.brand { font: 750 var(--t5)/1 var(--font); letter-spacing: -0.035em; color: var(--ink); text-decoration: none; }
+.brand i { font-style: normal; color: var(--accent); }
+.nav { display: flex; gap: var(--s5); margin-left: auto; }
+.nav a { color: var(--ink2); font-weight: 600; text-decoration: none; padding: var(--s2) 0; }
+.nav a:hover, .nav a[aria-current] { color: var(--ink); }
+.nav a[aria-current] { box-shadow: 0 -3px 0 var(--ink) inset; }
+.tool { border: 0; background: none; color: var(--ink2); font-weight: 600; padding: var(--s2) 0; }
+.tool:hover { color: var(--ink); }
+
+main { max-width: 1440px; margin: 0 auto; padding: 0 var(--s6) var(--s7); }
+
+/* The sheet: a paper page, a gutter, and a margin for your side. Threads are drawn over the paper and under the words. */
+.sheet { position: relative; min-width: 0; }
+.paper { position: absolute; inset: 0 calc(var(--gutter) + var(--margin)) 0 0; background: var(--surface); border: 1px solid var(--edge); border-radius: 2px; box-shadow: 0 1px 0 var(--edge); }
+.threads { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+.threads .rest { stroke: var(--rest); stroke-width: 1; }
+.threads .run { stroke: var(--accent); stroke-width: 1.25; }
+.threads .under { stroke: var(--accent); stroke-width: 3; }
+.desk .under { stroke-width: 1.75; }
+.threads .no { stroke: var(--alert); }
+.threads .open { stroke: var(--part); }
+.threads .go { stroke-dasharray: 1; animation: go 180ms cubic-bezier(0.3, 0.6, 0.3, 1) var(--since, 0ms) backwards; }
+@keyframes go { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) var(--gutter) var(--margin); align-items: start; }
+.row > .theirs { grid-column: 1; padding: 0 var(--pad); }
+.row > .yours { grid-column: 3; }
+
+/* Words that can be proven */
+.words { cursor: pointer; text-decoration: underline; text-decoration-color: var(--rest); text-decoration-thickness: 1.5px; text-underline-offset: 5px; }
+.words.ask { text-decoration-style: dotted; text-decoration-color: var(--part); }
+.on > .theirs .words, .on .hit { text-decoration-color: transparent; }
+
+/* Notes in the margin */
+.own { font: 400 var(--t4)/1.42 var(--own); }
+.said { font: 400 var(--t3)/1.45 var(--font); }
+.hit { text-decoration: none; }
+.state { display: flex; align-items: baseline; gap: 6px; margin-top: 3px; font-size: var(--t2); color: var(--ink2); }
+.state b { font-weight: 600; white-space: nowrap; }
+.state svg { flex: none; width: 11px; height: 11px; align-self: flex-start; margin-top: 4px; }
+.have { color: var(--accent); }
+.part { color: var(--accent); }
+.check { color: var(--part); }
+.no { color: var(--alert); }
+.why { font-size: var(--t2); color: var(--ink2); margin-top: 2px; }
+.yours textarea, .panel textarea, .panel input { display: block; width: 100%; margin: var(--s1) 0 var(--s2); padding: var(--s2) var(--s3); border: 1px solid var(--ink2); border-radius: 2px; background: var(--surface); font: 400 var(--t4)/1.42 var(--own); resize: vertical; field-sizing: content; min-height: 64px; }
+.panel input { min-height: 40px; font: 400 var(--t3)/1.4 var(--font); }
+.yours label, .panel label { font-size: var(--t2); font-weight: 600; }
+
+/* Today: a short letter */
+.letter { --margin: 320px; --pad: 72px; max-width: 1120px; margin: var(--s5) auto 0; }
+.letter .top { padding-top: 56px; padding-bottom: var(--s6); }
+.letter h1 { font-size: var(--t7); letter-spacing: -0.03em; line-height: 1.05; margin-top: var(--s2); }
+.letter .item { padding-bottom: var(--s6); }
+.letter .item .theirs > p:first-child { font-size: var(--t5); line-height: 1.55; letter-spacing: -0.005em; text-wrap: pretty; }
+.letter .item .words { text-underline-offset: 6px; }
+.letter .buttons { margin-top: var(--s4); }
+.letter .yours { padding-top: 8px; }
+.letter .yours .said { padding-top: 1px; }
+.letter q { font-family: var(--own); quotes: '“' '”'; }
+.letter .row > .end { padding-bottom: 56px; }
+.questions { display: grid; gap: var(--s3); margin-top: var(--s4); }
+.questions div { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); }
+.questions span { font-weight: 600; }
+
+/* A job: the list, the post, your side */
+.strip { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: var(--s5); min-height: var(--strip); padding: var(--s3) 0; background: var(--page); }
+.verdict { font-size: var(--t6); }
+.verdict .link { font-weight: inherit; letter-spacing: inherit; color: inherit; text-decoration-thickness: 2px; text-underline-offset: 5px; text-decoration-color: currentColor; }
+.verdict .mark { font-weight: inherit; }
+.job { --gap: var(--s6); display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: var(--gap); align-items: start; }
+.list { position: sticky; top: var(--strip); height: calc(100dvh - var(--strip)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; margin: 0 calc(-1 * var(--gap) - 1px) 0 calc(-1 * var(--s3)); padding: 0 calc(var(--gap) + 1px) var(--s5) var(--s3); z-index: 2; }
+.list-top { display: flex; align-items: center; justify-content: space-between; min-height: 40px; font-size: var(--t2); }
+.list-top label { display: flex; gap: 6px; align-items: center; cursor: pointer; color: var(--ink2); }
+.list-top input { accent-color: var(--accent); margin: 0; width: 15px; height: 15px; }
+.item-job { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: var(--s3); align-items: center; height: 57px; padding-right: var(--s3); border-top: 1px solid var(--edge); color: inherit; text-decoration: none; }
+.item-job:focus-visible { outline-offset: -2px; }
+.item-job:hover .t { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.item-job[aria-current] { margin: 0 calc(-1 * var(--gap) - 1px) 0 calc(-1 * var(--s3)); padding-left: var(--s3); padding-right: calc(var(--gap) + var(--s3)); background: var(--surface); border: 1px solid var(--edge); border-right: 0; border-radius: 2px 0 0 2px; }
+@media (min-width: 900px) { li:has([aria-current]) + li .item-job { border-top-color: transparent; } }
+.item-job .a, .item-job .b { display: flex; justify-content: space-between; gap: var(--s2); }
+.item-job .t { font-weight: 600; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item-job .c { font-size: var(--t2); color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item-job .v { font-size: var(--t2); font-weight: 600; white-space: nowrap; }
+.item-job .d { font-size: var(--t2); white-space: nowrap; line-height: 1.6; }
+.tile { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 2px; font-weight: 700; font-size: var(--t3); background: light-dark(#dfe5e2, #2c3432); color: var(--ink2); }
+.tile.big { width: 44px; height: 44px; font-size: var(--t5); }
+.hued { --tile: light-dark(oklch(91% 0.045 var(--h)), oklch(34% 0.05 var(--h))); --tile-ink: light-dark(oklch(38% 0.1 var(--h)), oklch(86% 0.07 var(--h))); }
+.hued .tile, .tile.hued { background: var(--tile); color: var(--tile-ink); }
+.row > .head { padding-top: 44px; padding-bottom: var(--s5); }
+.who { display: flex; align-items: center; gap: var(--s3); font-weight: 600; }
+.who .place { margin-left: auto; font-weight: 400; color: var(--ink2); text-align: right; }
+.head h2 { font-size: var(--t6); margin-top: var(--s4); }
+.facts { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: var(--s3) var(--s5); margin-top: var(--s5); padding: var(--s4) 0; border: solid var(--line); border-width: 1px 0; }
+.facts dt { font-size: var(--t2); color: var(--ink2); }
+.facts dd { font-weight: 600; }
+.facts dd.none { font-weight: 400; color: var(--ink2); }
+.row > .me { font-size: var(--t2); color: var(--ink2); padding-top: 50px; }
+.me b { display: block; font: 700 var(--t5)/1.2 var(--own); color: var(--ink); margin-bottom: 2px; }
+.me p + p { margin-top: var(--s3); color: var(--ink); font-size: var(--t3); }
+.row > h3.theirs { font-size: var(--t4); padding-top: var(--s2); padding-bottom: var(--s4); }
+.req { padding-bottom: 22px; }
+.req .theirs { font-size: var(--t4); line-height: 1.58; text-wrap: pretty; }
+.req .yours { padding-top: 1px; margin-bottom: -12px; }
+.req .yours .said { padding-top: 2px; }
+.row > .foot { padding-top: var(--s3); padding-bottom: 44px; font-size: var(--t2); color: var(--ink2); }
+.foot p { border-top: 1px solid var(--line); padding-top: var(--s4); }
+
+/* A resume page, with what they ask for on one side and where it came from on the other */
+.desk { display: grid; grid-template-columns: 220px 60px minmax(0, 660px) 60px minmax(0, 296px); justify-content: center; position: relative; align-items: start; }
+.desk > .threads { z-index: 1; }
+.asks { grid-column: 1; padding-top: 52px; position: relative; z-index: 2; text-align: right; }
+.asks h2 { font-size: var(--t3); letter-spacing: 0; line-height: 1.4; margin-bottom: var(--s3); }
+.asks li { margin-bottom: 10px; }
+.asks button { border: 0; background: none; padding: 0; text-align: right; line-height: 1.4; }
+.asks button:hover { text-decoration: underline; text-decoration-color: var(--rest); text-underline-offset: 5px; }
+.asks .lacks { margin-top: var(--s5); font-size: var(--t2); color: var(--ink2); }
+.page { grid-column: 3; position: relative; min-height: 854px; padding: 52px 56px; background: var(--surface); border: 1px solid var(--edge); border-radius: 2px; box-shadow: 0 1px 0 var(--edge); font: 400 var(--t3)/1.45 var(--own); }
+.page > * { position: relative; z-index: 2; }
+.page .name { font: 700 var(--t6)/1.1 var(--own); letter-spacing: 0; text-align: center; }
+.page .contact { text-align: center; font-size: var(--t2); margin-top: 6px; }
+.page h2 { font: 700 var(--t4)/1.2 var(--own); letter-spacing: 0; border-bottom: 1px solid var(--ink); padding-bottom: 3px; margin: 22px 0 8px; }
+.page .pair { display: flex; justify-content: space-between; gap: var(--s4); }
+.page .pair b { font-weight: 700; }
+.page .pair i { white-space: nowrap; }
+.page .entry { margin-top: var(--s2); }
+.ln { padding: 2px 0 3px; cursor: text; }
+.ln.bul { margin-left: 16px; position: relative; }
+.ln.bul::before { content: ''; position: absolute; left: -12px; top: 12px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+.ln .tx { display: inline; outline: 0; }
+.ln .fixed { cursor: pointer; }
+.ln:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+@media (hover: hover) { .ln:hover .tx { background: var(--sunken); } }
+.side { grid-column: 5; position: relative; z-index: 2; }
+.panel { position: relative; }
+.side .panel { position: absolute; left: 0; right: 0; }
+.panel > * + * { margin-top: var(--s4); }
+.panel .buttons { margin-top: var(--s2); }
+.proof b { font-weight: 600; font-size: var(--t3); }
+.for { font-size: var(--t2); color: var(--ink2); }
+
+.credits { max-width: 1440px; margin: 0 auto; padding: 0 var(--s6) var(--s6); font-size: var(--t2); color: var(--ink2); }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; display: flex; gap: var(--s4); align-items: center; padding: 10px var(--s4); border-radius: 4px; background: var(--ink); color: var(--page); font-weight: 600; max-width: calc(100vw - 32px); }
+.toast button { border: 0; background: none; padding: 0; color: inherit; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; white-space: nowrap; }
+dialog { border: 1px solid var(--edge); border-radius: 2px; background: var(--surface); color: var(--ink); padding: var(--s6); width: min(400px, calc(100vw - 32px)); }
+dialog::backdrop { background: #0006; }
+dialog h2 { font-size: var(--t5); margin-bottom: var(--s4); }
+dialog dl { display: grid; grid-template-columns: auto 1fr; gap: var(--s2) var(--s5); margin-bottom: var(--s5); }
+dialog dt { font-weight: 600; }
+.back { display: none; }
+
+@media (max-width: 1240px) {
+  :root { --gutter: 44px; --margin: 232px; --pad: 36px; }
+  .job { --gap: var(--s5); grid-template-columns: 236px minmax(0, 1fr); }
+  .verdict { font-size: var(--t5); }
+  .desk { grid-template-columns: 150px 44px minmax(0, 1fr) 44px 240px; }
+  .page { padding: 44px 36px; }
+}
+/* Phone and small windows: the note moves under its line, and the thread runs down the left edge of the page. */
+@media (max-width: 899px) {
+  :root { --pad: 28px; --bar: 52px; --t7: 34px; --t6: 24px; }
+  html { scroll-padding-top: 24px; }
+  main { padding: 0 0 110px; }
+  .bar { padding: 0 var(--s4); gap: var(--s4); }
+  .nav { gap: 18px; }
+  .nav a, .tool { min-height: 44px; display: inline-flex; align-items: center; }
+  .tool.keys { display: none; }
+  .paper { inset: 0; border-width: 1px 0; border-radius: 0; }
+  .row { display: block; }
+  .row > .theirs { padding: 0 20px 0 var(--pad); }
+  .row > .yours { padding: 6px 20px 0 calc(var(--pad) + 14px); }
+  .letter { margin-top: 0; --pad: 28px; }
+  .letter .top { padding-top: 32px; padding-bottom: 28px; }
+  .letter .item .theirs > p:first-child { font-size: 19px; }
+  .letter .item { display: flex; flex-direction: column; }
+  .letter .item > .theirs { display: contents; }
+  .letter .item .theirs > * { margin-left: var(--pad); margin-right: 20px; }
+  .letter .item > .yours { order: 1; }
+  .letter .item .buttons, .letter .item .questions { order: 2; }
+  .letter .item .button { min-height: 44px; }
+  .letter .row > .end { padding-bottom: 36px; }
+  .questions div { flex-wrap: wrap; gap: var(--s2); }
+  .strip { position: static; display: block; padding: var(--s2) 20px var(--s4) var(--pad); min-height: 0; }
+  .back { display: inline-flex; align-items: center; min-height: 40px; font-weight: 600; }
+  .actions { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--page); border-top: 1px solid var(--edge); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); display: flex; flex-wrap: nowrap; }
+  .actions .button { min-height: 46px; flex: 0 1 auto; }
+  .actions .main { flex: 1; order: 9; }
+  .actions kbd { display: none; }
+  .job { display: block; }
+  .job.reading .list { display: none; }
+  .job:not(.reading) .sheet { display: none; }
+  .list { position: static; height: auto; margin: 0; padding: 0; }
+  .list-top { padding: var(--s2) 20px; min-height: 48px; }
+  .list-top b { font-size: var(--t5); }
+  .item-job, .item-job[aria-current] { margin: 0; padding: 0 16px; height: 66px; border: 0; border-top: 1px solid var(--edge); background: none; }
+  .row > .head { padding-top: 28px; }
+  .facts { grid-template-columns: 1fr 1fr; justify-content: stretch; }
+  .row > .me { display: none; }
+  .req .yours { margin-bottom: 0; }
+  .req .yours .button { min-height: 44px; min-width: 64px; }
+  .desk { display: block; }
+  .asks, .side { display: none; }
+  .page { padding: 32px 20px 40px 28px; min-height: 0; border-width: 1px 0; border-radius: 0; }
+  .page .contact span { display: inline-block; }
+  .page .pair { flex-wrap: wrap; column-gap: var(--s4); row-gap: 0; }
+  .page .panel { font: 400 var(--t3)/1.5 var(--font); padding: 10px 0 18px 14px; }
+  .page .panel .own { font-size: var(--t3); }
+  .page .ln { padding: 7px 0; }
+  .ln.bul::before { top: 16px; }
+  .panel .button { min-height: 44px; }
+  .credits { padding: 0 20px 110px; }
+  .toast { bottom: 84px; width: max-content; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+@page { margin: 16mm; }
+@media print {
+  .ln.bul::before { print-color-adjust: exact; }
+  body { background: #fff; color-scheme: light; }
+  .bar, .strip, .asks, .side, .panel, .threads, .credits, .toast { display: none !important; }
+  main { padding: 0; } .desk { display: block; } .page { border: 0; box-shadow: none; padding: 0; }
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="#today">work<i>term</i></a>
+  <nav class="nav" aria-label="Main">
+    <a href="#today" data-nav="today">Today</a><a href="#jobs" data-nav="job">Jobs</a><a href="#resume" data-nav="resume">Resume</a>
+  </nav>
+  <button class="tool keys" data-do="keys">Keys</button>
+  <button class="tool" data-do="mode">Dark</button>
+</header>
+<main id="main"></main>
+<footer class="credits">Job listings from <a href="https://coawp.com">coawp.com</a>, CC BY 4.0. Requirement lines come from each employer's post, and some are shortened. Sam Rivera is an invented student.</footer>
+<div class="toast" id="toast" role="status" hidden></div>
+<dialog id="keys" aria-labelledby="kt">
+  <h2 id="kt">Keys</h2>
+  <dl><dt>J, K</dt><dd>Next job, last job</dd><dt>Up, Down</dt><dd>Move between requirements</dd><dt>F</dt><dd>Save the job</dd><dt>S</dt><dd>Skip the job</dd><dt>U</dt><dd>Undo</dd><dt>Esc</dt><dd>Put a resume line back while editing</dd></dl>
+  <form method="dialog"><button class="button">Close</button></form>
+</dialog>
+<script>
+'use strict';
+const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const phone = matchMedia('(max-width: 899px)'), touch = matchMedia('(pointer: coarse)');
+
+/* Sam's facts. [Square brackets] mark the words a thread is tied to. */
+const EDU = 'BSc in [Computer Science], Sept 2025 to Apr 2029', DATES = 'BSc in Computer Science, Sept 2025 to [Apr 2029]';
+const BUS = 'Bus Tracker, on your resume', SKILLS = 'Skills, on your resume', SHOP = 'Corner Grocer, on your resume', SETUP = 'You told us in setup', SCHOOL = 'Education, on your resume';
+/* s: have, part, none, judge, ask, no. n: a short name. fit: named in the verdict. line: the resume line that answers it. */
+const enrolled = (t, o) => ({ t, n: 'Computer Science', s: 'have', q: EDU, src: SCHOOL, line: 'edu', fit: 'program', ...o });
+const judge = (t) => ({ t, s: 'judge' }), none = (t, n) => ({ t, n, s: 'none' });
+const JOBS = [
+  { id: 120, title: 'Employment Surveyor, Intern', co: 'Halton Region', short: 'Halton Region', at: 'Oakville, ON', pay: '$20.61 to $23.86 an hour', term: 'Summer 2027', len: '4 months', work: 'Hybrid', closes: 'January 7', soon: 'Jan 7', posted: 'December 16', hue: 149, url: 'https://careers.halton.ca/job/2-Halton-Regional-Centre-1-Summer-Student-Employment-Surveyor-2/609077417/',
+    must: [
+      { t: 'The successful candidate must possess and maintain a valid Ontario [Class G or G2 driver’s licence].', n: 'a G or G2 licence', s: 'ask', key: 'licence', ask: 'Do you have a G or G2 licence?', yes: 'You have a [G or G2 licence]' },
+      { t: 'The successful candidate must have access to [reliable transportation] for work-related travel.', n: 'a way to get around', s: 'ask', key: 'car', ask: 'Can you get around Halton for work?', yes: 'You can [get around] Halton for work' },
+      { t: 'Currently enrolled in a post-secondary educational institution on a full-time basis and [returning to school in the fall of 2027].', n: 'Back at school in fall', s: 'have', q: DATES, src: 'Education, and full time in your setup', line: 'edu', fit: 'dates' },
+      { t: 'Legally entitled to [work in Canada] as a student.', n: 'Work in Canada', s: 'have', q: 'You can [work in Canada]', src: 'You told us in setup. Only you see this', told: 1 },
+      { t: 'Currently enrolled in Business Administration, Economics, [Data Analytics], Public Administration, or a related field.', n: 'Data Analytics', s: 'part', q: EDU, src: 'Close to their list, not on it', line: 'edu' },
+      judge('Strong verbal and written communication skills.')],
+    nice: [
+      { t: 'Previous [customer service], survey, research, or public-facing experience.', n: 'Customer service', s: 'have', q: 'Helped [100 customers a day] and trained 2 new cashiers', src: SHOP, line: 'f3' },
+      { t: 'Experience using Microsoft Office applications, including [Excel].', n: 'Excel', s: 'have', q: 'Tracked weekly stock counts in [Excel]', src: SHOP, line: 'f4' }] },
+  { id: 23, title: 'Software Developer, Intern', co: 'PCL Construction', short: 'PCL Construction', at: 'Edmonton, AB', term: 'Summer 2027', len: '8 months', posted: 'December 28', url: 'https://careers.pcl.com/job/Edmonton-Software-Developer-Student-AB/1461584400/',
+    must: [
+      { t: 'Familiarity with [Git] or other version control systems.', n: 'Git', s: 'have', q: 'Tools: [Git], Excel', src: SKILLS, line: 'tools' },
+      enrolled('Currently enrolled in [Computer Science], Software Engineering, or a related program.'),
+      { t: 'Available for [8 months starting in May 2027].', n: '8 months from May', s: 'have', q: 'Free from [May 2027], for 4 to 16 months', src: SETUP, told: 1, fit: 'dates' },
+      { t: 'Learn about and apply various technologies which may include [SQL], C#, .NET, HTML, CSS, JavaScript, TypeScript, and Angular.', n: 'SQL', s: 'part', q: 'Languages: Python, Java, [SQL]', src: 'Only SQL is on your resume', line: 'lang' },
+      { t: 'Basic understanding of [object-oriented programming].', n: 'Object-oriented code', s: 'part', q: 'Languages: Python, [Java], SQL', src: 'No line shows how you used Java', line: 'lang' },
+      none('Familiarity with agile software development practices.', 'agile'),
+      judge('Strong problem-solving skills and willingness to learn.')],
+    nice: [
+      { t: 'Understanding of REST APIs and [relational databases] is an asset.', n: 'Relational databases', s: 'part', q: 'Stored trip history in [PostgreSQL] and wrote unit tests for the parser', src: 'No line shows REST APIs', line: 'f2' },
+      none('Exposure to AI and agentic workflows is an asset.', 'AI workflows')] },
+  { id: 46, title: 'Engineering Data Analytics, Intern', co: 'Celestica', short: 'Celestica', at: 'Toronto, ON', pay: '$23 to $30 an hour', term: 'Summer 2027', len: '16 months', work: 'Hybrid', posted: 'December 23', hue: 22, url: 'https://careers.celestica.com/job/Toronto-Student-Intern%2C-Engineering-Data-Analytics-ON/1460684533/',
+    must: [
+      { t: 'Enrollment in a University Internship/Co-op program, [completing 3rd year] of an Engineering or Computer Science Program.', n: 'third year standing', s: 'no', q: 'BSc in Computer Science, [Sept 2025] to Apr 2029', src: 'You finish second year in April 2027', line: 'edu' },
+      { t: 'Strong understanding of [Excel]/Google Sheets.', n: 'Excel', s: 'have', q: 'Tracked weekly stock counts in [Excel]', src: SHOP, line: 'f4' },
+      { t: 'Strong knowledge of [programming] (Javascript preferred).', n: 'Programming', s: 'part', q: 'Built a web app in [Python and Flask] that shows live bus times for 3 routes', src: 'Python, not JavaScript', line: 'f1' },
+      judge('Strong communication skills.')],
+    nice: [
+      { t: 'Experience with [SQL] is highly desirable, but not required.', n: 'SQL', s: 'have', q: 'Languages: Python, Java, [SQL]', src: SKILLS, line: 'lang' },
+      none('Experience with PowerBI is an asset.', 'Power BI')] },
+  { id: 52, title: 'Guidance, Navigation and Control (GNC) Software Intern (May 2027) (8 months)', co: 'Kepler Communications', short: 'Kepler Communications', at: 'Toronto, ON', pay: '$29.75 to $39 an hour', term: 'Summer 2027', len: '8 months', work: 'Hybrid', posted: 'December 23', hue: 302, url: 'https://jobs.lever.co/kepler/0cfe3ce0-5f42-4e77-9c3f-c51146628307',
+    must: [
+      { t: 'Proficiency in [Python] and C/C++.', n: 'Python', s: 'part', q: 'Built a web app in [Python] and Flask that shows live bus times for 3 routes', src: 'No C or C++ on your resume', line: 'f1' },
+      { t: 'Working knowledge of Linux-based development environments and [Git-based version control].', n: 'Git', s: 'part', q: 'Tools: [Git], Excel', src: 'No Linux on your resume', line: 'tools' },
+      enrolled('Currently pursuing a degree in Computer Engineering, Software Engineering, [Computer Science], or a related discipline.'),
+      { t: 'Available for a full-time internship [beginning May 2027 for 8 months].', n: '8 months from May', s: 'have', q: 'Free from [May 2027], for 4 to 16 months', src: SETUP, told: 1, fit: 'dates' }],
+    nice: [
+      { t: 'Understanding of [software testing] methodologies, requirements-based verification, and test automation.', n: 'Software testing', s: 'part', q: 'Stored trip history in PostgreSQL and wrote [unit tests] for the parser', src: 'Shows unit tests only', line: 'f2' }] },
+  { id: 117, title: 'IT Coordinator / Business Analyst, Intern', co: 'ANDRITZ', short: 'ANDRITZ', at: 'Pointe-Claire, QC', posted: 'December 16', url: 'https://careers.andritz.com/andritz/job/Pointe-Claire-Internship-IT-Coordinator-Business-Analyst-Queb-H9R-1B9/1380497257/',
+    must: [
+      { t: 'Be enrolled in your [second or third year] in a university program in information technology, software engineering or a related field.', n: 'Second or third year', s: 'have', q: 'BSc in Computer Science, [Sept 2025] to Apr 2029', src: 'Education. You are in second year', line: 'edu', fit: 'year' },
+      { t: 'Proficiency with Microsoft 365, especially [Excel], PowerPoint, Teams and SharePoint.', n: 'Excel', s: 'part', q: 'Tracked weekly stock counts in [Excel]', src: 'Only Excel is on your resume', line: 'f4' },
+      { t: 'Ability to communicate effectively in [English]; proficiency in French is an asset.', n: 'English', s: 'have', q: 'You can work in [English]', src: SETUP, told: 1, fit: 'language' },
+      judge('Analytical thinking, curiosity, initiative and willingness to learn with guidance.')],
+    nice: [{ t: 'Basic coding or scripting skills (e.g., [Python], JavaScript or [SQL]) are an asset.', n: 'Python or SQL', s: 'have', q: 'Languages: [Python], Java, [SQL]', src: SKILLS, line: 'lang' }] },
+  { id: 176, title: 'Canadian Banking – Technology & Analysis, Co-op', co: 'Scotiabank', short: 'Scotiabank', at: 'Toronto, ON', term: 'Summer 2027', len: '4 months', closes: 'January 15', soon: 'Jan 15', posted: 'December 13', url: 'https://jobs.scotiabank.com/job/Toronto-Canadian-Banking-Technology-&-Analysis-InternshipCo-op-Summer-2027-ON/608957617/',
+    must: [
+      { t: 'You are currently [enrolled in post-secondary education].', n: 'Enrolled now', s: 'have', q: DATES, src: SCHOOL, line: 'edu', fit: 'program' },
+      { t: 'You have strong knowledge of analytical tools and languages such as [SQL], [Python], Power BI, SAS, etc.', n: 'SQL and Python', s: 'part', q: 'Languages: [Python], Java, [SQL]', src: 'No Power BI or SAS', line: 'lang' },
+      { t: 'You have a high level of competency with MS Office suite, especially [Excel].', n: 'Excel', s: 'have', q: 'Tracked weekly stock counts in [Excel]', src: SHOP, line: 'f4' }], nice: [] },
+  { id: 6, title: 'Data Engineering Intern - AI & Analytics (May - December 2027)', co: 'Rivian and Volkswagen Group Technologies', short: 'Rivian and Volkswagen', at: 'Toronto, ON', len: '8 months', posted: 'December 3', url: 'https://jobs.ashbyhq.com/rivianvw.tech/324b1009-ee8c-4d29-a347-b92db6795083',
+    must: [
+      { t: 'Currently enrolled in a [Bachelor’s] or Master’s program at an accredited Canada university.', n: 'Bachelor’s program', s: 'have', q: '[BSc] in Computer Science, Sept 2025 to Apr 2029', src: SCHOOL, line: 'edu', fit: 'program' },
+      { t: 'Proficient in [Python] and SQL.', n: 'Python', s: 'have', q: 'Built a web app in [Python] and Flask that shows live bus times for 3 routes', src: BUS, line: 'f1' }],
+    nice: [
+      { t: '[Coursework or project experience] with data engineering, analytics, or machine learning.', n: 'Data project', s: 'part', q: '[Stored trip history in PostgreSQL] and wrote unit tests for the parser', src: 'A data project, not machine learning', line: 'f2' },
+      none('Familiarity with cloud data platforms such as Databricks, Snowflake, or Google BigQuery.', 'cloud data platforms')] },
+  { id: 318, title: 'Linux Administrator, Co-op', co: 'L3Harris', short: 'L3Harris', at: 'Waterdown, ON', pay: '$23 an hour', term: 'Summer 2027', len: '16 months', posted: 'October 29', url: 'https://jobs.l3harris.com/job/Waterdown-Linux-Administrator-Co-op-%28Waterdown%2C-CAN%29-ON-L9H-0C5/1435258800/',
+    must: [
+      { t: 'Currently enrolled and in good standing with [co-op program] through accredited university.', n: 'a co-op program', s: 'ask', key: 'coop', ask: 'Are you in your school’s co-op program?', yes: 'You are in your school’s [co-op program]' },
+      { t: 'Able to obtain Canadian [Controlled Goods Program] (CGP).', n: 'Controlled Goods', s: 'ask', key: 'cgp', ask: 'Could you pass a Controlled Goods check?', yes: 'You could pass a [Controlled Goods] check' },
+      { t: 'Must be able to complete a [16 month Co-Op term starting May 2027].', n: '16 months from May', s: 'have', q: 'Free from [May 2027], for 4 to 16 months', src: SETUP, told: 1, fit: 'dates' },
+      { t: 'Excellent [customer support] and communication skills.', n: 'Customer support', s: 'have', q: 'Helped [100 customers a day] and trained 2 new cashiers', src: SHOP, line: 'f3' },
+      none('Solid knowledge of Docker for containerization.', 'Docker'), none('Proficiency in Linux endpoint management.', 'Linux')],
+    nice: [{ t: 'Experience with scripting languages (e.g., Bash, [Python]) is a plus.', n: 'Python', s: 'have', q: 'Built a web app in [Python] and Flask that shows live bus times for 3 routes', src: BUS, line: 'f1' }] },
+  { id: 182, title: 'Fullstack Developer – Python, Intern', co: 'AlayaCare', short: 'AlayaCare', at: 'Montréal, QC', term: 'Summer 2027', work: 'Hybrid', posted: 'December 11', hue: 266, url: 'https://alayacare.com/open-positions?gh_jid=8982651002',
+    must: [
+      { t: 'Strong communication and collaboration skills in both [French and English].', n: 'French', s: 'ask', key: 'french', ask: 'Can you work in French?', yes: 'You can work in [French]' },
+      { t: 'Familiarity with at least one programming language (e.g., [Python], TypeScript, JavaScript, or similar).', n: 'Python', s: 'have', q: 'Built a web app in [Python] and Flask that shows live bus times for 3 routes', src: BUS, line: 'f1' },
+      judge('Curiosity about current industry trends in technology, performance, and software development practices.')], nice: [] },
+  { id: 201, title: 'AI Engineer, Intern', co: 'DFX5', short: 'DFX5', at: 'Toronto, ON', posted: 'December 9', hue: 289, url: 'https://dfx5hq.bamboohr.com/careers/67',
+    must: [
+      { t: 'Foundational knowledge of [Python].', n: 'Python', s: 'have', q: 'Built a web app in [Python] and Flask that shows live bus times for 3 routes', src: BUS, line: 'f1' },
+      enrolled('Currently pursuing or recently completed a degree or diploma in [Computer Science], Artificial Intelligence, Engineering, Mathematics, or a related field.'),
+      { t: 'Professional working proficiency in [English].', n: 'English', s: 'have', q: 'You can work in [English]', src: SETUP, told: 1, fit: 'language' },
+      none('Basic understanding of generative AI and large language models.', 'generative AI')],
+    nice: [{ t: 'Familiarity with [Git] and GitHub.', n: 'Git', s: 'have', q: 'Tools: [Git], Excel', src: SKILLS, line: 'tools' }, none('Basic understanding of AWS cloud services.', 'AWS')] },
+  { id: 432, title: 'Business Analyst – Data and Change Management, Co-op', co: 'BMO', short: 'BMO', at: 'Toronto, ON', term: 'Summer 2027', len: '4 months', posted: 'December 29', hue: 246, unread: true, url: 'https://bmo.wd3.myworkdayjobs.com/Campus/job/Toronto-ON-CAN/Business-Analyst--Data-and-Change-Management--Summer-2027--Co-op-Internship----4-Months_R260035196-1', must: [], nice: [] },
+  { id: 371, title: 'Software Engineer, Intern (Summer 2027) - TOR', co: 'DoorDash', short: 'DoorDash', at: 'Toronto, ON', term: 'Summer 2027', len: '3 months', posted: 'September 14', url: 'https://job-boards.greenhouse.io/doordashcanada/jobs/8170944',
+    must: [
+      { t: 'Are [graduating between Fall 2027 to Summer 2028].', n: 'graduation by summer 2028', s: 'no', q: DATES, src: 'You finish in April 2029', line: 'edu' },
+      { t: 'Experience working with [databases] (e.g., AWS, SQL, etc.)', n: 'Databases', s: 'have', q: 'Stored trip history in [PostgreSQL] and wrote unit tests for the parser', src: BUS, line: 'f2' },
+      { t: 'At least 1 object-oriented programming language (e.g., [Python], Java, Kotlin, etc.)', n: 'Python or Java', s: 'have', q: 'Languages: [Python], Java, SQL', src: SKILLS, line: 'lang' },
+      { t: 'You have experience writing clean code, working with version control, and doing [unit testing].', n: 'Unit testing', s: 'have', q: 'Stored trip history in PostgreSQL and wrote [unit tests] for the parser', src: BUS, line: 'f2' }], nice: [] },
+];
+const FILE = 'sam-rivera.pdf';
+const LINES = {
+  edu: { fixed: 1, original: 'BSc in Computer Science, Sept 2025 to Apr 2029' },
+  courses: { pre: 'Courses:', text: 'Data Structures, Databases', original: 'Courses: Data Structures, Databases' },
+  lang: { pre: 'Languages:', text: 'Python, Java, SQL', original: 'Languages: Python, Java, SQL', proof: { t: 'Python and SQL are used in Bus Tracker', by: 'From your own project lines' } },
+  tools: { pre: 'Tools:', text: 'Git, Excel', original: 'Tools: Git, Excel', proof: { t: 'Commit history of Bus Tracker', by: 'You attached this link' } },
+  f1: { text: 'Built a Python and Flask web app that shows live bus times for 3 routes', original: 'Built a web app in Python and Flask that shows live bus times for 3 routes', reworded: 1, proof: { t: 'github.com/example-sam/bus-tracker', by: 'You attached this link' } },
+  f2: { text: 'Stored trip history in PostgreSQL and wrote unit tests for the parser', original: 'Stored trip history in PostgreSQL and wrote unit tests for the parser', proof: { t: 'test_parser.py in Bus Tracker', by: 'You attached this file' } },
+  f3: { text: 'Helped 100 customers a day and trained 2 new cashiers', original: 'Helped 100 customers a day and trained 2 new cashiers', proof: { t: 'Dana Okafor, shift lead', by: 'Said yes to being asked' } },
+  f4: { text: 'Tracked weekly stock counts in Excel', original: 'Tracked weekly stock counts in Excel' },
+};
+const ORDER = ['f1', 'f2', 'f3', 'f4', 'edu', 'courses', 'lang', 'tools'];
+
+/* What has happened so far */
+const S = { at: 'today', job: 23, reading: false, on: {}, answers: {}, added: {}, writing: null, drafts: {}, saved: new Set(), applied: new Set(), skipped: [], only: false, text: {}, backed: {}, proof: {}, line: 'f1', editing: false, attaching: false, explaining: false, today: { halton: 'new', line: 'new', fresh: 'new' }, asking: false };
+const past = [];
+const copy = () => ({ ...structuredClone({ ...S, saved: [...S.saved], applied: [...S.applied] }) });
+function remember() { past.push(copy()); if (past.length > 20) past.shift(); }
+function undo() {
+  const p = past.pop();
+  if (!p) return say('Nothing to undo');
+  const { at, reading, drafts } = S;
+  Object.assign(S, p, { saved: new Set(p.saved), applied: new Set(p.applied), at, reading, drafts: { ...p.drafts, ...drafts } });
+  if (S.at === 'job') location.replace('#job/' + S.job);
+  paint(); say('Undone');
+}
+let toastTimer;
+function say(words, canUndo) {
+  const t = $('#toast');
+  t.innerHTML = `<span>${esc(words)}</span>${canUndo ? '<button data-do="undo">Undo</button>' : ''}`;
+  t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), canUndo ? 7000 : 2500);
+}
+
+/* Rules */
+const job = (id = S.job) => JOBS.find((j) => j.id === id);
+const reqs = (j) => [...j.must, ...j.nice].map((r, i) => {
+  const key = j.id + '.' + i, mine = S.added[key];
+  if (mine) return { ...r, i, key, s: 'have', t: `[${r.t.replace(/[[\]]/g, '')}]`, q: `[${mine}]`, src: 'You wrote this today', undoable: 1 };
+  if (r.s !== 'ask') return { ...r, i, key };
+  const a = S.answers[r.key];
+  if (a === 'yes') return { ...r, i, key, s: 'have', q: r.yes, src: 'You told us today', told: 1, change: 1 };
+  if (a === 'no') return { ...r, i, key, s: 'no', q: null, src: 'You told us today', change: 1 };
+  return { ...r, i, key };
+});
+function verdict(j) {
+  if (j.unread) return { a: 'unread', why: [] };
+  const all = reqs(j).slice(0, j.must.length), no = all.filter((r) => r.s === 'no'), ask = all.filter((r) => r.s === 'ask');
+  return no.length ? { a: 'cannot', why: no } : ask.length ? { a: 'check', why: ask } : { a: 'can', why: all.filter((r) => r.fit) };
+}
+const NUM = ['No', 'One', 'Two', 'Three', 'Four'];
+const listed = (a) => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
+function verdictLine(j) {
+  const v = verdict(j), to = (r, w) => `<button class="link" data-do="goto" data-i="${r.i}">${esc(w)}</button>`;
+  if (v.a === 'cannot') return `<span class="no">You can’t take this one:</span> it needs ${listed(v.why.map((r) => to(r, r.n)))}`;
+  if (v.a === 'check') return `<span class="check">${NUM[v.why.length]} ${v.why.length > 1 ? 'things' : 'thing'} to check:</span> ${listed(v.why.map((r) => to(r, r.n)))}`;
+  if (v.a === 'unread') return 'We couldn’t read this post';
+  return `<span class="have">You can apply.</span> ${v.why.length ? `Your ${listed(v.why.map((r) => to(r, r.fit)))} ${v.why.length > 1 ? 'fit' : 'fits'}` : ''}`;
+}
+const shortVerdict = (j) => {
+  if (S.applied.has(j.id)) return ['Applied', 'quiet'];
+  const v = verdict(j);
+  return v.a === 'can' ? ['Can apply', 'have'] : v.a === 'check' ? [v.why.length + ' to check', 'check'] : v.a === 'cannot' ? ['Can’t take', 'no'] : ['Not read yet', 'quiet'];
+};
+const visible = () => JOBS.filter((j) => !S.skipped.includes(j.id) && !(S.only && verdict(j).a === 'cannot'));
+
+/* Small parts */
+const GLYPH = { have: '<circle cx="6" cy="6" r="5" fill="currentColor"/>', part: '<circle cx="6" cy="6" r="5" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M6 1a5 5 0 0 1 0 10z" fill="currentColor"/>', none: '<circle cx="6" cy="6" r="5" stroke="currentColor" stroke-width="1.5" fill="none"/>', no: '<path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" fill="none"/>' };
+const glyph = (s) => `<svg viewBox="0 0 12 12" aria-hidden="true">${GLYPH[s]}</svg>`;
+const marked = (t, cls, attrs = '') => { let n = 0; return esc(t).replace(/\[(.+?)\]/g, (_, w) => `<span class="${cls}"${n++ ? '' : attrs}>${w}</span>`); };
+const STATE = { have: 'You have it', part: 'Partly', no: 'Not yet' };
+function note(r) {
+  if (r.s === 'judge') return '<p class="state">No line can prove this. You judge.</p>';
+  if (r.s === 'none') {
+    if (S.writing === r.key) return `<label for="w">Say it in your own words</label><textarea id="w" data-f="w" data-draft="${r.key}">${esc(S.drafts[r.key] || '')}</textarea><div class="buttons"><button class="button slim on" data-do="add" data-key="${r.key}">Add it</button><button class="button slim" data-do="stopwriting">Cancel</button></div>`;
+    return `<p class="state">${glyph('none')}<span>Not on your resume. <button class="link" data-do="write" data-key="${r.key}" data-f="write${r.key}">I have this</button></span></p>`;
+  }
+  if (r.s === 'ask') return `<p class="said">${esc(r.ask)}</p><div class="buttons" style="margin-top:6px"><button class="button slim" data-do="answer" data-key="${r.key}" data-v="yes" data-f="yes${r.key}">Yes</button><button class="button slim" data-do="answer" data-key="${r.key}" data-v="no">No</button></div>`;
+  if (r.s === 'no' && !r.q) return `<p class="state no">${glyph('no')}<span><b>You said no.</b> <button class="link" data-do="unanswer" data-key="${r.key}" data-f="ch${r.key}">Change</button></span></p>`;
+  return `<p class="${r.told ? 'said' : 'own'}">${marked(r.q, 'hit')}</p><p class="state">${`<span class="${r.s}" style="display:contents">${glyph(r.s)}<b>${r.told && r.s === 'have' ? 'Fits' : STATE[r.s]}.</b></span>`}<span>${esc(r.src)}${r.change ? `. <button class="link" data-do="unanswer" data-key="${r.key}" data-f="ch${r.key}">Change</button>` : ''}${r.undoable ? `. <button class="link" data-do="unadd" data-key="${r.key}">Take it out</button>` : ''}</span></p>`;
+}
+
+/* Today */
+function todayView() {
+  const t = S.today, h = verdict(job(120)), items = [];
+  const left = Object.values(t).filter((x) => x === 'new').length;
+  const first = Object.keys(t).find((k) => t[k] === 'new'), b = (k) => 'button' + (k === first ? ' main' : '');
+  const item = (k, text, under, side) => items.push(`<div class="row item" data-i="${k}"><div class="theirs"><p>${text}</p>${under}</div><div class="yours" id="n${k}">${side}</div></div>`);
+  const w = (words, k) => `<span class="words" role="button" tabindex="0" aria-describedby="n${k}">${words}</span>`;
+  const post = '<p class="said">Application Deadline: <span class="hit">January 7, 2027</span></p><p class="state">From Halton’s post</p>';
+  if (t.halton === 'new') item('halton', `Halton Region ${w('closes in 7 days', 'halton')}. You fit so far. Two questions only you can answer.`,
+    S.asking ? `<div class="questions">${reqs(job(120)).filter((r) => r.key).filter((_, i) => i < 2).map((r) => `<div><span>${esc(r.ask)}</span><span class="buttons">${['yes', 'no'].map((v) => `<button class="button slim${S.answers[JOBS[0].must[r.i].key] === v ? ' on' : ''}" aria-pressed="${S.answers[JOBS[0].must[r.i].key] === v}" data-do="answer" data-key="${JOBS[0].must[r.i].key}" data-v="${v}" data-f="${v}${r.i}">${v === 'yes' ? 'Yes' : 'No'}</button>`).join('')}</span></div>`).join('')}</div>`
+      : `<div class="buttons"><button class="${b('halton')}" data-do="ask" data-f="halton">Answer them</button></div>`, post);
+  else item('halton', h.a === 'can' ? `You can apply to Halton Region. It ${w('closes on January 7', 'halton')}.` : 'Halton Region needs that, so you can’t take this one. No time lost.',
+    `<div class="buttons">${h.a === 'can' ? '<a class="button" href="#resume/120" data-f="halton">Make my resume</a>' : '<a class="button" href="#job/120" data-f="halton">See why</a>'}</div>`, h.a === 'can' ? post : '');
+  const own = '<p class="own">Built a <span class="hit">web app in Python and Flask</span> that shows live bus times for 3 routes</p><p class="state">Your words, before</p>';
+  if (t.line === 'new') item('line', `Your resume for Rivian and Volkswagen is ready to read. One line is reworded: <q>Built a ${w('Python and Flask web app', 'line')} that shows live bus times for 3 routes</q>`,
+    `<div class="buttons"><button class="${b('line')}" data-do="keepline" data-f="line">Keep the new line</button><button class="button" data-do="mywords">Use my words</button></div>`, own);
+  else item('line', `Your resume for Rivian and Volkswagen is ready, ${t.line === 'kept' ? 'with the new line' : 'in your own words'}.`, '<div class="buttons"><a class="button" href="#resume/6" data-f="line">Open the resume</a></div>', '');
+  const fit = '<p class="said">Second year, <span class="hit">free from May 2027</span></p><p class="state">You told us in setup</p>';
+  const three = 'PCL Construction in Edmonton, Kepler Communications in Toronto and ANDRITZ in Pointe-Claire';
+  if (t.fresh === 'new') item('fresh', `Three new jobs ${w('you can take', 'fresh')} came in since December 14: ${three}.`,
+    `<div class="buttons"><button class="${b('fresh')}" data-do="savethree" data-f="fresh">Save all three</button><a class="button" href="#job/23">Read them</a></div>`, fit);
+  else item('fresh', `${three} are saved.`, '<div class="buttons"><a class="button" href="#job/23" data-f="fresh">Read the first one</a></div>', '');
+  return `<div class="sheet letter"><div class="paper"></div><svg class="threads" aria-hidden="true"></svg>
+    <div class="row top"><div class="theirs"><p class="quiet">Thursday, December 31</p><h1 tabindex="-1">${left ? `${NUM[left]} ${left > 1 ? 'things' : 'thing'}${left < 3 ? ' left' : ''} today, Sam` : 'That’s everything, Sam'}</h1></div></div>
+    ${items.join('')}
+    <div class="row"><div class="theirs end"><p class="quiet">${left ? 'Nothing else needs you today.' : 'Nothing needs you now.'} <a href="#jobs">All ${visible().length} jobs</a> are there when you want them.</p></div></div></div>`;
+}
+
+/* A job */
+function jobView() {
+  const list = visible(), j = job(), sv = S.saved.has(j.id);
+  const rows = list.map((x) => { const [w, c] = shortVerdict(x); return `<li><a class="item-job ${x.hue ? 'hued' : ''}" ${x.hue ? `style="--h:${x.hue}"` : ''} href="#job/${x.id}" data-f="job${x.id}" title="${esc(x.title)}"${x.id === j.id ? ' aria-current="true"' : ''}><span class="tile" aria-hidden="true">${esc(x.co[0])}</span><span style="min-width:0"><span class="a"><span class="t">${esc(x.title)}</span>${x.soon ? `<span class="d num ${x.soon === 'Jan 7' ? 'no' : 'quiet'}">${x.soon}</span>` : ''}</span><span class="b"><span class="c">${esc(x.co)}</span><span class="v ${c}">${w}</span></span></span></a></li>`; }).join('');
+  const aside = `<section class="list" aria-label="Jobs"><div class="list-top"><b>${list.length} jobs</b><label><input type="checkbox" data-do="only" data-f="only" ${S.only ? 'checked' : ''}>Only jobs I can take</label></div><ul>${rows}</ul></section>`;
+  const v = verdict(j), all = reqs(j);
+  const fact = (n, x) => `<div><dt>${n}</dt><dd${x ? '' : ' class="none"'}>${x || 'Not stated'}</dd></div>`;
+  const rowOf = (r) => { const linked = /\[/.test(r.t) && r.s !== 'none' && r.s !== 'judge'; return `<li class="row req" data-i="${r.i}" data-s="${r.s}"><p class="theirs">${linked ? marked(r.t, 'words' + (r.s === 'ask' ? ' ask' : ''), ` role="button" tabindex="0" data-f="q${r.i}" aria-describedby="n${r.i}"`) : esc(r.t.replace(/[[\]]/g, ''))}</p><div class="yours" id="n${r.i}">${note(r)}</div></li>`; };
+  const shown = all.filter((r) => r.s !== 'judge'), got = shown.filter((r) => r.s === 'have').length, some = shown.filter((r) => r.s === 'part').length;
+  const next = `<button class="button" data-do="skip">Skip <kbd>S</kbd></button><button class="button${sv ? ' on' : ''}" data-do="save" data-f="save" aria-pressed="${sv}">${sv ? 'Saved' : 'Save'} <kbd>F</kbd></button>`;
+  const main = v.a === 'cannot' ? '<button class="button main" data-do="skip">Skip to the next one</button>' : v.a === 'check' ? `<button class="button main" data-do="goto" data-i="${v.why[0].i}">Answer ${v.why.length > 1 ? 'them' : 'it'}</button>` : v.a === 'unread' ? `<a class="button main" href="${esc(j.url)}" target="_blank" rel="noopener">Open the post</a>` : `<a class="button main" href="#resume/${j.id}">Make my resume</a>`;
+  const body = j.unread ? `<div class="row"><div class="theirs"><p style="font-size:17px;padding:8px 0 24px">Their site doesn’t let apps read it, so we can’t say if you can take it. Open the post and check the year and dates yourself.</p></div></div>`
+    : `<div class="row sub"><h3 class="theirs">What they ask for</h3></div><ul>${all.slice(0, j.must.length).map(rowOf).join('')}</ul>${j.nice.length ? `<div class="row sub"><h3 class="theirs">Good to have</h3></div><ul>${all.slice(j.must.length).map(rowOf).join('')}</ul>` : ''}`;
+  return `<div class="strip"${S.reading ? '' : ' data-listing'}><div><a class="back" href="#jobs">All jobs</a><h1 class="verdict" tabindex="-1">${verdictLine(j)}</h1></div><div class="buttons actions">${v.a === 'cannot' ? `<button class="button${sv ? ' on' : ''}" data-do="save" data-f="save" aria-pressed="${sv}">${sv ? 'Saved' : 'Save anyway'}</button>` : next}${main}</div></div>
+  <div class="job${S.reading ? ' reading' : ''}">${aside}
+    <article class="sheet ${j.hue ? 'hued' : ''}" ${j.hue ? `style="--h:${j.hue}"` : ''}><div class="paper"></div><svg class="threads" aria-hidden="true"></svg>
+      <div class="row"><div class="theirs head"><div class="who"><span class="tile big" aria-hidden="true">${esc(j.co[0])}</span><span>${esc(j.co)}</span><span class="place">${esc(j.at)}</span></div><h2>${esc(j.title)}</h2>
+        <dl class="facts">${fact('Pay', j.pay)}${fact('Length', j.len)}${fact('Closes', j.closes)}${fact('Term', j.term)}${fact('Work type', j.work)}${fact('Posted', j.posted)}</dl></div>
+        <div class="yours me"><b>Sam Rivera</b><p>Second year, Computer Science</p>${j.unread ? '' : `<p>You have ${got} of the ${shown.length} things they name${some ? `, and part of ${some} more` : ''}.</p>`}</div></div>
+      ${body}
+      <div class="row"><div class="theirs foot"><p>${j.unread ? '' : 'These are only the lines that ask for something. '}<a href="${esc(j.url)}" target="_blank" rel="noopener">Read the full post</a></p></div></div>
+    </article></div>`;
+}
+
+/* A resume page */
+const textOf = (id) => S.text[S.job + '.' + id] ?? LINES[id].text;
+const added = () => reqs(job()).filter((r) => r.undoable).map((r) => ({ id: 'x' + r.key, text: S.added[r.key], n: r.n }));
+const lineOf = (id) => id[0] === 'x' ? { text: S.added[id.slice(1)], original: S.added[id.slice(1)], today: 1 } : LINES[id];
+const nowText = (id) => id[0] === 'x' ? S.text[S.job + '.' + id] ?? lineOf(id).text : textOf(id);
+/* Anything in the new line that the original can't back up: numbers first, then tools it never named. */
+const TOOLS = /\b(react|docker|kubernetes|aws|azure|linux|c\+\+|c#|javascript|typescript|node|django|go|rust|tableau|power bi|machine learning|ai)\b/gi;
+function unproven(id) {
+  const l = lineOf(id); if (l.fixed || S.backed[S.job + '.' + id]) return [];
+  const was = (l.original + ' ' + l.text).toLowerCase(), now = nowText(id);
+  return [...new Set([...(now.match(/\d[\d,.]*\d|\d/g) || []), ...(now.match(TOOLS) || [])])].filter((w) => !was.split(/[^a-z0-9+#.,]+/).map((x) => x.replace(/[.,]+$/, '')).includes(w.toLowerCase()) && !(w.includes(' ') && was.includes(w.toLowerCase())));
+}
+const allLines = () => [...ORDER, ...added().map((x) => x.id)];
+const loose = () => allLines().filter((id) => unproven(id).length);
+const resumeLine = () => { const n = loose().length; return n ? `<span class="no">${NUM[n] || n} ${n > 1 ? 'lines have' : 'line has'} lost ${n > 1 ? 'their' : 'its'} proof</span>` : 'Every line points to where it came from'; };
+function panel() {
+  const id = S.line, l = lineOf(id), k = S.job + '.' + id, bad = unproven(id), proof = S.proof[id] || l.proof, now = nowText(id), changed = !l.fixed && (l.pre ? l.pre + ' ' : '') + now !== l.original;
+  const asks = reqs(job()).filter((r) => r.line === id);
+  let h = '';
+  if (bad.length) h += `<div><p class="state no" style="margin:0">${glyph('no')}<b>Your words don’t say “${esc(bad.join('”, “'))}”</b></p></div>`;
+  h += `<div class="origin"><p class="own"><span class="hit">${esc(l.original)}</span></p><p class="state">${l.today ? 'You wrote this today' : changed ? 'Your words, in ' + FILE : 'Word for word from ' + FILE}</p></div>`;
+  if (bad.length) h += S.explaining ? `<div><label for="ex">How do you know?</label><textarea id="ex" data-f="ex" data-draft="ex${k}">${esc(S.drafts['ex' + k] || '')}</textarea><div class="buttons"><button class="button slim on" data-do="back">Save it</button><button class="button slim" data-do="stopexplain">Cancel</button></div></div>`
+    : `<div class="buttons"><button class="button slim" data-do="restore">Use my words</button><button class="button slim" data-do="explain" data-f="explain">It’s true</button></div>`;
+  else {
+    if (S.backed[k]) h += `<div class="proof"><p class="own">${esc(S.backed[k])}</p><p class="state">You told us today</p></div>`;
+    if (proof) h += `<div class="proof tied"><b>${esc(proof.t)}</b><p class="state">${esc(proof.by)}</p></div>`;
+    else if (!l.fixed) h += S.attaching ? `<div><label for="at">Link to your proof</label><input id="at" data-f="at" data-draft="at${id}" value="${esc(S.drafts['at' + id] || '')}" placeholder="github.com/you/project"><div class="buttons"><button class="button slim on" data-do="attach">Attach it</button><button class="button slim" data-do="stopattach">Cancel</button></div></div>` : `<div><p class="state" style="margin:0">Nothing attached yet.</p><div class="buttons"><button class="button slim" data-do="attaching" data-f="attaching">Attach proof</button></div></div>`;
+    if (l.fixed) h += '<p class="why">Schools, titles and dates are copied exactly.</p>';
+    const bs = (touch.matches || phone.matches) && !l.fixed ? '<button class="button slim" data-do="edit">Edit this line</button>' : '';
+    const re = changed ? `<button class="button slim" data-do="restore">Use my words</button>` : '';
+    if (bs || re) h += `<div class="buttons">${bs}${re}</div>`;
+  }
+  if (phone.matches && asks.length) h += `<p class="for">Answers what they ask: ${esc(listed(asks.map((r) => r.n)))}</p>`;
+  return h;
+}
+/* Open on a line that answers something they ask for, so both threads show. */
+const bestLine = () => ORDER.find((id) => reqs(job()).some((r) => r.line === id && r.s !== 'no')) || 'f1';
+function resumeView() {
+  const j = job(), all = reqs(j), c = (id, cls = '') => { const l = lineOf(id); return `<div class="ln ${cls}${unproven(id).length ? ' warn' : ''}" data-line="${id}">${l.pre ? `<b>${l.pre}</b> ` : ''}<span class="tx" role="textbox" aria-label="${l.pre ? esc(l.pre) + ' resume line' : 'Resume line'}" ${touch.matches || phone.matches ? 'tabindex="0" aria-readonly="true"' : 'contenteditable="plaintext-only"'} spellcheck="false" data-f="l${id}">${esc(nowText(id))}</span></div>`; };
+  const seen = new Set(), asks = all.filter((r) => r.line && r.s !== 'no' && !seen.has(r.n) && seen.add(r.n)), lacks = all.filter((r) => r.s === 'none');
+  return `<div class="strip"><div><a class="back" href="#job/${j.id}">Back to the job</a><h1 class="verdict" id="rl" tabindex="-1">${resumeLine()}</h1><p class="quiet">For ${esc(j.short)}, ${esc(j.title)}</p></div>
+    <div class="buttons actions"><button class="button${S.applied.has(j.id) ? ' on' : ''}" data-do="applied" data-f="applied" aria-pressed="${S.applied.has(j.id)}">${S.applied.has(j.id) ? 'Applied' : 'I applied'}</button><button class="button main" data-do="print">Print or save PDF</button></div></div>
+  <div class="desk"><svg class="threads" aria-hidden="true"></svg>
+    <section class="asks"><h2>What ${esc(j.short)} asks for</h2><ul>${asks.map((r) => `<li><button data-do="pick" data-line="${r.line}" data-ask="${r.line}" data-f="a${r.i}"><span class="w">${esc(r.n)}</span></button></li>`).join('')}</ul>${lacks.length ? `<p class="lacks">Not on your resume: ${esc(listed(lacks.map((r) => r.n)))}</p>` : ''}</section>
+    <article class="page" aria-label="Sam Rivera’s resume"><p class="name">Sam Rivera</p><p class="contact"><span>London, ON,</span> <span>555-0142,</span> <span>sam.rivera@example.com,</span> <span>github.com/example-sam</span></p>
+      <h2>Education</h2><div class="ln" data-line="edu"><div class="pair fixed" tabindex="0" role="button" data-f="ledu"><b class="tx">BSc in Computer Science</b><i>Sept 2025 to Apr 2029</i></div></div><p><i>Lakeside University</i></p>${c('courses')}
+      <h2>Skills</h2>${c('lang')}${c('tools')}${added().map((x) => c(x.id)).join('')}
+      <h2>Projects</h2><div class="entry"><div class="pair"><b>Bus Tracker</b><i>2026</i></div>${c('f1', 'bul')}${c('f2', 'bul')}</div>
+      <h2>Experience</h2><div class="entry"><div class="pair"><b>Cashier</b><i>June 2025 to present</i></div><p><i>Corner Grocer</i></p>${c('f3', 'bul')}${c('f4', 'bul')}</div>
+    </article><section class="side" aria-label="Where this line came from"></section></div>`;
+}
+
+/* The thread. Every path is measured from the real words, so it can't come loose. */
+const NSVG = 'http://www.w3.org/2000/svg';
+function bend(p, r = 7) {
+  /* When both ends are almost level, a soft slope looks better than a tiny step. */
+  if (p.length === 4 && p[1][0] === p[2][0] && Math.abs(p[1][1] - p[2][1]) < 5 && !phone.matches) { const g = p[1][0]; return `M${p[0][0]} ${p[0][1]}H${g - 14}L${g + 14} ${p[2][1]}H${p[3][0]}`; }
+  let d = `M${p[0][0]} ${p[0][1]}`;
+  for (let i = 1; i < p.length; i++) {
+    const [x, y] = p[i], n = p[i + 1];
+    if (!n) { d += `L${x} ${y}`; break; }
+    const [a, b] = p[i - 1], l1 = Math.hypot(x - a, y - b), l2 = Math.hypot(n[0] - x, n[1] - y), k = Math.min(r, l1 / 2, l2 / 2);
+    if (k < 0.5) { d += `L${x} ${y}`; continue; }
+    d += `L${x + ((a - x) / l1) * k} ${y + ((b - y) / l1) * k}Q${x} ${y} ${x + ((n[0] - x) / l2) * k} ${y + ((n[1] - y) / l2) * k}`;
+  }
+  return d;
+}
+function rects(els, box, low = 0) {
+  return (Array.isArray(els) ? els : [els]).flatMap((e) => [...e.getClientRects()]).filter((r) => r.width > 1).map((r) => ({ l: r.left - box.left, r: r.right - box.left, y: Math.round(r.bottom - box.top + low) + 0.5 }));
+}
+let drawnAt = -1000;
+function draw(fresh) {
+  const svg = $('.threads'); if (!svg) return;
+  /* A resize in the middle of drawing carries on from the same point instead of jumping to the end. */
+  if (fresh) drawnAt = performance.now();
+  const since = performance.now() - drawnAt; fresh = since < 180; svg.style.setProperty('--since', `${-since}ms`);
+  const box = svg.getBoundingClientRect(), out = [];
+  const add = (d, cls, len = 1) => out.push(`<path d="${d}" class="${cls}${fresh && !cls.includes('rest') ? ' go' : ''}" pathLength="${len}"/>`);
+  const under = (rs, cls) => rs.forEach((r) => add(`M${r.l} ${r.y}H${r.r}`, 'under ' + cls));
+  if (S.at === 'resume') drawResume(box, add, under);
+  else {
+    const on = S.on[S.at === 'today' ? 'today' : S.job], edge = phone.matches ? 0 : $('.paper').getBoundingClientRect().right - box.left;
+    for (const row of $$('.row[data-i]')) {
+      const w = $$('.words', row), h = $$('.hit', row), active = row.dataset.i === String(on), s = row.dataset.s;
+      row.classList.toggle('on', active && w.length > 0);
+      if (!w.length) continue;
+      const a = rects(w, box), b = rects(h, box), cls = s === 'no' ? 'no' : s === 'ask' ? 'open' : '';
+      const from = a.at(-1), to = b[0], gut = edge + (parseFloat(getComputedStyle(row).gridTemplateColumns.split(' ')[1]) || 64) / 2;
+      const noteL = $('.yours', row).getBoundingClientRect().left - box.left;
+      if (!active) { if (!phone.matches && to) add(bend([[edge, from.y], [gut, from.y], [gut, to.y], [noteL - 8, to.y]]), 'rest'); continue; }
+      under(a, cls); under(b, cls);
+      const side = 13;
+      if (to && !phone.matches) add(bend([[from.l, from.y], [gut, from.y], [gut, to.y], [to.r, to.y]]), 'run ' + cls);
+      else if (to) add(bend([[from.r, from.y], [side, from.y], [side, to.y], [to.r, to.y]]), 'run ' + cls);
+      /* No proof yet: the thread leaves the words and stops at the edge of the page. */
+      else if (!phone.matches) add(`M${from.l} ${from.y}H${edge + 10}`, 'run ' + cls);
+    }
+  }
+  svg.innerHTML = out.join('');
+}
+function wordRects(el, words, box) {
+  const out = [];
+  for (const n of el.childNodes) for (const w of n.nodeType === 3 ? words : []) { const i = n.data.lastIndexOf(w); if (i < 0) continue; const g = document.createRange(); g.setStart(n, i); g.setEnd(n, i + w.length); out.push(g); }
+  return rects(out, box, 1).sort((a, b) => a.y - b.y || a.l - b.l);
+}
+function drawResume(box, add, under) {
+  const ln = $(`.ln[data-line="${S.line}"]`), hit = $('.panel .hit'); if (!ln || !hit) return;
+  const tx = rects($('.tx', ln), box, 1), pre = $('b:not(.tx)', ln), bad = unproven(S.line).length, cls = bad ? 'no' : '';
+  const h = rects(hit, box, 1); if (!tx.length || !h.length) return;
+  const last = tx.at(-1), first = tx[0], startL = pre ? rects(pre, box)[0].l : first.l;
+  const page = $('.page').getBoundingClientRect(), L = page.left - box.left, R = page.right - box.left, tied = $('.panel .tied b');
+  /* Words the original can't back up get the cut thread, not the whole line. */
+  const loose = bad ? wordRects($('.tx', ln), unproven(S.line), box) : [], from = loose.at(-1) || last;
+  under(bad && loose.length ? loose : tx, cls);
+  if (phone.matches) {
+    const side = L + 13;
+    if (bad) return add(`M${from.r} ${from.y}H${side}`, 'run no');
+    under(h, ''); add(bend([[last.r, last.y], [side, last.y], [side, h.at(-1).y], [h.at(-1).r, h.at(-1).y]]), 'run');
+    if (tied) { const t = rects(tied, box, 1); under(t, ''); add(bend([[side, h.at(-1).y - 8], [side, t.at(-1).y], [t.at(-1).r, t.at(-1).y]]), 'run'); }
+    return;
+  }
+  for (const a of $$(`.asks [data-ask="${S.line}"] .w`)) {
+    const r = rects(a, box, 1), e = r.at(-1), g = L - 30;
+    if (bad) continue;
+    under(r, ''); add(bend([[e.l, e.y], [g, e.y], [g, first.y], [startL, first.y]]), 'run');
+  }
+  const g = R + 30;
+  if (bad) return add(`M${from.l} ${from.y}H${R + 10}`, 'run no');
+  under(h, ''); add(bend([[last.l, last.y], [g, last.y], [g, h[0].y], [h[0].r, h[0].y]]), 'run');
+  if (tied) { const t = rects(tied, box, 1); under(t, ''); add(bend([[g, h[0].y], [g, t.at(-1).y], [t.at(-1).r, t.at(-1).y]]), 'run'); }
+}
+function light(i) { const k = S.at === 'today' ? 'today' : S.job; if (String(S.on[k]) === String(i)) return; S.on[k] = i; draw(true); }
+
+/* The proof beside a resume line. On a phone it sits right under the line. */
+function placePanel(fresh) {
+  if (S.at !== 'resume') return;
+  if (!$(`.ln[data-line="${S.line}"]`)) S.line = 'f1';
+  const ln = $(`.ln[data-line="${S.line}"]`), before = ln.getBoundingClientRect().top;
+  $$('.panel').forEach((p) => p.remove());
+  const p = document.createElement('div'); p.className = 'panel'; p.innerHTML = panel();
+  if (phone.matches) { ln.after(p); scrollBy(0, ln.getBoundingClientRect().top - before); }
+  else {
+    const side = $('.side'); side.append(p);
+    const y = ln.getBoundingClientRect().top - side.getBoundingClientRect().top;
+    p.style.top = Math.max(0, y) + 'px';
+  }
+  draw(fresh);
+}
+function pickLine(id) { if (S.line === id && $('.panel')) return; S.line = id; S.attaching = S.explaining = false; placePanel(true); }
+
+/* Drawing the screen again keeps the place you were in. */
+function paint(focus) {
+  const f = focus || document.activeElement?.dataset?.f, listTop = $('.list')?.scrollTop;
+  $('#main').innerHTML = S.at === 'today' ? todayView() : S.at === 'job' ? jobView() : resumeView();
+  $$('[data-nav]').forEach((a) => a.dataset.nav === S.at ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  document.title = { today: 'Today', job: job().title, resume: 'Resume' }[S.at] + ' | Workterm';
+  if ($('.strip[data-listing]')) $('.strip').hidden = phone.matches;
+  if (S.at === 'resume') placePanel(true); else {
+    const k = S.at === 'today' ? 'today' : S.job;
+    if (!$(`.row[data-i="${S.on[k]}"] .words`)) { const v = S.at === 'job' && verdict(job()); S.on[k] = v && v.a !== 'can' && v.why.length ? v.why[0].i : $('.row[data-i]:has(.words)')?.dataset.i; }
+    draw(true);
+  }
+  const l = $('.list');
+  if (l) { if (listTop) l.scrollTop = listTop; const c = $('[aria-current]', l); if (c && !phone.matches) { const a = c.getBoundingClientRect(), b = l.getBoundingClientRect(); if (a.bottom > b.bottom) l.scrollTop += a.bottom - b.bottom + 20; if (a.top < b.top + 40) l.scrollTop -= b.top + 40 - a.top; } }
+  if (f) $(`[data-f="${CSS.escape(f)}"]`)?.focus({ preventScroll: true });
+}
+let booted = false;
+function route() {
+  const [at, id] = location.hash.slice(1).split('/'), was = S.at + S.job + S.reading;
+  if (at === 'job' || at === 'jobs') { S.at = 'job'; S.reading = at === 'job'; } else if (at === 'resume') S.at = 'resume'; else S.at = 'today';
+  if (job(+id)) S.job = +id;
+  if (S.at === 'resume' && was !== 'resume' + S.job + S.reading) S.line = bestLine();
+  if (S.at === 'job' && S.skipped.includes(S.job) && visible()[0]) S.job = visible()[0].id;
+  S.writing = null; S.attaching = S.explaining = false;
+  const list = document.activeElement?.closest('.list'); paint();
+  if (was !== S.at + S.job + S.reading) { scrollTo(0, 0); if (!list && booted) $('h1')?.focus({ preventScroll: true }); }
+}
+function step(d) { const l = visible(), i = l.findIndex((j) => j.id === S.job), n = l[Math.max(0, Math.min(l.length - 1, i + d))]; if (n) location.hash = 'job/' + n.id; }
+function goto(i) { light(i); const row = $(`.row[data-i="${i}"]`); row.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); ($('.yours .button', row) || $('.words', row))?.focus({ preventScroll: true }); }
+
+const DO = {
+  undo, keys: () => $('#keys').showModal(),
+  mode() { const dark = getComputedStyle(document.documentElement).colorScheme === 'dark' || (!document.documentElement.dataset.mode && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.dataset.mode = dark ? 'light' : 'dark'; modeWord(); },
+  goto: (b) => goto(b.dataset.i),
+  ask() { S.asking = true; paint('yes0'); },
+  answer(b) {
+    remember(); const { key, v } = b.dataset; S.answers[key] = v;
+    if (S.at === 'today') {
+      const [a, c] = [S.answers.licence, S.answers.car];
+      if (v === 'no' || (a && c)) { S.today.halton = 'done'; S.asking = false; paint('halton'); return say(v === 'no' ? 'Halton Region is off your list' : 'Both answered. You can apply', true); }
+      paint(b.dataset.f); return $(`[data-f="yes${key === 'licence' ? 1 : 0}"]`)?.focus();
+    }
+    const r = reqs(job()).find((x) => job().must[x.i]?.key === key);
+    if (S.answers.licence && S.answers.car) S.today.halton = 'done';
+    S.on[S.job] = r.i; paint('ch' + key);
+    const ver = verdict(job()); say(ver.a === 'can' ? 'You can apply' : ver.a === 'cannot' ? 'You can’t take this one' : `${NUM[ver.why.length]} left to check`, true);
+  },
+  unanswer(b) { remember(); delete S.answers[b.dataset.key]; if (S.today.halton === 'done' && job().id === 120) S.today.halton = 'new'; paint('yes' + b.dataset.key); },
+  write(b) { S.writing = b.dataset.key; paint('w'); },
+  stopwriting() { const k = S.writing; S.writing = null; paint('write' + k); },
+  add(b) {
+    const k = b.dataset.key, t = (S.drafts[k] || '').trim().replace(/[[\]]/g, '');
+    if (!t) return $('#w').focus();
+    remember(); S.added[k] = t; S.writing = null; const i = k.split('.')[1]; S.on[S.job] = i; paint('q' + i); say('Added to your resume', true);
+  },
+  unadd(b) { remember(); delete S.added[b.dataset.key]; paint('write' + b.dataset.key); say('Taken out', true); },
+  save() { remember(); const on = S.saved.has(S.job); on ? S.saved.delete(S.job) : S.saved.add(S.job); paint('save'); say(on ? 'No longer saved' : 'Saved', true); },
+  skip() {
+    const l = visible(), i = l.findIndex((j) => j.id === S.job); if (l.length < 2) return say('That was the last one');
+    remember(); const name = job().short; S.skipped.push(S.job); const n = l[i + 1] || l[i - 1]; S.job = n.id; S.reading = true;
+    history.replaceState(null, '', '#job/' + n.id); paint(); scrollTo(0, 0); say(`Skipped ${name}`, true);
+  },
+  only(b) { S.only = b.checked; if (!visible().some((j) => j.id === S.job)) S.job = visible()[0].id; paint('only'); },
+  keepline() { remember(); S.today.line = 'kept'; paint('line'); say('Kept the new line', true); },
+  mywords() { remember(); S.today.line = 'mine'; S.text['6.f1'] = LINES.f1.original; paint('line'); say('Your words are back', true); },
+  savethree() { remember(); [23, 52, 117].forEach((i) => S.saved.add(i)); S.today.fresh = 'saved'; paint('fresh'); say('Saved three jobs', true); },
+  pick(b) { pickLine(b.dataset.line); },
+  edit() { const t = $(`.ln[data-line="${S.line}"] .tx`); t.contentEditable = 'plaintext-only'; t.removeAttribute('aria-readonly'); t.focus(); const r = document.createRange(); r.selectNodeContents(t); r.collapse(false); getSelection().removeAllRanges(); getSelection().addRange(r); },
+  restore() { remember(); const id = S.line, l = lineOf(id); S.text[S.job + '.' + id] = l.pre ? l.original.slice(l.pre.length + 1) : l.original; paint('l' + id); say('Your words are back', true); },
+  explain() { S.explaining = true; placePanel(); $('#ex').focus(); }, stopexplain() { S.explaining = false; placePanel(); },
+  back() { const k = S.job + '.' + S.line, t = (S.drafts['ex' + k] || '').trim(); if (!t) return $('#ex').focus(); remember(); S.backed[k] = t; S.explaining = false; paint('l' + S.line); say('Saved with your line', true); },
+  attaching() { S.attaching = true; placePanel(); $('#at').focus(); }, stopattach() { S.attaching = false; placePanel(); },
+  attach() { const t = (S.drafts['at' + S.line] || '').trim(); if (!t) return $('#at').focus(); remember(); S.proof[S.line] = { t, by: 'You attached this today' }; S.attaching = false; paint('l' + S.line); say('Proof attached', true); },
+  applied() { remember(); const on = S.applied.has(S.job); on ? S.applied.delete(S.job) : S.applied.add(S.job); paint('applied'); say(on ? 'Not applied' : 'Marked as applied', true); },
+  print: () => print(),
+};
+function modeWord() { const m = document.documentElement.dataset.mode || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); $('[data-do="mode"]').textContent = m === 'dark' ? 'Light' : 'Dark'; }
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-do]');
+  if (b && b.type !== 'checkbox') return DO[b.dataset.do](b);
+  const row = e.target.closest('.row[data-i]'); if (row && $('.words', row) && !e.target.closest('a, button, textarea')) light(row.dataset.i);
+  const ln = e.target.closest('.ln'); if (ln) pickLine(ln.dataset.line);
+});
+document.addEventListener('change', (e) => { if (e.target.dataset.do === 'only') DO.only(e.target); });
+document.addEventListener('pointerover', (e) => { if (e.pointerType !== 'mouse') return; const row = e.target.closest?.('.row[data-i]'); if (row && $('.words', row)) light(row.dataset.i); });
+let editing = null;
+document.addEventListener('focusin', (e) => {
+  const row = e.target.closest('.row[data-i]'); if (row && $('.words', row) && e.target.closest('.words, .yours')) light(row.dataset.i);
+  const ln = e.target.closest('.ln'); if (ln) { pickLine(ln.dataset.line); const t = e.target.closest('.tx'); if (t?.isContentEditable) editing = { id: ln.dataset.line, was: t.textContent, snap: copy() }; }
+});
+document.addEventListener('focusout', (e) => {
+  if (!editing || !e.target.closest?.('.tx')) return;
+  const { id, was, snap } = editing; editing = null;
+  if (nowText(id) !== was && !lineOf(id).fixed) { past.push(snap); if (!unproven(id).length) say('Line saved', true); }
+});
+document.addEventListener('input', (e) => {
+  if (e.target.dataset.draft) S.drafts[e.target.dataset.draft] = e.target.value;
+  const t = e.target.closest('.tx'); if (!t) return;
+  const id = t.closest('.ln').dataset.line; S.text[S.job + '.' + id] = t.textContent; delete S.backed[S.job + '.' + id];
+  t.closest('.ln').classList.toggle('warn', unproven(id).length > 0); $('#rl').innerHTML = resumeLine(); placePanel();
+});
+document.addEventListener('keydown', (e) => {
+  const t = e.target, tx = t.closest?.('.tx');
+  if (tx?.isContentEditable) {
+    if (e.key === 'Enter') { e.preventDefault(); tx.blur(); }
+    if (e.key === 'Escape' && editing) { S.text[S.job + '.' + editing.id] = editing.was; editing = null; paint('l' + S.line); }
+    return;
+  }
+  if (e.metaKey || e.ctrlKey || e.altKey || t.closest?.('textarea, input:not([type=checkbox]), dialog')) { if (e.key === 'Escape' && t.id) ({ w: DO.stopwriting, at: DO.stopattach, ex: DO.stopexplain })[t.id]?.(); return; }
+  if ((e.key === 'Enter' || e.key === ' ') && t.getAttribute?.('role') === 'button') { e.preventDefault(); t.click(); if (t.closest('.yours, .theirs')) light(t.closest('.row').dataset.i); return; }
+  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && t.closest?.('.words')) { const all = $$('.words[tabindex]'), n = all[all.indexOf(t) + (e.key === 'ArrowDown' ? 1 : -1)]; if (n) { e.preventDefault(); n.focus(); } return; }
+  const k = e.key.toLowerCase();
+  if (k === 'u') undo(); else if (k === '?') DO.keys();
+  else if (S.at === 'job') { if (k === 'j') step(1); if (k === 'k') step(-1); if (k === 'f') DO.save(); if (k === 's') DO.skip(); }
+});
+addEventListener('hashchange', route);
+/* Keep the threads tied on while the window changes size. */
+new ResizeObserver(() => S.at === 'resume' ? (document.activeElement?.closest('.panel') ? draw() : placePanel()) : draw()).observe($('#main'));
+phone.addEventListener('change', () => paint());
+document.fonts.ready.then(() => S.at === 'resume' ? placePanel() : draw());
+modeWord(); route(); booted = true;
+</script>
+</body>
+</html>
