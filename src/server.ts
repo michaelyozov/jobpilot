@@ -42,6 +42,7 @@ export function createApi(app: App, token = randomBytes(24).toString('base64url'
       case 'PUT /api/settings': app.saveSettings(await json(req)); return send(res, app.settings);
       case 'POST /api/scan': app.scan().catch(() => {}); return send(res, { ok: true }, 202);
       case 'GET /api/jobs': { const { search } = app.settings; const rows = app.store.rows(), logos = app.logos.links(rows); return send(res, rows.map((j, i) => ({ ...j, logo: logos[i], placeUnclear: locationFit(j.locations, search) === 'unknown', step: nextStep({ ...j, filled: app.fills.has(j.id) }) }))); }
+      case 'GET /api/search': return send(res, app.store.search((new URL(req.url!, 'http://x').searchParams.get('q') ?? '').slice(0, 300)));
       case 'GET /api/jobs/:id': return send(res, { ...job, ...app.record(id), logo: app.logos.links([job!])[0], tailoring: work('tailor'), fill: app.fills.get(id) ?? null });
       case 'GET /api/jobs/:id/resume.pdf': {
         const pdf = app.pdf(id); if (!pdf) throw new Bad('No resume yet', 404);

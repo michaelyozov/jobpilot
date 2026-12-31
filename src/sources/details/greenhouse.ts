@@ -1,5 +1,5 @@
 import type { DetailAdapter } from '../../core/types.ts';
-import { decodeEntities, htmlToText } from '../../core/text.ts';
+import { decodeEntities, jobText } from '../../core/text.ts';
 
 export function greenhouseRef(u: URL): { board: string; id: string } | null {
   if (/(^|\.)greenhouse\.io$/.test(u.hostname)) {
@@ -21,6 +21,6 @@ export const greenhouse: DetailAdapter = {
   async fetch(url, http) {
     const { board, id } = greenhouseRef(url)!;
     const r = await http.json<{ title: string; content: string }>(`https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(board)}/jobs/${id}`);
-    return { title: r.title, description: htmlToText(decodeEntities(r.content)) };
+    return { title: r.title, description: jobText(decodeEntities(r.content)) };
   },
 };

@@ -1,5 +1,5 @@
 import type { DetailAdapter } from '../../core/types.ts';
-import { htmlToText } from '../../core/text.ts';
+import { jobText } from '../../core/text.ts';
 
 export function workdayApiUrl(url: URL): string | null {
   const parts = url.pathname.split('/').filter(Boolean);
@@ -17,6 +17,6 @@ export const workday: DetailAdapter = {
   async fetch(url, http) {
     const r = await http.json<{ jobPostingInfo?: { title: string; jobDescription: string } }>(workdayApiUrl(url)!);
     if (!r.jobPostingInfo?.jobDescription) throw new Error('Workday returned no description');
-    return { title: r.jobPostingInfo.title, description: htmlToText(r.jobPostingInfo.jobDescription) };
+    return { title: r.jobPostingInfo.title, description: jobText(r.jobPostingInfo.jobDescription) };
   },
 };

@@ -1,5 +1,5 @@
 import type { DetailAdapter, JobDetail } from '../../core/types.ts';
-import { decodeEntities, htmlToText } from '../../core/text.ts';
+import { decodeEntities, jobText } from '../../core/text.ts';
 
 function find(node: unknown): { title?: string; description?: string } | null {
   if (Array.isArray(node)) { for (const n of node) { const r = find(n); if (r) return r; } return null; }
@@ -14,7 +14,7 @@ export function parseJobPosting(html: string): JobDetail | null {
       const p = find(JSON.parse(m[1]!));
       if (typeof p?.description === 'string') {
         const raw = p.description;
-        const description = htmlToText(/<\w/.test(raw) ? raw : decodeEntities(raw));
+        const description = jobText(/<\w/.test(raw) ? raw : decodeEntities(raw));
         if (description.length > 100) return { title: p.title, description };
       }
     } catch { /* Malformed block: try the next one. */ }
@@ -31,7 +31,7 @@ export function parseMicrodata(html: string): JobDetail | null {
     depth += m[1] ? -1 : 1;
     if (!depth) { end = start + m.index; break; }
   }
-  const description = htmlToText(html.slice(start, end));
+  const description = jobText(html.slice(start, end));
   return description.length > 100 ? { description } : null;
 }
 /** Fallback for any career page that publishes schema.org JobPosting data. */

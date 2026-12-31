@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { closesIn } from './closes.ts';
 import { lengthsIn } from './lengths.ts';
 import { jobKey } from './matching.ts';
+import { workIn, type Work } from './work.ts';
 
 const MIGRATIONS = [`
   CREATE TABLE jobs (
@@ -41,13 +42,22 @@ const MIGRATIONS = [`
   CREATE TABLE sightings (job_id INTEGER NOT NULL REFERENCES jobs(id), scope TEXT NOT NULL, misses INTEGER NOT NULL DEFAULT 0, missed_at INTEGER, PRIMARY KEY (job_id, scope)) STRICT, WITHOUT ROWID;
   INSERT INTO sightings (job_id, scope) SELECT id, CASE source WHEN 'simplify' THEN 'simplify:' || kind WHEN 'coawp' THEN 'coawp' ELSE source || ':' || company END
     FROM jobs WHERE source IN ('simplify','coawp','greenhouse','lever','ashby');
+`, `
+  ALTER TABLE jobs ADD COLUMN work TEXT;
+  CREATE VIRTUAL TABLE job_text USING fts5(company, title, places, description, tokenize="unicode61 remove_diacritics 2 tokenchars '+#'");
+  INSERT INTO job_text (rowid, company, title, places, description) SELECT id, company, title, locations, coalesce(description,'') FROM jobs;
+  CREATE TRIGGER job_text_new AFTER INSERT ON jobs BEGIN INSERT INTO job_text (rowid, company, title, places, description) VALUES (new.id, new.company, new.title, new.locations, coalesce(new.description,'')); END;
+  CREATE TRIGGER job_text_gone AFTER DELETE ON jobs BEGIN DELETE FROM job_text WHERE rowid=old.id; END;
+  CREATE TRIGGER job_text_changed AFTER UPDATE OF company, title, locations, description ON jobs
+    WHEN old.company IS NOT new.company OR old.title IS NOT new.title OR old.locations IS NOT new.locations OR old.description IS NOT new.description
+    BEGIN UPDATE job_text SET company=new.company, title=new.title, places=new.locations, description=coalesce(new.description,'') WHERE rowid=new.id; END;
 `];
 /** Shown on jobs JobPilot closed because their lists dropped them. A job closed for another reason has other words. */
 export const UNLISTED = 'No longer listed. It was missing the last two times JobPilot looked.';
 const MISSES = 2, APART = 30 * 60_000, OPEN = `('discovered','described','scored','tailored','ready','needs_description','failed')`;
 /** What the list needs, without descriptions or whole resumes. */
 export interface Row { id: number; company: string; title: string; url: string; source: string; locations: string[]; kind: Job['kind']; lengths: number[]; postedAt: number | null; status: JobStatus; statusReason: string | null;
-  score: number | null; estimate: number | null; appliedAt: number | null; kept: boolean; checkedAt: number | null; closesAt: number | null; described: boolean; resumeAt: number | null; working: 'describe' | 'score' | 'tailor' | null }
+  score: number | null; estimate: number | null; appliedAt: number | null; kept: boolean; checkedAt: number | null; closesAt: number | null; work: Work | null; described: boolean; resumeAt: number | null; working: 'describe' | 'score' | 'tailor' | null }
 
 export interface Task { id: number; kind: string; lane: string; jobId: number | null; attempts: number }
 type Raw = Record<string, any>;
@@ -65,6 +75,7 @@ export class Store {
     if (v > 0 && v < MIGRATIONS.length && path !== ':memory:' && !existsSync(copy)) this.db.prepare('VACUUM INTO ?').run(copy);
     for (let i = v; i < MIGRATIONS.length; i++) this.tx(() => { this.db.exec(MIGRATIONS[i]!); this.db.exec(`PRAGMA user_version = ${i + 1}`); });
     if (v < 5) for (const j of this.jobs()) if (j.description) this.setDescription(j.id, j.description);
+    if (v < 7) this.tx(() => { for (const { id } of this.db.prepare('SELECT id FROM jobs').all() as Raw[]) this.#work(id); });
     // One name per Greenhouse job, whichever link it was saved from. If both links were saved, each keeps its own row and history.
     const rename = this.db.prepare('UPDATE OR IGNORE jobs SET key=? WHERE id=?');
     for (const r of this.db.prepare(`SELECT id, key, url FROM jobs WHERE key LIKE '%.greenhouse.io/%'`).all() as Raw[]) if (URL.canParse(r.url)) rename.run(jobKey(r.url), r.id);
@@ -99,13 +110,13 @@ export class Store {
     if (old) {
       this.db.prepare(`UPDATE jobs SET title=?, locations=?, terms=?, degrees=?, lengths=?, category=coalesce(category,?), last_seen=?,
         description=coalesce(description,?) WHERE id=?`)
-        .run(l.title, keep(l.locations, old.locations), keep(l.terms, old.terms), keep(l.degrees, old.degrees), keep(lengths, old.lengths), l.category, t, l.description ?? null, old.id);
+        .run(l.title, keep(l.locations, old.locations), keep(l.terms, old.terms), keep(l.degrees, old.degrees), keep(lengths, old.lengths), l.category, t, l.description ?? null, old.id); this.#work(old.id);
       return { id: old.id, isNew: false };
     }
     const r = this.db.prepare(`INSERT INTO jobs (key,source,company,title,url,locations,kind,terms,degrees,lengths,category,posted_at,description,status,first_seen,last_seen)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'discovered',?,?)`)
       .run(key, l.source, l.company, l.title, l.url, JSON.stringify(l.locations), l.kind, JSON.stringify(l.terms), JSON.stringify(l.degrees), JSON.stringify(lengths), l.category, l.postedAt, l.description ?? null, t, t);
-    const id = Number(r.lastInsertRowid); if (l.description) this.setDescription(id, l.description);
+    const id = Number(r.lastInsertRowid); if (l.description) this.setDescription(id, l.description); else this.#work(id);
     return { id, isNew: true };
   }
 
@@ -122,15 +133,24 @@ export class Store {
     this.db.prepare(`UPDATE jobs SET status=?, status_reason=?, applied_at=CASE WHEN ?='applied' THEN ? ELSE applied_at END WHERE id=?`).run(status, reason, status, t, id);
     this.db.prepare('INSERT INTO events (job_id,status,at) VALUES (?,?,?)').run(id, status, t);
   }
-  setDescription(id: number, text: string): void { this.db.prepare('UPDATE jobs SET description=?, closes_at=? WHERE id=?').run(text, closesIn(text), id); }
+  setDescription(id: number, text: string): void { this.db.prepare('UPDATE jobs SET description=?, closes_at=? WHERE id=?').run(text, closesIn(text), id); this.#work(id); }
+  /** Remote, hybrid or on site, worked out again whenever the text it comes from changes. */
+  #work(id: number): void { const j = this.job(id)!, w = workIn(j.locations, j.title, j.description ?? ''); this.db.prepare('UPDATE jobs SET work=? WHERE id=? AND work IS NOT ?').run(w, id, w); }
+  /** Jobs with every one of these words somewhere in their company, title, place or description. */
+  search(text: string): number[] {
+    // Quoted, so nothing typed is read as a search command. Short words must match whole, or "c" would find everything.
+    const words = text.replace(/\0/g, ' ').split(/[\s"]+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).slice(0, 12);
+    if (!words.length) return [];
+    return (this.db.prepare('SELECT rowid AS id FROM job_text WHERE job_text MATCH ? ORDER BY rowid').all(words.map((w) => `"${w}"${w.length > 2 ? '*' : ''}`).join(' ')) as Raw[]).map((r) => r.id);
+  }
   /** Goes up with every saved change, so the screen only asks for the list when something is different. */
   version(): number { return (this.db.prepare('SELECT total_changes() AS n').get() as Raw).n; }
   rows(): Row[] {
     const busy = new Map((this.db.prepare(`SELECT job_id, kind FROM tasks WHERE state IN ('pending','running') AND job_id IS NOT NULL`).all() as Raw[]).map((t) => [t.job_id, t.kind]));
-    return (this.db.prepare(`SELECT id,company,title,url,source,locations,kind,lengths,posted_at,status,status_reason,score,estimate,applied_at,kept,checked_at,closes_at,description IS NOT NULL AS described,
+    return (this.db.prepare(`SELECT id,company,title,url,source,locations,kind,lengths,posted_at,status,status_reason,score,estimate,applied_at,kept,checked_at,closes_at,work,description IS NOT NULL AS described,
       CASE WHEN resume IS NULL THEN NULL ELSE json_extract(resume,'$.at') END AS resume_at FROM jobs WHERE status<>'filtered' ORDER BY coalesce(score, estimate) DESC NULLS LAST, posted_at DESC, id`).all() as Raw[]).map((r) => ({
       id: r.id, company: r.company, title: r.title, url: r.url, source: r.source, locations: JSON.parse(r.locations), kind: r.kind, lengths: JSON.parse(r.lengths), postedAt: r.posted_at, status: r.status, statusReason: r.status_reason,
-      score: r.score, estimate: r.estimate, appliedAt: r.applied_at, kept: !!r.kept, checkedAt: r.checked_at, closesAt: r.closes_at, described: !!r.described, resumeAt: r.resume_at, working: busy.get(r.id) ?? null }));
+      score: r.score, estimate: r.estimate, appliedAt: r.applied_at, kept: !!r.kept, checkedAt: r.checked_at, closesAt: r.closes_at, work: r.work, described: !!r.described, resumeAt: r.resume_at, working: busy.get(r.id) ?? null }));
   }
 
   /** Queue work once per key. `again` re-queues finished or failed work. */

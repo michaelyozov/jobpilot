@@ -1,5 +1,5 @@
 import type { BoardRef, HttpClient, JobKind, Listing, ListingSource } from '../../core/types.ts';
-import { decodeEntities, htmlToText } from '../../core/text.ts';
+import { decodeEntities, jobText } from '../../core/text.ts';
 import { plain } from '../../core/plain.ts';
 import type { AshbyBoard } from '../details/ashby.ts';
 import { leverText, type LeverPosting } from '../details/lever.ts';
@@ -42,7 +42,7 @@ async function readBoard(http: HttpClient, { provider, board, company = board }:
     const r = await http.json<GreenhouseBoard>(`https://boards-api.greenhouse.io/v1/boards/${b}/jobs?content=true`);
     return r.jobs.map((j) => ({ ...base(j.title), source: 'greenhouse', company, url: j.absolute_url,
       locations: j.location ? [j.location.name] : [], postedAt: j.updated_at ? Date.parse(j.updated_at) : null,
-      description: j.content ? htmlToText(decodeEntities(j.content)) : undefined }));
+      description: j.content ? jobText(decodeEntities(j.content)) : undefined }));
   }
   if (provider === 'lever') {
     const r = await http.json<LeverPosting[]>(`https://api.lever.co/v0/postings/${b}?mode=json`);
