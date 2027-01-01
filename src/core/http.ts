@@ -27,9 +27,11 @@ const SHARED: [RegExp, string][] = [
   [/(^|\.)lever\.co$/, 'lever'],
   [/(^|\.)ashbyhq\.com$/, 'ashby'],
 ];
+/** A name can end in a dot and still be the same site. */
+const hostOf = (url: URL) => url.hostname.toLowerCase().replace(/\.+$/, '');
 /** Employers on one platform share its limit, so limit by platform rather than hostname. */
 export function providerFor(url: string | URL): string {
-  const host = new URL(url).hostname.toLowerCase();
+  const host = hostOf(new URL(url));
   return SHARED.find(([re]) => re.test(host))?.[1] ?? host;
 }
 
@@ -74,8 +76,8 @@ async function assertPublic(url: URL): Promise<void> {
   if (ips.some(isPrivateAddress)) throw new BlockedAddress(`Refusing private address: ${host}`);
 }
 
-/** These sites don't allow automated access. Their alert emails are read instead. */
-const NEVER = /(^|\.)(linkedin\.com|indeed\.com|glassdoor\.[a-z.]+)$/;
+/** These sites don't allow automated access, in any country: indeed.ca, indeed.co.uk and glassdoor.com.au too. */
+const NEVER = /(^|\.)((linkedin|indeed|glassdoor)\.(com?\.)?[a-z0-9-]{2,}|lnkd\.in)$/;
 
 export interface PoliteOptions {
   fetch?: typeof fetch;
@@ -159,7 +161,7 @@ export class PoliteHttp implements HttpClient {
       let current = new URL(url);
       const kept = keep ? this.#kept.get(url) : undefined;
       for (let hop = 0; hop < 6; hop++) {
-        if (NEVER.test(current.hostname)) throw new BlockedAddress('This site does not allow automated reading');
+        if (NEVER.test(hostOf(current))) throw new BlockedAddress('This site does not allow automated reading');
         await this.#check(current);
         const res = await this.#fetch(current, {
           headers: {

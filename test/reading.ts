@@ -31,7 +31,7 @@ export async function reader(
     // One quiet look can fall between two tasks, so it takes two in a row.
     for (let quiet = 0; quiet < 2;) {
       await w.drain();
-      const due = await on.db.q('SELECT 1 FROM tasks WHERE run_at <= $1', [on.now()]);
+      const due = await on.db.q("SELECT 1 FROM tasks WHERE run_at <= $1 AND kind <> 'pause'", [on.now()]);
       quiet = due.length ? 0 : quiet + 1;
     }
   };

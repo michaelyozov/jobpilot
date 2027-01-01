@@ -1,6 +1,6 @@
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BlockedAddress, HttpError, HumanOnly, PoliteHttp, RetryLater } from '../src/core/http.ts';
+import { BlockedAddress, HttpError, HumanOnly, PoliteHttp, providerFor, RetryLater } from '../src/core/http.ts';
 import type { HttpClient, Listing, SearchConfig } from '../src/core/types.ts';
 import { painter as openPainter, type Painter } from '../src/logos/image.ts';
 import { fileFor, type LogoHttp } from '../src/logos/logos.ts';
@@ -11,7 +11,7 @@ import { inCanada } from './areas.ts';
 import { EMPLOYERS } from './config.ts';
 import type { Db } from './db.ts';
 import { findLogo } from './logos.ts';
-import { closeGone, closePast, failScan, plan, takeDetail, takeScan } from './store.ts';
+import { closeGone, closePast, failScan, MISSES, plan, takeDetail, takeScan, WEEK } from './store.ts';
 
 const MIN = 60_000,
   HOUR = 60 * MIN,
@@ -113,6 +113,11 @@ export class Worker {
       );
     await plan(this.#o.db.q, 'close', 'past', 'close', this.#now());
     await plan(this.#o.db.q, 'links', 'proofs', 'links', this.#now());
+    // Posts with no words in them were once saved as read. They are looked at again.
+    for (const j of await this.#o.db.q<{ id: number; url: string }>(
+      "UPDATE jobs SET detail = 'waiting' WHERE detail = 'read' AND description !~ '\\S' RETURNING id, url",
+    ))
+      await plan(this.#o.db.q, 'detail', String(j.id), providerFor(j.url), this.#now());
     await this.#tick();
     this.#timer = setInterval(() => void this.#tick(), 5000);
   }
@@ -144,7 +149,7 @@ export class Worker {
         while (!this.#stopped && this.#running.size < 8) {
           const now = this.#now();
           const [t] = await this.#o.db.q<Task>(
-            `UPDATE tasks SET run_at = $2, tries = tries + 1 WHERE id = (SELECT id FROM tasks WHERE run_at <= $1 AND lane <> ALL ($3) ORDER BY CASE kind WHEN 'scan' THEN 0 WHEN 'close' THEN 1 ELSE 2 END, run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id, kind, ref, lane, tries`,
+            `UPDATE tasks SET run_at = $2, tries = tries + 1 WHERE id = (SELECT id FROM tasks WHERE run_at <= $1 AND kind <> 'pause' AND lane <> ALL ($3) ORDER BY CASE kind WHEN 'scan' THEN 0 WHEN 'close' THEN 1 ELSE 2 END, run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id, kind, ref, lane, tries`,
             [now, new Date(now.getTime() + 15 * MIN), [...this.#busy]],
           );
           if (!t) break;
@@ -172,6 +177,21 @@ export class Worker {
       problem,
       tries,
     ]);
+  }
+  /** When a platform that asked for a human may be asked again, or null when nothing is holding it back. */
+  async #paused(lane: string): Promise<number | null> {
+    const [p] = await this.#o.db.q<{ run_at: string }>(
+      "SELECT run_at FROM tasks WHERE kind = 'pause' AND ref = $1 AND run_at > $2",
+      [lane, this.#now()],
+    );
+    return p ? new Date(p.run_at).getTime() : null;
+  }
+  /** One refusal speaks for the whole platform. This is kept in the database, so a restart doesn't forget it. */
+  #pause(lane: string) {
+    return this.#o.db.q(
+      "INSERT INTO tasks (kind, ref, lane, run_at) VALUES ('pause', $1, $1, $2) ON CONFLICT (kind, ref) DO UPDATE SET run_at = excluded.run_at",
+      [lane, new Date(this.#now().getTime() + WEEK)],
+    );
   }
   #done(t: Task) {
     return this.#o.db.q('DELETE FROM tasks WHERE id = $1', [t.id]);
@@ -218,13 +238,21 @@ export class Worker {
       await this.#done(t);
       return;
     }
+    const paused = await this.#paused(t.lane);
+    if (paused) {
+      await this.#later(t, paused - this.#now().getTime(), 'Waiting, because this site asked for a human');
+      return;
+    }
     try {
       const r = await takeScan(this.#o.db, s, await s.list(this.#http), this.#now());
       if (r.added || r.closed || r.problem)
         this.#log(`${s.name}: ${r.added} new, ${r.closed} closed${r.problem ? `. ${r.problem}` : ''}`);
       await this.#later(t, HOUR);
     } catch (e) {
-      const until = e instanceof RetryLater ? e.until - this.#now().getTime() : Math.min(HOUR, 5 * MIN * t.tries);
+      const human = e instanceof HumanOnly,
+        until =
+          e instanceof RetryLater ? e.until - this.#now().getTime() : human ? WEEK : Math.min(HOUR, 5 * MIN * t.tries);
+      if (human) await this.#pause(t.lane);
       await failScan(this.#o.db, s, e instanceof Error ? e.message : String(e), this.#now());
       await this.#later(t, until, String(e), t.tries);
     }
@@ -232,11 +260,12 @@ export class Worker {
   async #detail(t: Task): Promise<void> {
     const id = Number(t.ref),
       { db } = this.#o,
-      [j] = await db.q<{ url: string; detail: string; closed_at: string | null }>(
-        'SELECT url, detail, closed_at FROM jobs WHERE id = $1',
-        [id],
+      [j] = await db.q<{ url: string; detail: string; closed_at: string | null; listed: boolean }>(
+        'SELECT url, detail, closed_at, EXISTS (SELECT FROM postings WHERE job_id = jobs.id AND misses < $2) AS listed FROM jobs WHERE id = $1',
+        [id, MISSES],
       );
-    if (!j || j.closed_at) {
+    // A closed job is still looked at while a list has it: its page may be back, or its deadline later.
+    if (!j || (j.closed_at && !j.listed)) {
       await this.#done(t);
       return;
     }
@@ -247,21 +276,26 @@ export class Worker {
       );
       await this.#later(t, wait, String(e));
     };
+    const paused = await this.#paused(t.lane);
+    if (paused) {
+      await giveUp('blocked', paused - this.#now().getTime(), 'Waiting, because this site asked for a human');
+      return;
+    }
     try {
       const url = new URL(j.url),
         d = await detailAdapterFor(url).fetch(url, this.#http);
       await takeDetail(db, id, d.description, this.#now());
-      await this.#later(t, 7 * DAY);
+      await this.#later(t, WEEK);
     } catch (e) {
       if (e instanceof RetryLater) {
         await this.#later(t, Math.max(0, e.until - this.#now().getTime()), String(e), t.tries - 1);
         return;
       }
       if (e instanceof HttpError && [404, 410].includes(e.status) && j.detail === 'read') {
-        if (t.tries < 2) await this.#later(t, HOUR, String(e), t.tries);
+        if (t.tries < 2 && !j.closed_at) await this.#later(t, HOUR, String(e), t.tries);
         else {
           await closeGone(db, id, this.#now());
-          await this.#done(t);
+          await this.#later(t, WEEK, String(e));
         }
         return;
       }
@@ -270,6 +304,7 @@ export class Worker {
         e instanceof BlockedAddress ||
         (e instanceof HttpError && [401, 403].includes(e.status))
       ) {
+        if (e instanceof HumanOnly) await this.#pause(t.lane);
         await giveUp('blocked', 30 * DAY, e);
         return;
       }

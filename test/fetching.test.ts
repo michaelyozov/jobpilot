@@ -158,27 +158,33 @@ test('a site whose name only looks similar can still be read', async () => {
   for (const url of ['https://notlinkedin.com/', 'https://linkedin.com.example.org/', 'https://indeed.example.com/'])
     assert.equal(await http.text(url), 'ok', url);
 });
-// Real gaps, for whoever owns src/core/http.ts.
-test(
-  "Indeed's Canadian address, indeed.ca, is never asked either",
-  { todo: 'only indeed.com is refused' },
-  async () => {
-    const { http, calls } = client(() => ok());
+test('their addresses in every country are refused too', async () => {
+  const { http, calls } = client(() => ok());
 
-    await assert.rejects(http.text('https://www.indeed.ca/viewjob?jk=1'), BlockedAddress);
-    assert.deepEqual(calls, []);
-  },
-);
-test(
-  'a dot at the end of the name does not get around the refusal',
-  { todo: '"www.linkedin.com." is the same site and is not refused' },
-  async () => {
-    const { http, calls } = client(() => ok());
+  for (const host of [
+    'www.indeed.ca',
+    'indeed.co.uk',
+    'indeed.com.au',
+    'indeed.fr',
+    'de.indeed.com',
+    'linkedin.cn',
+    'fr.linkedin.com',
+    'lnkd.in',
+    'glassdoor.com.au',
+    'www.glassdoor.co.in',
+    'glassdoor.de',
+  ])
+    await assert.rejects(http.text(`https://${host}/viewjob?jk=1`), BlockedAddress, host);
+  assert.deepEqual(calls, []);
+});
+test('a dot at the end of the name does not get around the refusal, or the pace', async () => {
+  const { http, calls } = client(() => ok());
 
-    await assert.rejects(http.text('https://www.linkedin.com./jobs/view/1'), BlockedAddress);
-    assert.deepEqual(calls, []);
-  },
-);
+  for (const host of ['www.linkedin.com.', 'www.indeed.ca.', 'www.glassdoor.co.uk.'])
+    await assert.rejects(http.text(`https://${host}/jobs/view/1`), BlockedAddress, host);
+  assert.deepEqual(calls, []);
+  assert.equal(providerFor('https://a.wd1.myworkdayjobs.com./1'), 'workday');
+});
 
 /* ---------- Going slowly ---------- */
 test('employers on one platform share a limit, and other sites have their own', async () => {
@@ -373,16 +379,52 @@ test('a page that asks for a human is left alone for a month', async (t) => {
   await settle();
   assert.equal(calls().length, 1);
 });
-test(
-  'one human check speaks for the whole platform, so its other jobs are not tried',
-  { todo: 'every waiting job on the platform is still asked for, one by one' },
-  async (t) => {
-    const { calls } = await reading(
-      t,
-      [1, 2, 3].map((n) => `https://a.wd1.myworkdayjobs.com/S/job/T/Dev_R${n}`),
-      () => new Response('', { status: 403, headers: { 'cf-mitigated': 'challenge' } }),
-    );
+const HUMAN = () => new Response('', { status: 403, headers: { 'cf-mitigated': 'challenge' } });
+const WORKDAY = (n: number) => `https://a.wd1.myworkdayjobs.com/S/job/T/Dev_R${n}`;
+test('one human check speaks for the whole platform, so its other jobs are not tried', async (t) => {
+  const { calls, job } = await reading(t, [1, 2, 3].map(WORKDAY), HUMAN);
 
-    assert.equal(calls().length, 1);
-  },
-);
+  assert.equal(calls().length, 1);
+  for (const id of [1, 2, 3]) assert.equal((await job(id)).detail, 'blocked', `job ${id}`);
+});
+test('a platform that asked for a human is left alone for a week, even after a restart and for new jobs', async (t) => {
+  const e = await engine(t),
+    { http, calls } = network(e, (url) => (url.includes('workday') ? HUMAN() : url.includes('jobs.') ? PAGE() : ok())),
+    asked = () => calls.filter((c) => c.includes('workday')).length;
+  let list = [listing(1, { url: WORKDAY(1) })];
+  const o = { http, sources: [source(() => list)] };
+  const first = await reader(t, o, e);
+  assert.equal(asked(), 1);
+  await first.w.stop();
+
+  list = [...list, listing(2, { url: WORKDAY(2) }), listing(3)];
+  e.pass(6 * DAY);
+  const again = await reader(t, o, e);
+
+  assert.equal(asked(), 1, 'the new Workday job waits too');
+  assert.deepEqual([(await again.job(2)).detail, (await again.job(3)).detail], ['blocked', 'read']);
+  e.pass(DAY + 1);
+  await again.settle();
+  assert.equal(asked(), 2, 'after a week, one more try');
+});
+test('a job list that asks for a human is left alone for a week too', async (t) => {
+  let looks = 0;
+  const e = await engine(t),
+    { http } = network(e, ok),
+    list = source(() => {
+      looks++;
+      throw new HumanOnly('This site only lets people read its job pages, not apps');
+    });
+  const { settle } = await reader(t, { http, sources: [list] }, e);
+
+  for (let i = 0; i < 6; i++) {
+    e.pass(DAY);
+    await settle();
+  }
+  assert.equal(looks, 1);
+  assert.equal((await e.browser()('GET', '/sources')).data[0].problem, true);
+
+  e.pass(DAY + 1);
+  await settle();
+  assert.equal(looks, 2);
+});

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HttpError, HumanOnly, RetryLater } from '../src/core/http.ts';
 import { NOTHING_SAID, type Setup } from '../server/setup.ts';
-import { listing, type Send } from './engine.ts';
+import { takeDetail } from '../server/store.ts';
+import { engine, listing, type Send } from './engine.ts';
 import { SAM } from './people.ts';
 import { page, reader, source } from './reading.ts';
 
@@ -119,25 +120,57 @@ test('once the page can be read, the answer changes, and a later failure does no
   assert.equal(after.detail, 'read');
   assert.ok(JSON.stringify(after.post).includes('We build useful tools'));
 });
-test(
-  'a post that comes back with no words in it was not read',
-  { todo: 'an empty Greenhouse or Lever post is saved as read, so it says "You can apply"' },
-  async (t) => {
-    const http = {
-      text: async () => '',
-      json: async <T>(url: string) =>
-        (url.includes('greenhouse')
-          ? { title: 'Developer Intern', content: '' }
-          : { text: 'Developer Intern', hostedUrl: url }) as T,
-      bytes: async () => {
-        throw new Error('offline');
-      },
-    };
-    const urls = ['https://boards.greenhouse.io/acme/jobs/1', 'https://jobs.lever.co/acme/2'],
-      e = await reader(t, { http, sources: [source(() => urls.map((url, i) => listing(i + 1, { url })))] }),
-      me = await e.person('ana');
-    await me('PUT', '/setup', ME);
-
-    assert.deepEqual([await told(me, 1), await told(me, 2)], ['check', 'check']);
+/** A Greenhouse and a Lever job whose posts have a title and nothing else. */
+const EMPTY = {
+  urls: ['https://boards.greenhouse.io/acme/jobs/1', 'https://jobs.lever.co/acme/2'],
+  http: {
+    text: async () => '',
+    json: async <T>(asked: string) =>
+      (asked.includes('greenhouse')
+        ? { title: 'Developer Intern', content: '&lt;p&gt; &lt;/p&gt;' }
+        : { text: 'Developer Intern', hostedUrl: asked }) as T,
+    bytes: async () => {
+      throw new Error('offline');
+    },
   },
-);
+};
+test('a post that comes back with no words in it was not read', async (t) => {
+  const { urls, http } = EMPTY,
+    e = await reader(t, { http, sources: [source(() => urls.map((u, i) => listing(i + 1, { url: u })))] }),
+    me = await e.person('ana');
+  await me('PUT', '/setup', ME);
+
+  for (const id of [1, 2]) {
+    assert.notEqual((await e.job(id)).detail, 'read');
+    assert.equal(await told(me, id), 'check');
+  }
+});
+test('an employer feed with an empty post does not count as read, and never wipes one that was', async (t) => {
+  let words = ' \n ';
+  const e = await reader(t, {
+      http: EMPTY.http,
+      sources: [source(() => [listing(1, { url: EMPTY.urls[1]!, description: words })])],
+    }),
+    me = await e.person('ana');
+  await me('PUT', '/setup', ME);
+  assert.notEqual((await e.job(1)).detail, 'read');
+  assert.equal(await told(me, 1), 'check');
+
+  await takeDetail(e.db, 1, 'We build useful tools for people.', e.now());
+  words = '';
+  e.pass(61 * MIN);
+  await e.settle();
+  assert.ok(JSON.stringify((await e.job(1)).post).includes('We build useful tools'));
+});
+test('a post that was saved as read with no words in it, before this was fixed, is looked at again', async (t) => {
+  const e = await engine(t),
+    me = await e.person('ana');
+  await me('PUT', '/setup', ME);
+  await e.scan([listing(1, { url: EMPTY.urls[0]! })]);
+  await e.db.q("UPDATE jobs SET detail = 'read'");
+  assert.equal(await told(me, 1), 'can', 'what it used to say');
+
+  await reader(t, { http: EMPTY.http, sources: [] }, e);
+
+  assert.equal(await told(me, 1), 'check');
+});

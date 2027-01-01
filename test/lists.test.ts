@@ -128,22 +128,31 @@ test('when the coawp.com list breaks, its jobs stay, the problem shows, and othe
     );
   }
 });
-test(
-  'one link that cannot be read does not lose the rest of the list',
-  { todo: 'postingId throws "URI malformed", and the whole list is thrown away every hour' },
-  async (t) => {
-    const e = await reader(t, {
-      http: web((url) =>
-        url.includes('coawp')
-          ? [...saved, { ...saved[0], apply_url: 'https://jobs.lever.co/acme/%E0%A4%A' }]
-          : { name: 'x', jobAd: { sections: { a: { text: 'Words' } } } },
-      ),
-      sources: [real('coawp')],
-    });
+test('one link that cannot be read loses only its own job', async (t) => {
+  const bad = { ...saved[0], title: 'Broken link', apply_url: 'https://jobs.lever.co/acme/%E0%A4%A' };
+  const e = await reader(t, {
+    http: web((url) =>
+      url.includes('coawp') ? [bad, ...saved] : { name: 'x', jobAd: { sections: { a: { text: 'Words' } } } },
+    ),
+    sources: [real('coawp')],
+  });
 
-    assert.ok((await shown(e)).total >= 4);
-  },
-);
+  const { total, jobs } = await shown(e);
+  assert.equal(total, 4);
+  assert.ok(!jobs.some((j) => j.title === 'Broken link'));
+  assert.equal((await e.browser()('GET', '/sources')).data[0].problem, false);
+});
+test('a list where every link is broken closes nothing', async (t) => {
+  const e = await engine(t);
+  await e.scan([listing(1), listing(2)]);
+
+  for (let i = 0; i < 3; i++) {
+    const r = await e.scan([listing(3, { url: 'https://jobs.lever.co/%E0%A4%A' }), listing(4, { url: 'not a link' })]);
+    assert.equal(r.closed, 0);
+    assert.match(r.problem!, /empty/);
+  }
+  assert.equal((await shown(e)).total, 2);
+});
 
 /* ---------- Employers' own job feeds ---------- */
 const SEARCH: SearchConfig = {
@@ -434,19 +443,33 @@ test('two lists with one job save it once, and the one that knows less takes not
   assert.equal(total, 1);
   assert.equal(jobs[0]!.term, 'Summer 2027');
 });
-test(
-  'two lists with one job keep what each of them knows',
-  { todo: 'only the first list to have a job says its term and length, so the other one is lost' },
-  async (t) => {
+test('two lists with one job keep what each of them knows, whichever comes first', async (t) => {
+  for (const order of ['term first', 'length first']) {
     const e = await engine(t);
 
-    await e.scan([TERM]);
+    if (order === 'term first') await e.scan([TERM]);
     await e.scan([LENGTH], OTHER);
+    if (order === 'length first') await e.scan([TERM]);
 
     const [j] = (await shown(e)).jobs;
-    assert.deepEqual([j!.term, j!.months], ['Summer 2027', [4]]);
-  },
-);
+    assert.deepEqual([j!.term, j!.months], ['Summer 2027', [4]], order);
+    const { facts } = (await e.browser()('GET', '/jobs/1')).data;
+    assert.equal(facts.term.quote, 'Listed as Summer 2027', 'no single list gets the credit for both');
+    // Reading the page afterwards keeps both.
+    await takeDetail(e.db, 1, 'We build useful tools.', e.now());
+    const [after] = (await shown(e)).jobs;
+    assert.deepEqual([after!.term, after!.months], ['Summer 2027', [4]], order);
+  }
+});
+test('a second list never replaces a term or length that is already known', async (t) => {
+  const e = await engine(t);
+
+  await e.scan([{ ...TERM, lengths: [8] }]);
+  await e.scan([{ ...LENGTH, terms: ['Fall 2027'], lengths: [4] }], OTHER);
+
+  const [j] = (await shown(e)).jobs;
+  assert.deepEqual([j!.term, j!.months], ['Summer 2027', [8]]);
+});
 
 /* ---------- When a job closes ---------- */
 test('looking twice adds nothing, and what I did with a job stays', async (t) => {
@@ -470,13 +493,23 @@ test('two misses that are not in a row do not close a job', async (t) => {
 
   assert.equal((await shown(e)).total, 2);
 });
-test('a full list that comes back empty closes nothing', async (t) => {
+test('an empty list never closes a job, however few it had', async (t) => {
+  for (const n of [1, 2, 9, 10, 30]) {
+    const e = await engine(t);
+    await e.scan(Array.from({ length: n }, (_, i) => listing(i + 1)));
+
+    for (let i = 0; i < 4; i++) {
+      const r = await e.scan([]);
+      assert.equal(r.closed, 0, `${n} jobs`);
+      assert.match(r.problem!, /empty/);
+    }
+    assert.equal((await shown(e)).total, n);
+  }
+});
+test('a list that has always been empty is not a problem', async (t) => {
   const e = await engine(t);
-  await e.scan(Array.from({ length: 10 }, (_, i) => listing(i + 1)));
 
-  for (let i = 0; i < 4; i++) assert.equal((await e.scan([])).closed, 0);
-
-  assert.equal((await shown(e)).total, 10);
+  assert.equal((await e.scan([])).problem, null);
 });
 test('a list is looked at every hour, not sooner, even after a restart', async (t) => {
   let looks = 0;
@@ -503,47 +536,103 @@ test('a list is looked at every hour, not sooner, even after a restart', async (
   await again.settle();
   assert.equal(looks, 2);
 });
-test(
-  'a job whose own page is gone stays closed while a list still has it',
-  { todo: 'the next hourly look opens it again, and its page is never checked after that' },
-  async (t) => {
-    const url = listing(1).url;
-    let gone = false;
-    const http = web(
+/** One job, always on its list, whose page a test can change. Its page is read every week. */
+async function onePage(t: test.TestContext, first: string) {
+  let now: string | null = first;
+  const http = web(
+    () => [],
+    (url) => {
+      if (now === null) throw new HttpError(410, url);
+      return page(now);
+    },
+  );
+  const e = await reader(t, { http, sources: [source(() => [listing(1)])] });
+  const later = async (ms: number) => {
+    e.pass(ms + 1);
+    await e.settle();
+  };
+  return { ...e, later, change: (words: string | null) => (now = words), closed: async () => (await e.job(1)).closed };
+}
+const WORDS = 'We build useful tools for people. '.repeat(5),
+  WEEK = 7 * 24 * HOUR;
+const due = (day: string) => `${WORDS}</p><p>Application deadline: January ${day}, 2027</p><p>`;
+test('a job whose own page is gone stays closed while a list still has it, until the page is back', async (t) => {
+  const { later, change, closed, job } = await onePage(t, WORDS);
+  assert.equal(await closed(), false);
+
+  change(null);
+  await later(WEEK);
+  assert.equal(await closed(), false, 'one missing page is not enough');
+  await later(HOUR);
+  assert.equal(await closed(), true, 'closed after its page was missing twice');
+  for (let i = 0; i < 5; i++) await later(HOUR);
+  assert.equal(await closed(), true, 'and still closed hours later');
+  await later(WEEK);
+  await later(WEEK);
+  assert.equal(await closed(), true, 'and weeks later');
+  assert.deepEqual(
+    (await job(1)).changes.map((c: { what: string }) => c.what),
+    ['Closed'],
+    'closed once, not again and again',
+  );
+
+  change(WORDS);
+  await later(WEEK);
+  assert.equal(await closed(), false, 'the page can be read again');
+});
+test('a job whose deadline has passed stays closed while a list still has it, until the deadline moves', async (t) => {
+  const { later, change, closed, job } = await onePage(t, due('5'));
+  assert.equal((await job(1)).deadline, '2027-01-05');
+
+  await later(WEEK + 2 * 24 * HOUR);
+  for (let i = 0; i < 5; i++) await later(HOUR);
+  assert.equal(await closed(), true);
+  assert.equal((await job(1)).changes.filter((c: { what: string }) => c.what === 'Open again').length, 0);
+
+  change(due('30'));
+  await later(WEEK);
+  assert.deepEqual([await closed(), (await job(1)).deadline], [false, '2027-01-30']);
+});
+test('a later deadline in an employer’s own feed opens a job again', async (t) => {
+  const e = await engine(t),
+    post = (day: number) => listing(1, { description: `We need help.\nApplication deadline: January ${day}, 2027` }),
+    closed = async () => (await e.browser()('GET', '/jobs/1')).data.closed;
+  await e.scan([post(5)]);
+  e.pass(10 * 24 * HOUR);
+  await closePast(e.db, e.now());
+  assert.equal(await closed(), true);
+
+  await e.scan([post(5)]);
+  assert.equal(await closed(), true);
+  await e.scan([post(6)]);
+  assert.equal(await closed(), true, 'a later day that has also passed');
+  await e.scan([post(30)]);
+  assert.equal(await closed(), false);
+});
+test('a closed job no list has is not looked at any more', async (t) => {
+  let list = [listing(1), listing(2)];
+  const asked: string[] = [];
+  const e = await reader(t, {
+    http: web(
       () => [],
-      () => {
-        if (gone) throw new HttpError(410, url);
+      (url) => {
+        asked.push(url);
         return page();
       },
-    );
-    const e = await reader(t, { http, sources: [source(() => [listing(1)])] });
-    assert.equal((await e.job(1)).closed, false);
-
-    gone = true;
-    e.pass(7 * 24 * HOUR + 1);
-    await e.settle();
+    ),
+    sources: [source(() => list)],
+  });
+  list = [listing(2)];
+  for (let i = 0; i < 2; i++) {
     e.pass(HOUR + 1);
     await e.settle();
-    assert.equal((await e.job(1)).closed, true, 'closed after its page was missing twice');
+  }
+  assert.equal((await e.job(1)).closed, true);
 
-    e.pass(HOUR + 1);
+  for (let i = 0; i < 3; i++) {
+    e.pass(WEEK);
     await e.settle();
-    assert.equal((await e.job(1)).closed, true, 'and still closed an hour later');
-  },
-);
-test(
-  'a job whose deadline has passed stays closed while a list still has it',
-  { todo: 'the next look opens it again, every hour' },
-  async (t) => {
-    const e = await engine(t);
-    await e.scan([listing(1)]);
-    await takeDetail(e.db, 1, 'We need help.\nApplication deadline: January 5, 2027', e.now());
-    e.pass(10 * 24 * HOUR);
-    await closePast(e.db, e.now());
-    assert.equal((await e.browser()('GET', '/jobs/1')).data.closed, true);
+  }
 
-    await e.scan([listing(1)]);
-
-    assert.equal((await e.browser()('GET', '/jobs/1')).data.closed, true);
-  },
-);
+  assert.equal(asked.filter((u) => u === listing(1).url).length, 1);
+});
