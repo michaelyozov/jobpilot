@@ -291,6 +291,12 @@ export function trimmed(own: string): string | null {
   t = t.replace(group ? /\band we (?=(\p{L}+))/giu : /\band I (?=(\p{L}+))/giu, (m, verb: string) =>
     did(verb) || NOW.has(verb.toLowerCase()) ? 'and ' : m,
   );
+  // "and on weekends I also trained" is still them. "the app I built" has to keep its "I".
+  if (!group)
+    t = t.replace(
+      /\band ((?:on|at|in|during|after|before) \p{L}+(?: \p{L}+)?) I (?=(?:also )?(\p{L}+))/giu,
+      (m, when: string, verb: string) => (did(verb) ? `and ${when} ` : m),
+    );
   if (wordsOf(t).length < 2) return null;
   if (wordsOf(t).length > 25) {
     const cuts = [...t.matchAll(/,\s|\s(?=(?:so|because|which|and)\s)/gi)].map((m) => m.index).reverse(),

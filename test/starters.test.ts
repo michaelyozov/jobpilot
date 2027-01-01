@@ -444,3 +444,10 @@ test('it says what is wrong with a request', async (t) => {
   assert.match(vague.data.problem, /what you did/);
   assert.equal(model.asked.length, 0, 'nothing worth asking about');
 });
+test('a second thing they did loses its "I" too, but a thing described by it does not', () => {
+  assert.equal(
+    trimmed('I ran the till and on weekends I also trained two people'),
+    'Ran the till and on weekends also trained two people',
+  );
+  assert.match(trimmed('I fixed the app I built')!, /the app I built/);
+});
