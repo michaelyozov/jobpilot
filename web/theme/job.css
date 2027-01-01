@@ -143,6 +143,7 @@ kbd {
   grid-column: 1 / -1;
 }
 .row-day {
+  justify-self: end;
   font-size: var(--t2);
   line-height: 1.55;
   color: var(--ink2);
@@ -155,6 +156,7 @@ kbd {
   line-height: 1.5;
 }
 .row-says {
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: 4px;

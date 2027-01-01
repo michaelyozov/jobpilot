@@ -6,6 +6,7 @@ import type { Browser, Page } from 'playwright';
 import { chromium } from 'playwright';
 import { launch } from '../src/resume/render.ts';
 import { hueOf } from '../server/color.ts';
+import { NOTHING_SAID } from '../server/setup.ts';
 import { takeDetail, takeScan } from '../server/store.ts';
 import { listing, LIST } from '../test/engine.ts';
 import { SAM } from '../test/people.ts';
@@ -213,6 +214,10 @@ try {
   const [u] = await s.db.q<{ id: string }>('SELECT id FROM users');
   await s.db.as(u!.id, async (q) => {
     await q('INSERT INTO profiles (user_id, profile) VALUES ($1, $2)', [u!.id, JSON.stringify(SAM)]);
+    await q('INSERT INTO setups (user_id, setup) VALUES ($1, $2)', [
+      u!.id,
+      JSON.stringify({ ...NOTHING_SAID, year: 2, graduates: '2029-04', coop: true, status: 'citizen' }),
+    ]);
     for (const [c, stage, applied, next, on] of [
       ['Cedar Bank', 'interview', -16, 'Phone interview', 2],
       ['Glacier Cloud', 'applied', -18, '', null],
@@ -317,7 +322,8 @@ try {
     w = await (await sharp.newContext({ viewport: null, storageState: await context.storageState() })).newPage();
   await w.goto(`${s.url}/write/${maple}`);
   await w.getByRole('button', { name: 'Write my resume' }).click();
-  await w.getByRole('button', { name: 'Download PDF' }).waitFor();
+  await w.getByRole('button', { name: /^Read the new line/ }).click();
+  await w.getByRole('button', { name: 'Keep the new line' }).waitFor();
   await shot(w, 'resume');
   await w.goto(`${s.url}/write/${maple}?letter=1`);
   await w.getByRole('button', { name: 'Write my cover letter' }).click();

@@ -23,7 +23,7 @@ function bits(ends: Element[], box: DOMRect): Bit[] {
       out: Bit[] = [];
     for (const r of all.length ? all : [...el.getClientRects()]) {
       if (r.width < 1) continue;
-      const now = { l: r.left - box.left, r: r.right - box.left, y: Math.round(r.bottom - box.top) + 0.5 },
+      const now = { l: r.left - box.left, r: r.right - box.left, y: Math.round(r.bottom - box.top) + 1.5 },
         same = out.find((b) => Math.abs(b.y - now.y) < 6);
       if (same) Object.assign(same, { l: Math.min(same.l, now.l), r: Math.max(same.r, now.r) });
       else out.push(now);
