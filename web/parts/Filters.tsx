@@ -12,7 +12,7 @@ const SORTS = [
   ['closing', 'Closing soon'],
   ['match', 'Best match'],
 ] as const;
-export const KEYS = ['q', 'sort', 'place', 'term', 'months', 'work', 'pay', 'take'] as const;
+export const KEYS = ['q', 'sort', 'place', 'term', 'months', 'work', 'pay', 'small', 'take'] as const;
 /** What the list is narrowed to. The same names are in the address. Several choices have commas between them. */
 export type Query = Partial<Record<(typeof KEYS)[number], string>>;
 type Many = 'place' | 'term' | 'months' | 'work';
@@ -37,6 +37,7 @@ export function nameOf(q: Query): string {
       .map((m) => `${m} months`)
       .join(' or '),
     q.pay && 'pay stated',
+    q.small && 'less known companies',
     q.take && 'without jobs I can’t take',
   ];
   const t = [first.filter(Boolean).join(' '), ...rest].filter(Boolean).join(', ');
@@ -141,6 +142,14 @@ export function Filters({ query, set, me }: { query: Query; set: (next: Query) =
       })}
       <button className="filter" aria-pressed={!!query.pay} onClick={() => pick('pay', query.pay ? '' : 'yes')}>
         Pay stated {counts && <span className="count num">{counts.pay}</span>}
+      </button>
+      <button
+        className="filter"
+        aria-pressed={!!query.small}
+        onClick={() => pick('small', query.small ? '' : 'yes')}
+        title="Hides the big names most students apply to first"
+      >
+        Less known companies {counts && <span className="count num">{counts.small}</span>}
       </button>
       {me && <Kept query={query} set={set} narrowed={narrowed} />}
       {narrowed && (

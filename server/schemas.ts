@@ -139,6 +139,8 @@ export const Filters = z.object({
   months: some(z.coerce.number<string>().int().min(1).max(24)),
   work: some(z.enum(['Remote', 'Hybrid', 'In person'])),
   pay: z.enum(['yes']).optional(),
+  /** Leave out the employers most students have heard of. */
+  small: z.enum(['yes']).optional(),
   /** Leave out jobs this person clearly can't take. One that needs checking always stays. */
   take: z.enum(['yes']).optional(),
 });
@@ -156,6 +158,7 @@ export const Counts = z
     months: z.record(z.string(), z.number().int()),
     work: z.record(z.string(), z.number().int()),
     pay: z.number().int(),
+    small: z.number().int(),
     /** Null until this person has told us something. */
     take: z.number().int().nullable(),
   })

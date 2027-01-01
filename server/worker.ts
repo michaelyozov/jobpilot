@@ -1,7 +1,7 @@
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BlockedAddress, HttpError, HumanOnly, PoliteHttp, providerFor, RetryLater } from '../src/core/http.ts';
-import type { HttpClient, Listing, SearchConfig } from '../src/core/types.ts';
+import type { BoardRef, HttpClient, Listing, SearchConfig } from '../src/core/types.ts';
 import { painter as openPainter, type Painter } from '../src/logos/image.ts';
 import { fileFor, type LogoHttp } from '../src/logos/logos.ts';
 import { detailAdapterFor } from '../src/sources/index.ts';
@@ -9,6 +9,7 @@ import { coawp } from '../src/sources/listings/coawp.ts';
 import { boards } from '../src/sources/listings/boards.ts';
 import { inCanada } from './areas.ts';
 import { EMPLOYERS } from './config.ts';
+import { boardFrom, boardId, DIRECTORY } from './employers.ts';
 import type { Db } from './db.ts';
 import { findLogo } from './logos.ts';
 import { closeGone, closePast, failScan, MISSES, plan, takeDetail, takeScan, WEEK } from './store.ts';
@@ -33,23 +34,45 @@ export interface Source {
   id: string;
   name: string;
   lane: string;
-  list(http: HttpClient): Promise<Listing[]>;
+  /** How long to wait between two checks. An hour unless it says otherwise. */
+  every?: number;
+  /** From the directory, where a page may be long gone. That is no news to anyone. */
+  quiet?: boolean;
+  /** The student jobs, or those and how many jobs of any kind the page had. */
+  list(http: HttpClient): Promise<Listing[] | { jobs: Listing[]; read: number }>;
 }
 const all = async (list: AsyncIterable<Listing>) => {
   const out: Listing[] = [];
   for await (const l of list) out.push(l);
   return out;
 };
-export const SOURCES: Source[] = [
-  { id: 'coawp', name: 'coawp.com', lane: 'raw.githubusercontent.com', list: (http) => all(coawp.list(http, SEARCH)) },
-  ...EMPLOYERS.map((b): Source => ({
-    id: `${b.provider}:${b.board}`,
+/** One employer's own job page. */
+function pageOf(b: BoardRef): Source {
+  return {
+    id: boardId(b),
     name: b.company!,
     lane: b.provider,
-    list: async (http) =>
-      (await all(boards.list(http, { ...SEARCH, boards: [b] })))
-        .filter((l) => l.kind === 'internship' && inCanada(l.locations))
-        .map((l) => ({ ...l, source: `${b.provider}:${b.board}` })),
+    list: async (http) => {
+      // The first error says more: whether the page is gone, or asked us to slow down.
+      const found = await all(boards.list(http, { ...SEARCH, boards: [b] })).catch((e: unknown) => {
+        throw e instanceof Error && e.cause ? e.cause : e;
+      });
+      return {
+        read: found.length,
+        jobs: found
+          .filter((l) => l.kind === 'internship' && inCanada(l.locations))
+          .map((l) => ({ ...l, source: boardId(b) })),
+      };
+    },
+  };
+}
+export const SOURCES: Source[] = [
+  { id: 'coawp', name: 'coawp.com', lane: 'raw.githubusercontent.com', list: (http) => all(coawp.list(http, SEARCH)) },
+  ...EMPLOYERS.map((b) => pageOf(b)),
+  ...DIRECTORY.filter((d) => !EMPLOYERS.some((e) => boardId(e) === boardId(d))).map((b) => ({
+    ...pageOf(b),
+    every: 6 * HOUR,
+    quiet: true,
   })),
 ];
 /** Says honestly what we are, with no personal details. */
@@ -232,8 +255,30 @@ export class Worker {
     }
     await this.#later(t, due.length === 20 ? 10 * MIN : 6 * HOUR);
   }
+  /** A source from the code, or an employer's page that was found or added later. */
+  async #source(id: string): Promise<Source | undefined> {
+    const known = this.#sources.find((x) => x.id === id);
+    if (known) return known;
+    const [b] = await this.#o.db.q<BoardRef & { added: boolean }>(
+      "SELECT provider, board, company, added FROM boards WHERE provider || ':' || board = $1",
+      [id],
+    );
+    return b && { ...pageOf(b), every: 6 * HOUR, quiet: !b.added };
+  }
+  /** One job link gives away the employer's whole job page, which may have more student jobs nobody has listed. */
+  async #discover(jobs: Listing[]): Promise<void> {
+    for (const l of jobs) {
+      const b = boardFrom(l.url);
+      if (!b || l.source === boardId(b) || this.#sources.some((s) => s.id === boardId(b))) continue;
+      const [fresh] = await this.#o.db.q(
+        'INSERT INTO boards (provider, board, company, added, at) VALUES ($1, $2, $3, false, $4) ON CONFLICT DO NOTHING RETURNING board',
+        [b.provider, b.board, l.company, this.#now()],
+      );
+      if (fresh) await plan(this.#o.db.q, 'scan', boardId(b), b.provider, this.#now());
+    }
+  }
   async #scan(t: Task): Promise<void> {
-    const s = this.#sources.find((x) => x.id === t.ref);
+    const s = await this.#source(t.ref);
     if (!s) {
       await this.#done(t);
       return;
@@ -244,15 +289,23 @@ export class Worker {
       return;
     }
     try {
-      const r = await takeScan(this.#o.db, s, await s.list(this.#http), this.#now());
+      const found = await s.list(this.#http),
+        { jobs, read } = Array.isArray(found) ? { jobs: found, read: found.length } : found,
+        r = await takeScan(this.#o.db, s, jobs, this.#now(), read);
+      await this.#discover(jobs);
       if (r.added || r.closed || r.problem)
         this.#log(`${s.name}: ${r.added} new, ${r.closed} closed${r.problem ? `. ${r.problem}` : ''}`);
-      await this.#later(t, HOUR);
+      await this.#later(t, s.every ?? HOUR);
     } catch (e) {
       const human = e instanceof HumanOnly,
         until =
           e instanceof RetryLater ? e.until - this.#now().getTime() : human ? WEEK : Math.min(HOUR, 5 * MIN * t.tries);
       if (human) await this.#pause(t.lane);
+      const gone = e instanceof HttpError && [404, 410].includes(e.status);
+      if (gone && s.quiet) {
+        await this.#later(t, WEEK, String(e));
+        return;
+      }
       await failScan(this.#o.db, s, e instanceof Error ? e.message : String(e), this.#now());
       await this.#later(t, until, String(e), t.tries);
     }

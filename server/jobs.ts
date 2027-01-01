@@ -2,7 +2,7 @@ import { blocks } from '../src/core/blocks.ts';
 import type { Requirement } from './facts.ts';
 import type { Profile } from '../src/resume/profile.ts';
 import { daysSince } from './days.ts';
-import { compete } from './competition.ts';
+import { compete, plainName, WELL_KNOWN } from './competition.ts';
 import type { OpenJob } from './learn.ts';
 import { says } from './ontario.ts';
 import type { Db } from './db.ts';
@@ -181,6 +181,7 @@ function asked(f: Asked, without?: keyof Asked) {
   if (months?.length) where.push(`(j.months = '{}' OR ${lengths(months, arg)})`);
   if (work?.length) where.push(`(j.work IS NULL OR j.work = ANY(${arg(work)}::text[]))`);
   if (on('pay')) where.push('j.paid');
+  if (on('small')) where.push(`NOT ${plainName('j.company')} = ANY(${arg(WELL_KNOWN)}::text[])`);
   return { where, p, arg };
 }
 const TERMS = "string_to_array(j.term, ', ')";
@@ -196,8 +197,8 @@ export async function countJobs(db: Db, f: Asked, v: Viewer): Promise<z.infer<ty
         .filter((l) => verdict(l, v)?.answer !== 'cannot')
         .map((l) => l.id)
     : null;
-  const count = async (k: keyof Asked, name: string, more = '') => {
-    const { where, p, arg } = asked(f, k);
+  const count = async (k: keyof Asked, name: string, more = '', set = f) => {
+    const { where, p, arg } = asked(set, k === 'small' ? undefined : k);
     if (mine && (f.take || k === 'take')) where.push(`j.id = ANY(${arg(mine)}::int[])`);
     const rows = await db.q<{ name: string; n: number }>(
       `SELECT ${name} AS name, count(DISTINCT j.id)::int AS n FROM jobs j ${more} WHERE ${where.join(' AND ')} GROUP BY 1`,
@@ -205,7 +206,7 @@ export async function countJobs(db: Db, f: Asked, v: Viewer): Promise<z.infer<ty
     );
     return Object.fromEntries(rows.filter((r) => r.name && !r.name.startsWith('?')).map((r) => [r.name, r.n]));
   };
-  const [place, term, months, work, pay, take] = [
+  const [place, term, months, work, pay, small, take] = [
     await count('place', 'a', 'CROSS JOIN unnest(j.areas) a'),
     await count('term', 't', `CROSS JOIN unnest(${TERMS}) t`),
     await count(
@@ -215,9 +216,10 @@ export async function countJobs(db: Db, f: Asked, v: Viewer): Promise<z.infer<ty
     ),
     await count('work', 'j.work'),
     await count('pay', "CASE WHEN j.paid THEN 'yes' END"),
+    await count('small', "'yes'", '', { ...f, small: 'yes' }),
     mine && (await count('take', "'yes'")),
   ];
-  return { place, term, months, work, pay: pay.yes ?? 0, take: take && (take.yes ?? 0) };
+  return { place, term, months, work, pay: pay.yes ?? 0, small: small.yes ?? 0, take: take && (take.yes ?? 0) };
 }
 /** Open jobs that fit a kept search and were first seen after a moment. */
 export async function countFresh(db: Db, person: string, f: Asked, since: Date, now: Date): Promise<number> {

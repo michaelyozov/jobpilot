@@ -263,6 +263,8 @@ export async function takeScan(
   source: { id: string; name: string },
   listings: Listing[],
   now: Date,
+  /** How many jobs of any kind the page had. A page full of other jobs isn't broken, it just has no student jobs now. */
+  read = listings.length,
 ): Promise<{ added: number; closed: number; problem: string | null }> {
   return db.tx(async (q) => {
     const [{ n: before }] = (await q<{ n: number }>(
@@ -274,7 +276,7 @@ export async function takeScan(
     let added = 0;
     for (const l of good) if ((await takeListing(q, l, now)).isNew) added++;
     // A list with nothing in it is more likely broken than out of jobs, so it never closes any.
-    const empty = !good.length,
+    const empty = !good.length && !(read > listings.length),
       shrunk = before >= 10 && good.length < before / 2,
       problem =
         empty && (before || listings.length)

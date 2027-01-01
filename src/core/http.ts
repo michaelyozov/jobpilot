@@ -26,6 +26,7 @@ const SHARED: [RegExp, string][] = [
   [/(^|\.)greenhouse\.io$/, 'greenhouse'],
   [/(^|\.)lever\.co$/, 'lever'],
   [/(^|\.)ashbyhq\.com$/, 'ashby'],
+  [/(^|\.)bamboohr\.com$/, 'bamboohr'],
 ];
 /** A name can end in a dot and still be the same site. */
 const hostOf = (url: URL) => url.hostname.toLowerCase().replace(/\.+$/, '');

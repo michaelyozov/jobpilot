@@ -14,6 +14,62 @@ const SAY: Record<string, string> = {
   light: 'Light',
   dark: 'Dark',
 };
+const FEW = 10;
+/** Small companies rarely make it onto lists, so anyone can point Workterm at one. */
+function AddCompany() {
+  const [url, setUrl] = useState(''),
+    [company, setCompany] = useState('');
+  const add = useMutation({
+    mutationFn: () => take(api.sources.$post({ json: { url, company } })),
+    onSuccess: () => {
+      setUrl('');
+      setCompany('');
+    },
+  });
+  return (
+    <form
+      className="stack narrow gap-top"
+      onSubmit={(e) => {
+        e.preventDefault();
+        add.mutate();
+      }}
+    >
+      <h3>Know a company that’s missing?</h3>
+      <label className="field">
+        Company name
+        <input required minLength={2} maxLength={60} value={company} onChange={(e) => setCompany(e.target.value)} />
+      </label>
+      <label className="field">
+        Link to its job page
+        <input
+          required
+          inputMode="url"
+          maxLength={500}
+          placeholder="jobs.lever.co/company"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+        />
+      </label>
+      {add.isError && (
+        <p className="problem" role="alert">
+          {add.error.message}
+        </p>
+      )}
+      {add.isSuccess && (
+        <p role="status">
+          {add.data.already
+            ? 'Workterm already reads that page.'
+            : 'Added. If it has student jobs in Canada, they show up in a few minutes.'}
+        </p>
+      )}
+      <div className="line">
+        <button className="button" disabled={add.isPending}>
+          Add company
+        </button>
+      </div>
+    </form>
+  );
+}
 export function Settings({
   me,
   design,
@@ -27,7 +83,9 @@ export function Settings({
 }) {
   const [look, setLook] = useState({ design, mode }),
     [sure, setSure] = useState(false),
-    [password, setPassword] = useState('');
+    [password, setPassword] = useState(''),
+    [every, setEvery] = useState(false),
+    shown = sources.filter((s) => s.found || s.problem);
   const choose = (k: 'design' | 'mode', v: string) => {
     document.cookie = `${k}=${v}; path=/; max-age=31536000; samesite=lax`;
     setLook({ ...look, [k]: v });
@@ -97,22 +155,31 @@ export function Settings({
       </section>
       <section>
         <h2>Job sources</h2>
+        <p className="muted">
+          Workterm reads {sources.length.toLocaleString('en-CA')} job pages. The ones with student jobs in Canada come
+          first.
+        </p>
         <ul className="sources">
-          {sources
-            .filter((s) => s.found || s.problem)
-            .map((s) => (
-              <li key={s.name}>
-                <b>{s.name}</b>
-                <span className="num">
-                  {s.found} {s.found === 1 ? 'job' : 'jobs'}
-                </span>
-                <span className={s.problem ? 'alert' : 'muted'} suppressHydrationWarning>
-                  {s.checkedAt ? `Checked ${ago(s.checkedAt)}` : 'Not checked yet'}
-                  {s.problem && ', then failed'}
-                </span>
-              </li>
-            ))}
+          {shown.slice(0, every ? undefined : FEW).map((s) => (
+            <li key={s.name}>
+              <b>{s.name}</b>
+              <span className="num">
+                {s.found} {s.found === 1 ? 'job' : 'jobs'}
+              </span>
+              <span className={s.problem ? 'alert' : 'muted'} suppressHydrationWarning>
+                {s.checkedAt
+                  ? `Checked ${ago(s.checkedAt)}${s.problem ? ', then failed' : ''}`
+                  : 'Couldn’t be read yet'}
+              </span>
+            </li>
+          ))}
         </ul>
+        {shown.length > FEW && (
+          <button className="link gap-top" aria-expanded={every} onClick={() => setEvery(!every)}>
+            {every ? 'Show fewer' : `Show all ${shown.length}`}
+          </button>
+        )}
+        <AddCompany />
       </section>
       <section>
         <h2>Delete my account</h2>

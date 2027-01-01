@@ -131,7 +131,7 @@ Open **http://localhost:4400**. The first jobs take a moment to arrive, and deta
 
 ```mermaid
 flowchart TD
-  A[Job lists and employers' own feeds] -->|checked every hour| B[Rules read the facts<br>and keep the sentence]
+  A[Job lists and employers' own pages] -->|checked every 1 to 6 hours| B[Rules read the facts<br>and keep the sentence]
   F[Your resume] -->|you check every line| D
   B --> D[(Database)]
   D --> E[Jobs with your match]
@@ -152,7 +152,7 @@ There are three parts, and one command starts them all:
 
 They share a real Postgres database that runs inside the app (PGlite), so there's nothing extra to install.
 
-**Where jobs come from:** [coawp.com's Canadian Tech Internships 2027](https://github.com/coawp-com/Canadian-Tech-Internships-2027) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), reformatted), plus the public job feeds of 24 employers. A job closes only after two complete checks in a row don't find it, so one bad download can't empty the list.
+**Where jobs come from:** [coawp.com's Canadian Tech Internships 2027](https://github.com/coawp-com/Canadian-Tech-Internships-2027) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), reformatted), plus the public job pages of about 290 Canadian employers, most of them small: a dairy, a robotics lab, a game studio. When a listed job links to an employer Workterm doesn't know, it reads that employer's whole page too. Students can add a company in Settings. The small ones are checked every six hours, the rest every hour. A job closes only after two complete checks in a row don't find it, so one bad download can't empty the list.
 
 **What it won't do:** automate LinkedIn, Indeed or Glassdoor, get around a "prove you're human" check, or submit an application for you.
 
@@ -197,6 +197,7 @@ You can still type anything you like into your own resume. Workterm warns you wh
 
 ## What isn't done yet
 
+- **The list of small employers hasn't been run in full yet.** The code is tested with pretend pages. Some of those pages may be gone, and those are skipped.
 - **No public website.** There's no hosting, password reset or email reminders.
 - **The Claude API route has never made a real call.** It's written and tested with a pretend reply. A public version has to use it, because a personal Claude Code login is only for your own use.
 - **Some posts can't be read.** Some employers only allow human visitors, so those jobs have no facts or match.
@@ -224,6 +225,7 @@ server/           engine and worker
   facts.ts        reads pay, dates and requirements from a post
   match.ts        compares a job with a resume
   eligible.ts     decides if you can take it
+  employers.ts    the small employers, and how a link leads to more
   letter.ts       checks cover letters
   model.ts        the only place that talks to Claude
   config.ts       ports, daily limits, list of employers

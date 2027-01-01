@@ -4,6 +4,20 @@ import { plain } from '../../core/plain.ts';
 import type { AshbyBoard } from '../details/ashby.ts';
 import { leverText, type LeverPosting } from '../details/lever.ts';
 
+interface BambooBoard {
+  result?: {
+    id: string | number;
+    jobOpeningName: string;
+    employmentStatusLabel?: string | null;
+    location?: { city?: string | null; state?: string | null } | null;
+    atsLocation?: {
+      city?: string | null;
+      state?: string | null;
+      province?: string | null;
+      country?: string | null;
+    } | null;
+  }[];
+}
 interface GreenhouseBoard {
   jobs: { title: string; absolute_url: string; location?: { name: string }; content?: string; updated_at?: string }[];
 }
@@ -22,7 +36,12 @@ export function kindFromTitle(title: string): JobKind {
 }
 const base = (title: string) => ({ title, kind: kindFromTitle(title), terms: [], degrees: [], category: null });
 
-const SITE: Record<BoardRef['provider'], string> = { greenhouse: 'Greenhouse', lever: 'Lever', ashby: 'Ashby' };
+const SITE: Record<BoardRef['provider'], string> = {
+  greenhouse: 'Greenhouse',
+  lever: 'Lever',
+  ashby: 'Ashby',
+  bamboohr: 'BambooHR',
+};
 /** Every opening at companies the user follows. A board that fails is reported and the rest carry on. */
 export const boards: ListingSource = {
   id: 'boards',
@@ -32,7 +51,7 @@ export const boards: ListingSource = {
         for (const l of await readBoard(http, ref)) yield { ...l, scope: `${ref.provider}:${ref.board}` };
       } catch (e) {
         const problem = `Couldn’t read the job page for “${ref.board}” on ${SITE[ref.provider]}. ${plain(e instanceof Error ? e.message : String(e))} Check the link under Me, More choices.`;
-        if (!report) throw new Error(problem);
+        if (!report) throw new Error(problem, { cause: e });
         report(problem);
       }
     }
@@ -64,6 +83,26 @@ async function readBoard(http: HttpClient, { provider, board, company = board }:
       postedAt: j.createdAt ?? null,
       description: leverText(j),
     }));
+  }
+  if (provider === 'bamboohr') {
+    const r = await http.json<BambooBoard>(`https://${b}.bamboohr.com/careers/list`);
+    if (!Array.isArray(r.result)) throw new Error('The job page changed format');
+    // This list has no post text. Each post is read from its own page later.
+    return r.result.map((j) => {
+      const at = j.atsLocation,
+        where = [j.location?.city || at?.city, j.location?.state || at?.province || at?.state, at?.country].filter(
+          (x): x is string => !!x?.trim(),
+        );
+      return {
+        ...base(j.jobOpeningName.trim()),
+        ...(STUDENT_JOB.test(j.employmentStatusLabel ?? '') && { kind: 'internship' as const }),
+        source: 'bamboohr',
+        company,
+        url: `https://${board}.bamboohr.com/careers/${j.id}`,
+        locations: where.length ? [where.join(', ')] : [],
+        postedAt: null,
+      };
+    });
   }
   const r = await http.json<AshbyBoard>(`https://api.ashbyhq.com/posting-api/job-board/${b}`);
   return r.jobs.map((j) => ({

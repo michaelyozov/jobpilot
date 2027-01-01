@@ -150,4 +150,10 @@ UPDATE tasks t SET run_at = now(), tries = 0 FROM jobs j
 WHERE t.kind = 'detail' AND t.ref = j.id::text AND j.detail = 'failed' AND j.closed_at IS NULL
   AND j.url ~* '^https://([^/]+[.]oraclecloud[.]com|recruiting[0-9]*[.]ultipro[.](com|ca)|jobs[.]dayforcehcm[.]com)/';
 `,
+  `
+-- Job pages of employers that were found in a job link, or added by a student. Public facts, so nobody is recorded.
+CREATE TABLE boards (
+  provider text NOT NULL CHECK (provider IN ('greenhouse', 'lever', 'ashby', 'bamboohr')), board text NOT NULL, company text NOT NULL, added boolean NOT NULL, at timestamptz NOT NULL, PRIMARY KEY (provider, board)
+);
+`,
 ];

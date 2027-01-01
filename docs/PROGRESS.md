@@ -1,5 +1,19 @@
 # Progress
 
+## Small employers: built (1 January 2027)
+
+| Item | Result |
+|---|---|
+| Employers read directly | Up from 24 to about 290. Most use BambooHR, which Workterm now reads as a whole |
+| Finding more | A listed job's link leads to the employer's whole job page |
+| Adding one | Settings, Job sources. Paste a link |
+| Filter | Less known companies, which hides the big names |
+| Fixed on the way | "Slow down" and "not found" from an employer's page were treated as any other error, so the page was asked again too soon. And the last student job on a small page never closed |
+
+**Not tried:** the real pages, except three that were opened to check their format. Company names in `server/employers.ts` were matched by a script and may need a fix here and there. SmartRecruiters is left out, because its robots.txt says no to apps.
+
+Where the addresses came from: job links seen in public lists. Only the employer's name and address were kept. No jobs were copied from lists without a license.
+
 ## Quick start: done (30 December 2026)
 
 Fixed: bugs 1, 2, 3, 5, 6, 7 and 10 from `prompts/00-brief.md`. Added: the coawp.com list, work term length, and a reminder to read each changed line.

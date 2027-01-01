@@ -2,6 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRoute, z } from '@hono/zod-openapi';
 import { learnNext, READY } from '../learn.ts';
+import { boardFrom, boardId } from '../employers.ts';
+import { SOURCES } from '../worker.ts';
+import { plan } from '../store.ts';
 import { almost, countJobs, getJob, listJobs, nobody, viewer } from '../jobs.ts';
 import { body, json, LOGO, problem, router, SIGN_IN, type Parts } from '../http.ts';
 import { Card, Counts, Filters, Job, JobQuery } from '../schemas.ts';
@@ -14,7 +17,8 @@ export const Id = z.object({
     .max(2_147_483_647)
     .openapi({ param: { name: 'id', in: 'path' } }),
 });
-const MOST_REPORTS = 300;
+const MOST_REPORTS = 300,
+  MOST_COMPANIES = 50;
 const Learn = z.object({
   ready: z.boolean(),
   /** Jobs the student could take, with something still missing. */
@@ -155,6 +159,48 @@ export const jobRoutes = ({ db, logos, now }: Parts) =>
           ).map((s) => ({ name: s.name, checkedAt: s.checked_at, problem: !!s.problem, found: s.found })),
           200,
         ),
+    )
+    .openapi(
+      createRoute({
+        method: 'post',
+        path: '/sources',
+        summary: 'Add an employer by a link to its job page',
+        description: 'Everyone gets its student jobs in Canada. Who added it is not recorded.',
+        request: {
+          body: body(z.object({ url: z.string().trim().max(500), company: z.string().trim().min(2).max(60) })),
+        },
+        responses: {
+          200: json(z.object({ already: z.boolean() })),
+          400: problem('Not a page Workterm can read'),
+          401: problem('Signed out'),
+          429: problem('Too many today'),
+        },
+      }),
+      async (c) => {
+        if (!c.var.person) return c.json(SIGN_IN, 401);
+        const { url, company } = c.req.valid('json'),
+          b = boardFrom(/^https?:/i.test(url) ? url : `https://${url}`);
+        if (!b)
+          return c.json(
+            {
+              problem:
+                'Workterm can’t read that page yet. It reads links that start with job-boards.greenhouse.io, jobs.lever.co or jobs.ashbyhq.com, or that have bamboohr.com in them.',
+            },
+            400,
+          );
+        if (SOURCES.some((s) => s.id === boardId(b))) return c.json({ already: true }, 200);
+        const [n] = await db.q<{ n: number }>('SELECT count(*)::int AS n FROM boards WHERE added AND at > $1', [
+          new Date(now().getTime() - 86_400_000),
+        ]);
+        if (n!.n >= MOST_COMPANIES)
+          return c.json({ problem: 'Enough companies were added today. Try again tomorrow.' }, 429);
+        const fresh = await db.q(
+          'INSERT INTO boards (provider, board, company, added, at) VALUES ($1, $2, $3, true, $4) ON CONFLICT DO NOTHING RETURNING board',
+          [b.provider, b.board, company, now()],
+        );
+        if (fresh.length) await plan(db.q, 'scan', boardId(b), b.provider, now());
+        return c.json({ already: !fresh.length }, 200);
+      },
     )
     .get('/logos/:file', (c) => {
       const f = c.req.param('file'),

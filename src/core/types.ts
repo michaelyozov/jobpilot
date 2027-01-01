@@ -47,7 +47,7 @@ export interface Job extends Listing {
 }
 
 export interface BoardRef {
-  provider: 'greenhouse' | 'lever' | 'ashby';
+  provider: 'greenhouse' | 'lever' | 'ashby' | 'bamboohr';
   board: string;
   company?: string;
 }
