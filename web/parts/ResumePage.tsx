@@ -4,6 +4,7 @@ import { Download } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, take, type Job, type MyResume, type Profile } from '../lib/api.ts';
+import { Explain, useBackUp, type Question } from './BackUp.tsx';
 import {
   asksFor,
   KINDS,
@@ -61,12 +62,15 @@ export function ResumePage({
   r,
   job,
   who,
+  profile: latest,
   proofs,
   again,
 }: {
   r: Resume;
   job: Job;
   who: string;
+  /** Their resume as it is now. This page was made from it as it was then. */
+  profile: Profile;
   proofs?: MyProof[] | undefined;
   again: (s: { flush: () => Promise<unknown>; drop: () => void }) => ReactNode;
 }) {
@@ -76,6 +80,7 @@ export function ResumePage({
     client = useQueryClient(),
     say = useSay(),
     mine = useProofs(id, proofs),
+    backUp = useBackUp(id),
     [saved] = useState(() => toSheet(r.draft)),
     [s, set] = useState<Sheet>(() => leftBehind<Sheet>(key) ?? saved),
     [cut, setCut] = useState(r.cut),
@@ -98,6 +103,7 @@ export function ResumePage({
     client.setQueryData<MyResume>(['resume', id], (was) =>
       was?.resume ? { ...was, resume: { ...was.resume, ...said, draft } } : was,
     );
+    void backUp.again();
   });
 
   // ---- what is true of each line right now
@@ -130,6 +136,17 @@ export function ResumePage({
             .filter((b) => b.text.trim() && !asIs(b) && !read.has(b.text) && !typed.has(b.key) && !past.has(b.key))
             .map((b) => b.key),
         ];
+
+  // ---- what an interviewer may ask. It never holds up the PDF
+  const askOf = (entry: string, b: Line) => backUp.questions.find((q) => q.entry === entry && q.line === b.text),
+    waiting = [...s.projects, ...s.experience].flatMap((e) =>
+      e.bullets
+        .filter((b) => {
+          const q = askOf(e.id, b);
+          return q && q.answer === null && !q.skipped && !past.has(b.key) && !unread.includes(b.key);
+        })
+        .map((b) => b.key),
+    );
 
   // ---- does it fit
   const [fit, setFit] = useState<{ size: number; gone: string[]; never: boolean }>({
@@ -255,6 +272,25 @@ export function ResumePage({
       change((d) => d[k].find((x) => x.id === entry)?.bullets.splice(at, 0, { ...b, text: was })),
     );
   };
+  /** Their own lines in this one's place. One that is already on the page isn't said twice. */
+  const putBack = (k: Kind, entry: string, b: Line, back: NonNullable<Question['back']>) => {
+    const at = s[k].find((e) => e.id === entry)!.bullets.findIndex((x) => x.key === b.key),
+      rows = back.map((x, i) => ({ ...x, key: i ? `${entry}.new${++made.current}` : b.key })),
+      added = rows.slice(1).map((x) => x.key),
+      bullets = (d: Sheet, f: (all: Line[]) => Line[]) => {
+        const e = d[k].find((x) => x.id === entry);
+        if (e) e.bullets = f(e.bullets);
+      };
+    change((d) => bullets(d, (all) => all.flatMap((x) => (x.key === b.key ? rows : [x]))));
+    say(back.length ? 'Your words are back' : 'Your words are already on the page, so this line is gone', () =>
+      change((d) =>
+        bullets(d, (all) => {
+          const rest = all.filter((x) => x.key !== b.key && !added.includes(x.key));
+          return rest.toSpliced(at, 0, b);
+        }),
+      ),
+    );
+  };
   const myWords = (b: Line) => {
     const was = b.text;
     put(b.key, fromOf(b).join('. '));
@@ -296,7 +332,8 @@ export function ResumePage({
   const lineNote = (k: Kind, entry: string, b: Line): ReactNode => {
     const x = past.get(b.key),
       isNew = unread.includes(b.key),
-      from = fromOf(b);
+      from = fromOf(b),
+      q = x || isNew ? undefined : askOf(entry, b);
     return (
       <>
         {x && bad(x)}
@@ -316,7 +353,7 @@ export function ResumePage({
             </button>
           )}
           {!asIs(b) && from.length > 0 && (
-            <button className="button slim" onClick={() => myWords(b)}>
+            <button className="button slim" onClick={() => (q?.back ? putBack(k, entry, b, q.back) : myWords(b))}>
               Use my words
             </button>
           )}
@@ -325,6 +362,7 @@ export function ResumePage({
             Take it out
           </button>
         </div>
+        {q && <Explain key={b.key} k={`${id}:${b.key}`} x={q} mine={backUp} profile={latest} />}
         <LineProof facts={b.sources} mine={mine} />
       </>
     );
@@ -343,9 +381,11 @@ export function ResumePage({
           ? { text: 'Reworded', kind: 'open' }
           : proofOf(b.key).some((x) => x.broken)
             ? { text: 'A link stopped working', kind: 'no' }
-            : proofOf(b.key)[0]
-              ? { text: proofOf(b.key)[0]!.label }
-              : null;
+            : waiting.includes(b.key)
+              ? { text: 'You may be asked about this' }
+              : proofOf(b.key)[0]
+                ? { text: proofOf(b.key)[0]!.label }
+                : null;
     return (
       <Spot
         key={b.key}
@@ -440,7 +480,7 @@ export function ResumePage({
                   </>
                 }
               >
-                <div className="pair" tabIndex={0} role="group" data-focus aria-label={`${src.title}, ${src.dates}`}>
+                <div className="cv-pair" tabIndex={0} role="group" data-focus aria-label={`${src.title}, ${src.dates}`}>
                   <b data-end={`head:${e.id}`}>{[src.title, src.org].filter(Boolean).join(', ')}</b>
                   <i>{src.dates}</i>
                 </div>
@@ -496,7 +536,21 @@ export function ResumePage({
       threads={threads}
       past={new Map([...past].map(([k, v]) => [k, v.words]))}
       saving={saving}
-      again={again(saving)}
+      again={
+        <>
+          {waiting.length > 0 && !unread.length && (
+            <button className="button plain" onClick={() => goRef.current(waiting[0]!)}>
+              Be ready to explain {waiting.length === 1 ? 'one line' : `${waiting.length} lines`}
+            </button>
+          )}
+          {backUp.notes.length > 0 && (
+            <Link className="button plain" href={`/write/${id}?notes=1`}>
+              Interview notes
+            </Link>
+          )}
+          {again(saving)}
+        </>
+      }
       main={(go) => {
         goRef.current = go;
         return unread.length ? (
@@ -504,7 +558,6 @@ export function ResumePage({
             Read {unread.length === 1 ? 'the new line' : `${unread.length} new lines`}
           </button>
         ) : (
-          // “Can you back it up?” goes here: after every line is read, before the file.
           <GetPdf flush={saving.flush} href={`/api/jobs/${id}/resume/pdf`} />
         );
       }}
@@ -611,7 +664,7 @@ export function ResumePage({
                 </>
               }
             >
-              <div className="pair" tabIndex={0} role="group" data-focus aria-label={`${e.degree}, ${e.dates}`}>
+              <div className="cv-pair" tabIndex={0} role="group" data-focus aria-label={`${e.degree}, ${e.dates}`}>
                 <b data-end={e.id}>{e.degree}</b>
                 <i>{e.dates}</i>
               </div>

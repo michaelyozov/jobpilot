@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { api, take, type Job, type Me, type MyLetter, type MyResume, type Profile } from '../lib/api.ts';
 import { Bar } from './Bar.tsx';
+import { NotesPage } from './BackUp.tsx';
 import { BackTo, deskColor, Tabs, type View } from './Desk.tsx';
 import { LetterPage } from './LetterPage.tsx';
 import type { MyProof } from './MyProof.tsx';
@@ -88,7 +89,9 @@ export function Write({
     <>
       <Bar me={me} />
       <main {...deskColor(job.hue)}>
-        {ready ? (
+        {view === 'notes' ? (
+          <NotesPage job={job} profile={profile} />
+        ) : ready ? (
           <>
             {problem}
             {view === 'proof' && 'resume' in d ? (
@@ -99,6 +102,7 @@ export function Write({
                 r={d.resume!}
                 job={job}
                 who={who}
+                profile={profile}
                 proofs={proofs}
                 again={again}
               />

@@ -200,7 +200,7 @@ export function Spot({
       {on && note && (
         <div className="line-note" data-aside role="group" aria-label="About this line" id={`about-${id}`}>
           {answers.length > 0 && (
-            <p className="answers">
+            <p className="line-asks">
               They ask for{' '}
               {answers.map((a, i) => (
                 <span key={a}>
@@ -528,7 +528,7 @@ function Strip({
     </div>
   );
 }
-export type View = 'resume' | 'letter' | 'proof';
+export type View = 'resume' | 'letter' | 'proof' | 'notes';
 export const Tabs = ({ id, on }: { id: number; on: View }) => (
   <nav className="sheet-tabs" aria-label="What to write">
     <Link href={`/write/${id}`} aria-current={on === 'resume' ? 'page' : undefined}>
