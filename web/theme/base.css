@@ -398,17 +398,6 @@ textarea::placeholder {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.row-end {
-  text-align: right;
-  font-size: var(--t1);
-  color: var(--ink3);
-  line-height: 1.5;
-  white-space: nowrap;
-}
-.row-end .fit {
-  color: var(--ok);
-  font-weight: 600;
-}
 .logo {
   flex: none;
   display: grid;
@@ -445,14 +434,8 @@ textarea::placeholder {
 .row-sub i {
   color: var(--ink3);
 }
-.row-end {
-  display: grid;
-}
 .gap-top {
   margin-top: var(--s4);
-}
-.gap-below {
-  margin-bottom: var(--s3);
 }
 .empty {
   padding: var(--s7) var(--s6);
@@ -736,19 +719,6 @@ textarea::placeholder {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   height: calc(100dvh - var(--bar));
 }
-.write-left {
-  overflow-y: auto;
-  padding: var(--s5) var(--s6) var(--s7);
-  display: grid;
-  gap: var(--s5);
-  align-content: start;
-}
-.write-left h1 {
-  font-size: var(--t5);
-}
-.write-left h2 {
-  font-size: var(--t4);
-}
 .paper {
   overflow: auto;
   padding: var(--s5);
@@ -767,23 +737,6 @@ textarea::placeholder {
   transform-origin: 0 0;
   margin: 0 auto;
 }
-.tabs {
-  display: flex;
-  gap: var(--s5);
-  border-bottom: 1px solid var(--line);
-}
-.tabs a {
-  padding: var(--s2) 0;
-  margin-bottom: -1px;
-  color: var(--ink2);
-  font-weight: 600;
-  text-decoration: none;
-  border-bottom: 2px solid transparent;
-}
-.tabs a[aria-current] {
-  color: var(--ink);
-  border-color: var(--accent);
-}
 .part {
   display: grid;
   gap: var(--s3);
@@ -800,25 +753,6 @@ textarea::placeholder {
   grid-column: 1;
   color: var(--ink3);
   font-size: var(--t1);
-}
-.written small.warn {
-  color: var(--alert);
-  font-weight: 600;
-}
-.left-out {
-  display: grid;
-  gap: var(--s2);
-}
-.left-out li {
-  display: flex;
-  gap: var(--s3);
-  align-items: baseline;
-  font-size: var(--t2);
-  color: var(--ink2);
-}
-.left-out li button {
-  margin-left: auto;
-  flex: none;
 }
 .proofs {
   display: grid;
@@ -857,12 +791,6 @@ textarea::placeholder {
 }
 .line.nowrap {
   flex-wrap: nowrap;
-}
-.table-box {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r3);
-  overflow-x: auto;
 }
 .track {
   width: 100%;
@@ -965,55 +893,9 @@ textarea::placeholder {
   display: grid;
   gap: var(--s7);
 }
-.front-top {
-  display: grid;
-  gap: var(--s5);
-  max-width: 820px;
-}
-.front-top h1 {
-  font-size: var(--t7);
-  line-height: 1.06;
-}
-.front-top p {
-  font-size: var(--t4);
-  color: var(--ink2);
-  max-width: 62ch;
-}
 .button.big {
   min-height: 46px;
   padding: 0 var(--s5);
-}
-.front-real {
-  display: grid;
-  grid-template-columns: 400px minmax(0, 1fr);
-  gap: var(--s5);
-  align-items: start;
-}
-.front-list {
-  display: grid;
-}
-.front-list .row {
-  margin: 0 calc(var(--s2) * -1);
-}
-.front-list .row:hover {
-  background: var(--surface);
-}
-.front-list .more {
-  margin-top: var(--s3);
-  text-decoration: none;
-}
-.front-job {
-  max-height: 640px;
-  overflow: hidden;
-  container-type: inline-size;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r3);
-  mask-image: linear-gradient(#000 78%, transparent);
-}
-.front-end {
-  border-top: 1px solid var(--line);
-  padding-top: var(--s4);
 }
 
 @media (max-width: 1160px) {
@@ -1028,12 +910,6 @@ textarea::placeholder {
   .front {
     padding-top: var(--s6);
     padding-bottom: 100px;
-  }
-  .front-top h1 {
-    font-size: var(--t6);
-  }
-  .front-real {
-    grid-template-columns: minmax(0, 1fr);
   }
   .page {
     padding: var(--s5) var(--s4) 100px;
@@ -1095,10 +971,6 @@ textarea::placeholder {
     grid-template-columns: minmax(0, 1fr);
     height: auto;
     padding-bottom: 60px;
-  }
-  .write-left {
-    padding: var(--s4);
-    overflow: visible;
   }
   .paper {
     border: 0;

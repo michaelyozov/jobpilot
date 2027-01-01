@@ -1,10 +1,10 @@
 # Workterm
 
-**Find a co-op or internship in Canada, see how you match it, and make an honest resume for it.**
+**Find a co-op or internship in Canada you can really take, and prove every line you send.**
 
 Workterm collects open student jobs, shows the facts that matter, and puts your own resume lines next to what each job asks for. Then it writes a one page resume and a cover letter using only things you confirmed are true.
 
-![A job in Workterm, with its pay, dates and a match table](docs/images/workterm/jobs.png)
+![A job post in Workterm, with threads joining what it asks for to lines on a resume](docs/images/workterm/jobs.png)
 
 <sub>Every company, job and person in these pictures is invented.</sub>
 
@@ -20,36 +20,41 @@ Workterm tries to fix both. **It shows where every fact came from, and it won't 
 
 ## What it does
 
-### 1. Finds student jobs and pulls out the facts
+### 1. Tells you if you can take a job, and why
 
-- Search titles, companies, places and the whole post
-- Filter by place, term, length, work type and pay
-- Click any underlined fact to see the exact sentence it came from
-- If a post doesn't say something, Workterm says "Not stated" and doesn't guess
+Answer a few optional questions once: your year, the terms you're free, where you can work. Then every job starts with one line: **You can apply**, **Two things to check**, or **You can't take this one**. Each answer points at the exact words in the post.
 
-### 2. Shows how you match
+If Workterm doesn't know, it says so. It never guesses in your favour.
 
-Upload a resume or paste it in, then check what Workterm read. Each job then gets a table with what they ask for on the left and **your own line that proves it** on the right. There's no mystery score, just a count like "4 of 5".
+### 2. Draws the line between what they ask and what you did
 
-Forgot to mention something? Add it from the table and every job updates.
+The job post is on the page, and your own resume lines are in the margin. **A thread joins their words to yours.** No thread means you haven't shown it yet. There's no mystery score.
 
-### 3. Writes a one page resume for that job
+If a post doesn't say what it pays, Workterm says "Not stated". Click any underlined fact to see the sentence it came from.
 
-![The resume editor next to a preview of the page](docs/images/workterm/resume.png)
+### 3. Writes a one page resume, edited right on the page
 
-It picks and rewords your best lines for the job. Under each reworded line you see your original, and one click puts it back. You can edit anything, then download a PDF.
+![Editing a resume on the page, with your original words in the margin](docs/images/workterm/resume.png)
 
-### 4. Writes a cover letter you can back up
+It picks and rewords your best lines for the job. Your original words stay beside each one, and one click puts them back. What you see is what the PDF looks like.
 
-![The cover letter editor](docs/images/workterm/letter.png)
+Before you send it, **Can you back it up?** picks up to three lines an interviewer may ask about. Your answers become notes for the interview.
 
-Each sentence about you is linked to the resume line it came from. If a sentence can't be backed up, it's taken out.
+### 4. Writes a cover letter that isn't for just anyone
 
-### 5. Keeps track of your applications
+![A cover letter with each claim joined to the resume line behind it](docs/images/workterm/letter.png)
 
-![The applications list with reminders](docs/images/workterm/applications.png)
+Each sentence about you is joined to the resume line it came from. If it can't be backed up, it's taken out. Sentences that would fit any company are pointed out too.
 
-Save a job or mark it as applied, then add a stage, next step and notes. The page reminds you about interviews, closing dates, and jobs you haven't heard from in two weeks.
+### 5. Lets you show your proof
+
+Attach a link, or a person who agreed to be asked, to any line of your resume. Turn on a short page that shows only the lines you picked. It's off until you say so, hides your email, phone and address, and doesn't track who opens it. It says "Sam attached this", never "verified".
+
+### 6. Keeps track, and keeps the post
+
+![The applications list, with what comes next](docs/images/workterm/applications.png)
+
+**Today** shows at most three things to do. Applications keeps the stage, your next step, and a copy of the post as it was when you applied, because posts often disappear before the interview. For Ontario interviews it counts the 45 days many employers have to reply in, and has a polite message ready to copy. It never sends anything.
 
 <details>
 <summary><b>See the board view</b></summary>
@@ -58,7 +63,11 @@ Save a job or mark it as applied, then add a stage, next step and notes. The pag
 
 </details>
 
-### 6. Works on your phone, in light or dark
+### 7. Helps if you have no experience yet
+
+Short questions about real things, like a class project or a part time job, become a few honest lines in your own words. A cashier stays a cashier.
+
+### 8. Works on your phone, in light or dark
 
 <p>
   <img src="docs/images/workterm/phone-list.png" width="290" alt="The job list on a phone, in dark mode">
@@ -101,8 +110,9 @@ Open **http://localhost:4400**. The first jobs take a moment to arrive, and deta
 1. Click **See open jobs** and open one.
 2. Click an underlined fact to see where it came from.
 3. Make an account. It's saved only on your computer.
-4. Add your resume and check what Workterm read.
-5. Go back to a job and click **Make my resume**.
+4. Add your resume and check what Workterm read, or start from a few questions if you don't have one.
+5. Answer the setup questions. Skip any you like.
+6. Go back to a job and click **Make my resume**.
 
 <details>
 <summary><b>Something not working?</b></summary>
@@ -182,6 +192,7 @@ You can still type anything you like into your own resume. Workterm warns you wh
 - When you add a resume or ask for a new one, its words are sent to Claude. The file you upload isn't kept.
 - Each person's data is locked to them inside the database itself. A test signs in as one person and tries to open another's.
 - You can download everything or delete your account in Settings.
+- Your citizenship or permit answer is never sent to the AI, and never changes the order of jobs.
 - Job posts are treated as text, never as instructions, in case one tries to trick the AI.
 
 ## What isn't done yet
@@ -189,7 +200,10 @@ You can still type anything you like into your own resume. Workterm warns you wh
 - **No public website.** There's no hosting, password reset or email reminders.
 - **The Claude API route has never made a real call.** It's written and tested with a pretend reply. A public version has to use it, because a personal Claude Code login is only for your own use.
 - **Some posts can't be read.** Some employers only allow human visitors, so those jobs have no facts or match.
+- **"You can apply" is sometimes wrong.** In the last check of 25 posts nobody had looked at before, 8 were wrong. Most of those causes are fixed, but it hasn't been measured again on new posts. Read the post before you apply.
 - **Rules can miss odd wording.** "Not stated" sometimes means "Workterm didn't spot it".
+- **"What should I learn next" says "Coming soon".** The screen is ready. I'm writing the algorithm myself.
+- **The privacy page and terms are drafts.** No lawyer has read them.
 - **Not tried yet:** Safari, Firefox, a real screen reader, or lots of real resumes.
 
 ## For developers
@@ -197,6 +211,7 @@ You can still type anything you like into your own resume. Workterm warns you wh
 ```sh
 npm test            # everything, including a real browser
 npm run typecheck
+npm run learn       # the algorithm I'm still writing, so these fail for now
 npm run build && npm run pictures   # retake the pictures above
 ```
 
@@ -208,14 +223,15 @@ The tests run offline with invented people and a pretend AI, so they cost nothin
 server/           engine and worker
   facts.ts        reads pay, dates and requirements from a post
   match.ts        compares a job with a resume
+  eligible.ts     decides if you can take it
   letter.ts       checks cover letters
   model.ts        the only place that talks to Claude
   config.ts       ports, daily limits, list of employers
 web/              website
   theme/          one file of colors, type and spacing per design
 test/             tests
-src/                 shared pieces: job lists, resume files, logos
-docs/               plans, designs and how each part works
+src/              shared pieces: job lists, resume files, logos
+docs/             plans, designs and how each part works
 ```
 
 **Settings,** given as environment variables:
@@ -229,7 +245,11 @@ docs/               plans, designs and how each part works
 
 **Read more:** [what it should do](docs/product/REQUIREMENTS.md) · [system design and what I didn't choose](docs/product/DESIGN.md) · [the three designs](docs/product/LOOK.md) · [progress](docs/PROGRESS.md)
 
-How each part works, in plain words: [jobs](docs/learn/04-workterm-skeleton-and-jobs.md) · [match](docs/learn/05-workterm-match.md) · [resume and letter](docs/learn/06-workterm-resume-and-letter.md) · [applications](docs/learn/07-workterm-applications.md)
+How each part works, in plain words: [jobs](docs/learn/04-workterm-skeleton-and-jobs.md) · [match](docs/learn/05-workterm-match.md) · [resume and letter](docs/learn/06-workterm-resume-and-letter.md) · [applications](docs/learn/07-workterm-applications.md) · [can I take it?](docs/learn/08-can-i-take-this-job.md) · [threads and filters](docs/learn/09-threads-and-filters.md) · [proof and questions](docs/learn/10-proof-and-questions.md)
+
+## How AI was used
+
+I planned Workterm and made the decisions. Most of the code was written by Claude Code under my direction, and checked by tests and by separate AI reviews. The learning algorithm is mine to write, and that's why it isn't done yet.
 
 ## License
 

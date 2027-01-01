@@ -50,6 +50,10 @@ export default async function Front() {
             Jobs come from <a href="https://coawp.com">coawp.com</a> (CC BY 4.0) and employers’ own pages. Workterm
             never applies for you.
           </p>
+          <p>
+            <Link href="/privacy">Privacy</Link>, <Link href="/terms">terms</Link> and{' '}
+            <Link href="/reports">reporting a job</Link>
+          </p>
         </footer>
       </main>
     </>
