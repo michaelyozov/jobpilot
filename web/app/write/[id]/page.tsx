@@ -11,11 +11,11 @@ export default async function WritePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ letter?: string; proof?: string }>;
+  searchParams: Promise<{ letter?: string; proof?: string; notes?: string }>;
 }) {
   const { id } = await params,
     want = await searchParams,
-    view = want.letter ? 'letter' : want.proof ? 'proof' : 'resume',
+    view = want.letter ? 'letter' : want.proof ? 'proof' : want.notes ? 'notes' : 'resume',
     letter = view === 'letter',
     api = await engine(),
     param = { id };

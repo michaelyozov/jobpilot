@@ -214,12 +214,12 @@
 .cv b {
   font-weight: 700;
 }
-.cv .pair {
+.cv .cv-pair {
   display: flex;
   justify-content: space-between;
   gap: 1em;
 }
-.cv .pair i {
+.cv .cv-pair i {
   white-space: nowrap;
 }
 .cv .job-entry + .job-entry {
@@ -279,7 +279,7 @@
   color: var(--ink3);
 }
 .line-text:focus-visible,
-.cv .pair:focus-visible {
+.cv .cv-pair:focus-visible {
   outline: 1.5px solid var(--accent);
   outline-offset: 2px;
   border-radius: 1px;
@@ -361,11 +361,11 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.answers {
+.line-asks {
   font-size: var(--t2);
   color: var(--ink2);
 }
-.answers [data-end] {
+.line-asks [data-end] {
   color: var(--ink);
 }
 .mark {
@@ -506,7 +506,7 @@
     font-size: var(--t4);
     line-height: 1.45;
   }
-  .cv:not(.measuring) .pair {
+  .cv:not(.measuring) .cv-pair {
     flex-wrap: wrap;
     row-gap: 0;
   }
@@ -737,5 +737,68 @@
   }
   .agreed {
     align-items: center;
+  }
+}
+
+/* What an interviewer may ask about a line, and the notes someone wrote */
+.explain {
+  display: grid;
+  justify-items: start;
+  gap: var(--s2);
+  width: 100%;
+  margin: var(--s2) 0;
+  padding: var(--s3) 0;
+  border: solid var(--edge, var(--line));
+  border-width: 1px 0;
+}
+.explain-form {
+  display: grid;
+  justify-items: start;
+  gap: var(--s2);
+  width: 100%;
+}
+.explain-form .field {
+  width: 100%;
+  gap: var(--s2);
+}
+.explain-ask {
+  color: var(--ink);
+  font-size: var(--t3);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.explain-said {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.explain-notes {
+  display: grid;
+  gap: var(--s5);
+}
+.explain-notes > li {
+  display: grid;
+  justify-items: start;
+  gap: var(--s2);
+}
+.explain-notes > li + li {
+  padding-top: var(--s5);
+  border-top: 1px solid var(--line);
+}
+.explain-notes .explain-ask {
+  font-weight: var(--bold);
+}
+.explain-notes .said {
+  color: var(--ink2);
+  font-size: var(--t2);
+}
+.explain-notes .said.no {
+  color: var(--alert);
+}
+@media (max-width: 820px) {
+  .desk-strip > .button.plain {
+    justify-self: start;
+  }
+  .explain-notes .button {
+    min-height: 44px;
   }
 }
