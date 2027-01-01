@@ -613,3 +613,16 @@ test('after New Year, last year’s term still counts as over, unless the post n
   const v = canTake({ ...p, facts: readFacts(p, january) }, NOTHING_SAID, SAM, january);
   assert.deepEqual([v.answer, v.reasons.map((r) => r.name)], ['check', ['Summer 2026, which is over']]);
 });
+test('a post that lists more than one city isn’t ruled out by the first one', () => {
+  const at = (line: string) =>
+    take(`${line}\n\nRequirements\n\n- Enrolled in a university program`, { places: ['GTA'] }, SAM, {
+      locations: ['Montréal, QC'],
+    }).answer;
+  for (const line of [
+    'Primary Location: Montreal, QC\n\nAll Available Locations: Montreal, QC; Toronto, ON',
+    'Lieu principal : Montréal, QC\n\nEmplacements additionnels : Montréal, QC; Toronto, ON',
+    'Locations: Various Locations (Montreal, Toronto)',
+  ])
+    assert.equal(at(line), 'check', line);
+  assert.equal(at('Primary Location: Montreal, QC'), 'cannot', 'one city is still one city');
+});

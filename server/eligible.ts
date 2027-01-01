@@ -263,7 +263,7 @@ function placeOf(job: Job, me: Me): { name: string; answer: Answer; quote: strin
 const ELSEWHERE =
     /\b(?:we|our) (?:have|operate|serve|are)\b|\b(?:offices|locations|teams?|sites|clients?|customers?|employees|people|communities) (?:in|across|around|throughout)\b|head\s?quarter|head office|\bHQ\b|founded|\btravel|visit|collaborat|report(?:s|ing)? to|salary|\bpay\b|compensation/i,
   HERE =
-    /\b(?:based|located|location|on-?\s?site|in[- ]person|hybrid|available to work|(?:can|will|able to) work|work(?:ing)? (?:from|out of|in))\b/i;
+    /\b(?:based|located|location|on-?\s?site|in[- ]person|hybrid|available to work|(?:can|will|able to) work|work(?:ing)? (?:from|out of|in))\b|^\W*(?:(?:all|other|more|additional|available|possible|work) )*locations\s*:|^\W*(?:lieux|emplacements?|autres lieux)\b[^:]{0,25}:/i;
 const placesOffered = remember(
   6_000,
   (job: Pick<Job, 'title' | 'description'>) => `${job.title}\n${job.description}`,
