@@ -119,4 +119,6 @@ Branch `next-level`, not pushed. The plan is `prompts/workterm-plan.md`. Stages 
 | Independent check of B, C and D | Done: "pass with problems". The ones that lose work or leak something are fixed, and not checked a second time by someone separate |
 | Tests | 520 pass in one full run. 7 more in `npm run learn` fail on purpose until `learnNext()` is written |
 
-Known and left: nine setup questions with nobody timing them, a mostly empty Today page on a laptop, and a long form at `/resume`. "You can apply" needs measuring on posts nobody used to write the rules.
+Known and left: nine setup questions with nobody timing them, a mostly empty Today page on a laptop, and a long form at `/resume`. "You can apply" was read by hand again on 1 January 2027 for four other invented students: 18 posts not checked before, none clearly wrong, 2 judgement calls. One person read them, so it is a small sample.
+
+108 posts can't be read because their sites (mostly Workday) refuse apps or ask for a human. Workterm leaves those alone and links to the post.
