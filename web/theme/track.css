@@ -226,6 +226,9 @@
 
 /* The post you applied to */
 .kept {
+  --paper-edge: var(--edge, color-mix(in oklab, var(--line) 86%, var(--ink3)));
+  --thin: var(--rest, color-mix(in oklab, var(--line) 50%, var(--ink3)));
+  --own-font: var(--own, Charter, 'Bitstream Charter', 'Iowan Old Style', Georgia, serif);
   width: min(760px, 100vw);
   height: 100dvh;
   max-width: none;

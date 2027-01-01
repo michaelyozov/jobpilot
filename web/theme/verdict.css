@@ -61,3 +61,8 @@
 .about .short {
   width: 220px;
 }
+@media (max-width: 1260px) {
+  .verdict {
+    font-size: var(--t5);
+  }
+}

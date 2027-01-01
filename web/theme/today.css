@@ -1,8 +1,7 @@
 /* The desk: a sheet of paper for the words, and a margin for where they come from.
    Used by Today, the first five minutes, the front page and settings. */
 .desk,
-.door,
-.kept {
+.door {
   /* These three belong in the design files. Until they are there, they are made from what is. */
   --paper-edge: var(--edge, color-mix(in oklab, var(--line) 86%, var(--ink3)));
   --thin: var(--rest, color-mix(in oklab, var(--line) 50%, var(--ink3)));

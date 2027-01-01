@@ -536,9 +536,6 @@ kbd {
     --gap: var(--s5);
     --col: 280px;
   }
-  .verdict {
-    font-size: var(--t5);
-  }
   .list-top .keys {
     display: none;
   }

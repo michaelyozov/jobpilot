@@ -33,3 +33,19 @@ test('every design names the same things, and none of them is yellow', () => {
       assert.ok(chroma < 0.03 || hue < 68 || hue > 122, `${hex} in ${f} is yellow`);
     }
 });
+test('two screens never style the same class name, because the whole site shares them', () => {
+  const // These belong to every screen on purpose.
+    shared = /^(?:base|daylight|timetable|evening)\.css$/,
+    owner = new Map<string, string>(),
+    clashes: string[] = [];
+  for (const f of globSync('*.css', { cwd: join(web, 'theme') }).filter((f) => !shared.test(f))) {
+    const css = read(`theme/${f}`).replace(/\/\*[^]*?\*\//g, '');
+    // A name on its own at the start of a rule is what reaches every screen.
+    for (const [, name] of css.matchAll(/(?:^|[},])\s*\.([\w-]+)(?=\s*[,{])/g)) {
+      const first = owner.get(name!) ?? f;
+      owner.set(name!, first);
+      if (first !== f) clashes.push(`.${name} is in ${first} and ${f}`);
+    }
+  }
+  assert.deepEqual([...new Set(clashes)], []);
+});
