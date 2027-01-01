@@ -4,7 +4,7 @@ import { today } from './days.ts';
 import type { Db } from './db.ts';
 import { metered, Resting } from './model.ts';
 
-export type Kind = 'upload' | 'resume' | 'letter';
+export type Kind = 'upload' | 'resume' | 'letter' | 'starter';
 /** Something the person can fix, said in words meant for them. */
 export class Say extends Error {}
 const SOFT = 'Claude didn’t answer this time. Nothing was lost, so try again in a minute.',

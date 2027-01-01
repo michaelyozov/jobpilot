@@ -114,6 +114,7 @@ export const accountRoutes = ({ db }: Parts) => {
           setup: (await q('SELECT setup, updated_at FROM setups'))[0] ?? null,
           proofs: await q('SELECT fact, kind, label, url, created_at FROM proofs'),
           proofPages: await q('SELECT job_id, is_on, token, proofs FROM shares'),
+          interviewNotes: await q('SELECT job_id, line, question, answer, at FROM notes ORDER BY at, id'),
           searches: await q('SELECT name, query, seen_at FROM searches'),
           keptPosts: await q('SELECT job_id, title, company, description, kept_at FROM kept_posts'),
           timeline: await q('SELECT job_id, at, what, detail FROM events ORDER BY at, id'),
