@@ -18,7 +18,8 @@ import {
   type Past,
   type Sheet,
 } from './claims.ts';
-import { ChangeIt, Desk, leftBehind, onPaper, Spot, useAutosave, useSettled, Words, type Mark } from './Desk.tsx';
+import { ChangeIt, Desk, onPaper, Spot, useSettled, Words, type Mark } from './Desk.tsx';
+import { usePaper } from '../lib/saving.ts';
 import { LineProof, useProofs, type MyProof } from './MyProof.tsx';
 import { useSay } from './Providers.tsx';
 import type { Link as Thread } from './Thread.tsx';
@@ -81,30 +82,39 @@ export function ResumePage({
     say = useSay(),
     mine = useProofs(id, proofs),
     backUp = useBackUp(id),
-    [saved] = useState(() => toSheet(r.draft)),
-    [s, set] = useState<Sheet>(() => leftBehind<Sheet>(key) ?? saved),
     [cut, setCut] = useState(r.cut),
     [summing, setSumming] = useState(false),
     read = useRead(`read:${id}`),
     page = useRef<HTMLDivElement>(null),
     /** Lines someone typed in themselves, so there is nothing left for them to read. */
     [typed, setTyped] = useState<Set<string>>(new Set()),
-    made = useRef(0);
-  const change = (f: (d: Sheet) => void) =>
-    set((was) => {
-      const n = structuredClone(was);
-      f(n);
-      return n;
+    fresh = () => Math.random().toString(36).slice(2, 10);
+  const [first] = useState(() => ({ value: toSheet(r.draft), version: r.version })),
+    {
+      value: s,
+      change,
+      undoable,
+      saving,
+    } = usePaper<Sheet>({
+      name: key,
+      first,
+      same: (a, b) => JSON.stringify(toDraft(a)) === JSON.stringify(toDraft(b)),
+      load: async () => {
+        const { resume } = await take(api.jobs[':id'].resume.$get({ param: { id } }));
+        if (!resume) throw new Error('There’s no resume for this job any more.');
+        return { value: toSheet(resume.draft), version: resume.version };
+      },
+      put: async (v, version) => {
+        const draft = toDraft(v),
+          said = await take(api.jobs[':id'].resume.$put({ param: { id }, json: { ...draft, version } }));
+        setCut(said.cut);
+        client.setQueryData<MyResume>(['resume', id], (was) =>
+          was?.resume ? { ...was, resume: { ...was.resume, ...said, draft } } : was,
+        );
+        void backUp.again();
+        return said.version;
+      },
     });
-  const saving = useAutosave(key, s, saved, async (v) => {
-    const draft = toDraft(v),
-      said = await take(api.jobs[':id'].resume.$put({ param: { id }, json: draft }));
-    setCut(said.cut);
-    client.setQueryData<MyResume>(['resume', id], (was) =>
-      was?.resume ? { ...was, resume: { ...was.resume, ...said, draft } } : was,
-    );
-    void backUp.again();
-  });
 
   // ---- what is true of each line right now
   const entries = [...p.projects, ...p.experience],
@@ -264,37 +274,46 @@ export function ResumePage({
   const byHand = (k: string) => setTyped((was) => (was.has(k) ? was : new Set(was).add(k)));
   const takeOut = (k: Kind, entry: string, b: Line, was = b.text) => {
     const at = s[k].find((e) => e.id === entry)!.bullets.findIndex((x) => x.key === b.key);
-    change((d) => {
-      const e = d[k].find((x) => x.id === entry);
-      if (e) e.bullets = e.bullets.filter((x) => x.key !== b.key);
-    });
-    say('Line taken out', () =>
-      change((d) => d[k].find((x) => x.id === entry)?.bullets.splice(at, 0, { ...b, text: was })),
+    undoable(
+      'Line taken out',
+      (d) => {
+        const e = d[k].find((x) => x.id === entry);
+        if (e) e.bullets = e.bullets.filter((x) => x.key !== b.key);
+      },
+      (d) => {
+        const e = d[k].find((x) => x.id === entry),
+          line = { ...b, key: `${entry}.${fresh()}`, text: was };
+        if (e) e.bullets.splice(at, 0, line);
+        else d[k].push({ id: entry, bullets: [line] });
+      },
     );
   };
   /** Their own lines in this one's place. One that is already on the page isn't said twice. */
   const putBack = (k: Kind, entry: string, b: Line, back: NonNullable<Question['back']>) => {
     const at = s[k].find((e) => e.id === entry)!.bullets.findIndex((x) => x.key === b.key),
-      rows = back.map((x, i) => ({ ...x, key: i ? `${entry}.new${++made.current}` : b.key })),
+      rows = back.map((x, i) => ({ ...x, key: i ? `${entry}.${fresh()}` : b.key })),
       added = rows.slice(1).map((x) => x.key),
       bullets = (d: Sheet, f: (all: Line[]) => Line[]) => {
         const e = d[k].find((x) => x.id === entry);
         if (e) e.bullets = f(e.bullets);
       };
-    change((d) => bullets(d, (all) => all.flatMap((x) => (x.key === b.key ? rows : [x]))));
-    say(back.length ? 'Your words are back' : 'Your words are already on the page, so this line is gone', () =>
-      change((d) =>
+    undoable(
+      back.length ? 'Your words are back' : 'Your words are already on the page, so this line is gone',
+      (d) => bullets(d, (all) => all.flatMap((x) => (x.key === b.key ? rows : [x]))),
+      (d) =>
         bullets(d, (all) => {
           const rest = all.filter((x) => x.key !== b.key && !added.includes(x.key));
           return rest.toSpliced(at, 0, b);
         }),
-      ),
     );
   };
   const myWords = (b: Line) => {
     const was = b.text;
-    put(b.key, fromOf(b).join('. '));
-    say('Your words are back', () => put(b.key, was));
+    const to = (text: string) => (d: Sheet) => {
+      const x = find(d, b.key);
+      if (x) x.text = text;
+    };
+    undoable('Your words are back', to(fromOf(b).join('. ')), to(was));
   };
   const keep = (text: string, k: string, go: (id: string) => void) => {
     read.add(text);
@@ -305,7 +324,7 @@ export function ResumePage({
   const goRef = useRef<(id: string) => void>(() => {});
   const bringBack = (k: Kind, entry: string, f: { id: string; text: string }) =>
     change((d) => {
-      const line = { key: `${entry}.new${++made.current}`, text: f.text, sources: [f.id] },
+      const line = { key: `${entry}.${fresh()}`, text: f.text, sources: [f.id] },
         e = d[k].find((x) => x.id === entry);
       if (e) e.bullets.push(line);
       else d[k].push({ id: entry, bullets: [line] });
@@ -316,7 +335,7 @@ export function ResumePage({
         ...d[k].filter((x) => x.id !== e.id),
         {
           id: e.id,
-          bullets: e.bullets.map((b) => ({ key: `${e.id}.new${++made.current}`, text: b.text, sources: [b.id] })),
+          bullets: e.bullets.map((b) => ({ key: `${e.id}.${fresh()}`, text: b.text, sources: [b.id] })),
         },
       ];
     });
@@ -468,10 +487,15 @@ export function ResumePage({
                         className="button slim plain"
                         onClick={() => {
                           const at = s[k].findIndex((x) => x.id === e.id);
-                          change((d) => {
-                            d[k] = d[k].filter((x) => x.id !== e.id);
-                          });
-                          say(`${src.title} left out`, () => change((d) => d[k].splice(at, 0, e)));
+                          undoable(
+                            `${src.title} left out`,
+                            (d) => {
+                              d[k] = d[k].filter((x) => x.id !== e.id);
+                            },
+                            (d) => {
+                              d[k].splice(at, 0, e);
+                            },
+                          );
                         }}
                       >
                         Leave out {src.title}
@@ -625,8 +649,12 @@ export function ResumePage({
                         onClick={() => {
                           const was = s.summary;
                           setSumming(false);
-                          change((d) => void (d.summary = ''));
-                          if (was) say('Summary taken out', () => change((d) => void (d.summary = was)));
+                          if (was)
+                            undoable(
+                              'Summary taken out',
+                              (d) => void (d.summary = ''),
+                              (d) => void (d.summary = was),
+                            );
                         }}
                       >
                         Take it out
@@ -740,8 +768,11 @@ export function ResumePage({
                           className="button slim"
                           onClick={() => {
                             const was = g.items;
-                            put(g.own);
-                            say('Your skills are back', () => put(was));
+                            undoable(
+                              'Your skills are back',
+                              (d) => void (d.skills[i]!.items = g.own),
+                              (d) => void (d.skills[i]!.items = was),
+                            );
                           }}
                         >
                           Use my words

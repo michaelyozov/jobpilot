@@ -3,8 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileUp, Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type DragEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { api, take, type Profile, type Reading, type SavedProfile } from '../lib/api.ts';
+import { findKept, forget, keep } from '../lib/kept.ts';
 import { useSay } from './Providers.tsx';
 
 type Draft = Omit<Profile, 'education' | 'projects' | 'experience'> & {
@@ -31,12 +32,16 @@ export function Resume({
   saved: first,
   reading: started,
   next,
+  who,
 }: {
   saved: SavedProfile;
   reading: Reading;
   next: string | null;
+  /** Whose words these are, so they are only ever offered back to them. */
+  who: string;
 }) {
   const client = useQueryClient(),
+    name = (what: string) => `profile:${who}:${what}`,
     [byHand, setByHand] = useState(false),
     [again, setAgain] = useState(false);
   const saved = useQuery({
@@ -55,11 +60,16 @@ export function Resume({
     mutationFn: () => take(api.profile.reading.$delete()),
     onSuccess: () => client.setQueryData(['reading'], null),
   });
+  // Someone who was typing their resume in goes straight back to it.
+  useLayoutEffect(() => {
+    if (findKept(`profile:${who}:hand`)) setByHand(true);
+  }, [who]);
   if (reading?.state === 'running') return <Wait since={reading.startedAt} />;
   if (reading?.state === 'done' && reading.read)
     return (
       <Edit
         key="read"
+        name={name(`read-${reading.startedAt.replace(/\D/g, '')}`)}
         start={reading.read.profile}
         version={saved?.version ?? 0}
         check={reading.read.unverified}
@@ -74,7 +84,14 @@ export function Resume({
   if (saved && !again)
     return (
       <>
-        <Edit key={saved.version} start={saved.profile} version={saved.version} check={[]} next={null} />
+        <Edit
+          key={saved.version}
+          name={name('saved')}
+          start={saved.profile}
+          version={saved.version}
+          check={[]}
+          next={null}
+        />
         <p>
           <button className="link" onClick={() => setAgain(true)}>
             Read a newer file
@@ -86,6 +103,7 @@ export function Resume({
     return (
       <Edit
         key="hand"
+        name={name('hand')}
         start={EMPTY}
         version={saved?.version ?? 0}
         check={[]}
@@ -96,6 +114,7 @@ export function Resume({
     );
   return (
     <Upload
+      name={name('paste')}
       problem={reading?.state === 'failed' ? reading.problem : null}
       byHand={() => setByHand(true)}
       cancel={saved ? () => setAgain(false) : null}
@@ -103,10 +122,12 @@ export function Resume({
   );
 }
 function Upload({
+  name,
   problem,
   byHand,
   cancel,
 }: {
+  name: string;
   problem: string | null;
   byHand: () => void;
   cancel: (() => void) | null;
@@ -115,9 +136,18 @@ function Upload({
     [text, setText] = useState(''),
     [over, setOver] = useState(false),
     [paste, setPaste] = useState(false);
+  useLayoutEffect(() => {
+    const old = findKept<string>(name);
+    if (!old) return;
+    setText(old.value);
+    setPaste(true);
+  }, [name]);
   const send = useMutation({
     mutationFn: (form: { file: File } | { text: string }) => take(api.profile.read.$post({ form })),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['reading'] }),
+    onSuccess: () => {
+      forget(name);
+      return client.invalidateQueries({ queryKey: ['reading'] });
+    },
   });
   const dropped = (e: DragEvent) => {
       e.preventDefault();
@@ -168,13 +198,30 @@ function Upload({
         >
           <label className="field">
             Your resume
-            <textarea rows={12} required autoFocus value={text} onChange={(e) => setText(e.target.value)} />
+            <textarea
+              rows={12}
+              required
+              autoFocus
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                if (e.target.value.trim()) keep(name, e.target.value, '');
+                else forget(name);
+              }}
+            />
           </label>
           <div className="line">
             <button className="button main-action" disabled={send.isPending}>
               Read this
             </button>
-            <button type="button" className="button plain" onClick={() => setPaste(false)}>
+            <button
+              type="button"
+              className="button plain"
+              onClick={() => {
+                forget(name);
+                setPaste(false);
+              }}
+            >
               Cancel
             </button>
           </div>
@@ -223,6 +270,7 @@ export function Wait({ since, children = 'Reading your resume' }: { since: strin
   );
 }
 function Edit({
+  name,
   start,
   version,
   check,
@@ -230,6 +278,8 @@ function Edit({
   fresh = false,
   cancel,
 }: {
+  /** What its unsaved words are kept under. */
+  name: string;
   start: Draft;
   version: number;
   check: string[];
@@ -239,6 +289,10 @@ function Edit({
 }) {
   const [d, set] = useState<Draft>(() => structuredClone(start)),
     [dirty, setDirty] = useState(false),
+    [back, setBack] = useState(false),
+    /** The saved one these words were typed on top of. */
+    from = useRef(version),
+    latest = useRef(d),
     say = useSay(),
     client = useQueryClient(),
     router = useRouter(),
@@ -246,8 +300,37 @@ function Edit({
   const change = (f: (d: Draft) => void) => {
     const n = structuredClone(d);
     f(n);
+    latest.current = n;
     set(n);
     setDirty(true);
+    keep(name, n, String(from.current));
+  };
+  useLayoutEffect(() => {
+    const old = findKept<Draft>(name);
+    if (!old) return;
+    from.current = Number(old.version);
+    latest.current = old.value;
+    set(old.value);
+    setDirty(true);
+    setBack(true);
+  }, [name]);
+  const throwAway = () => {
+    const was = latest.current,
+      at = from.current;
+    forget(name);
+    from.current = version;
+    latest.current = structuredClone(start);
+    set(latest.current);
+    setDirty(false);
+    setBack(false);
+    save.reset();
+    say('Your changes are gone', () => {
+      keep(name, was, String(at));
+      from.current = at;
+      latest.current = was;
+      set(was);
+      setDirty(true);
+    });
   };
   useEffect(() => {
     if (!dirty) return;
@@ -256,17 +339,29 @@ function Edit({
     return () => removeEventListener('beforeunload', stop);
   }, [dirty]);
   const save = useMutation({
-    mutationFn: () => take(api.profile.$put({ json: { version, profile: tidy(d) } })),
-    onSuccess: async () => {
-      setDirty(false);
+    /** `over` saves on top of a newer one, when someone chose to. */
+    mutationFn: async (over: boolean) => {
+      const sent = latest.current;
+      if (over) from.current = (await take(api.profile.$get()))?.version ?? 0;
+      return { sent, ...(await take(api.profile.$put({ json: { version: from.current, profile: tidy(sent) } }))) };
+    },
+    onSuccess: async ({ sent, version: now }) => {
+      // Words typed while it was saving are kept, and are still there when the new version shows.
+      from.current = now;
+      if (latest.current === sent) {
+        forget(name);
+        setDirty(false);
+        setBack(false);
+      } else keep(name, latest.current, String(now));
       for (const k of ['me', 'job', 'jobs']) void client.invalidateQueries({ queryKey: [k] });
       say(fresh ? 'Saved. Jobs now show how you match' : 'Saved');
       await client.invalidateQueries({ queryKey: ['profile'] });
       await client.invalidateQueries({ queryKey: ['reading'] });
-      if (fresh) router.push(next ?? '/jobs?sort=match');
+      if (fresh && latest.current === sent) router.push(next ?? '/jobs?sort=match');
     },
   });
-  const left = [...odd].filter((x) => JSON.stringify(d).includes(JSON.stringify(x).slice(1, -1)));
+  const clash = (save.error as { status?: number } | null)?.status === 409,
+    left = [...odd].filter((x) => JSON.stringify(d).includes(JSON.stringify(x).slice(1, -1)));
   const line = (
     label: string,
     value: string,
@@ -376,9 +471,17 @@ function Edit({
       className="resume sheet-form"
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate();
+        save.mutate(false);
       }}
     >
+      {back && (
+        <p className="note" role="status">
+          These changes were typed earlier and aren’t saved yet.{' '}
+          <button type="button" className="link" onClick={throwAway}>
+            Throw them away
+          </button>
+        </p>
+      )}
       {fresh && !!check.length && (
         <p className="note">
           {left.length ? (
@@ -514,16 +617,45 @@ function Edit({
       {entries('projects', 'Projects', ['Project', 'For', 'Project'])}
       {entries('experience', 'Experience', ['Role', 'Employer', 'Job'])}
       <div className="save-bar">
-        {save.isError && (
-          <p className="problem" role="alert">
-            {save.error.message}
-          </p>
-        )}
+        {save.isError &&
+          (clash ? (
+            <div className="problem profile-clash" role="alert">
+              <p>
+                <b>Your resume was also changed in another window.</b> Nothing is lost. Which one do you want to keep?
+              </p>
+              <div className="line">
+                <button type="button" className="button slim" onClick={() => save.mutate(true)}>
+                  Keep this one
+                </button>
+                <button
+                  type="button"
+                  className="button slim"
+                  onClick={() => {
+                    throwAway();
+                    void client.invalidateQueries({ queryKey: ['profile'] });
+                  }}
+                >
+                  Use the other one
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className="problem" role="alert">
+              {save.error.message}
+            </p>
+          ))}
         <button className="button main-action" disabled={save.isPending || (!fresh && !dirty)}>
           {fresh ? 'This is all true, save it' : 'Save changes'}
         </button>
         {cancel && (
-          <button type="button" className="button plain" onClick={cancel}>
+          <button
+            type="button"
+            className="button plain"
+            onClick={() => {
+              forget(name);
+              cancel();
+            }}
+          >
             Start over
           </button>
         )}

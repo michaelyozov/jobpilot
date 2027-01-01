@@ -13,8 +13,8 @@ import {
   whereFrom,
   type Sentence,
 } from './claims.ts';
-import { ChangeIt, Desk, leftBehind, onPaper, Spot, useAutosave, useSettled, Words } from './Desk.tsx';
-import { useSay } from './Providers.tsx';
+import { ChangeIt, Desk, onPaper, Spot, useSettled, Words } from './Desk.tsx';
+import { usePaper } from '../lib/saving.ts';
 import { GetPdf } from './ResumePage.tsx';
 import type { Link as Thread } from './Thread.tsx';
 
@@ -47,6 +47,7 @@ const toLetter = (s: Sheet) => ({
 
 export function LetterPage({
   l,
+  version,
   swap,
   job,
   who,
@@ -55,6 +56,7 @@ export function LetterPage({
   again,
 }: {
   l: Letter;
+  version: string;
   swap: MyLetter['swap'];
   job: Job;
   who: string;
@@ -65,41 +67,49 @@ export function LetterPage({
   const id = String(job.id),
     key = `letter:${who}:${id}`,
     client = useQueryClient(),
-    say = useSay(),
-    [saved] = useState(() => toSheet(l)),
-    [s, set] = useState<Sheet>(() => leftBehind<Sheet>(key) ?? saved),
+    [first] = useState(() => ({ value: toSheet(l), version })),
     page = useRef<HTMLDivElement>(null),
     made = useRef(0),
     looked = useRef(0),
     goRef = useRef<(id: string) => void>(() => {}),
     c = p.contact;
-  const saving = useAutosave(key, s, saved, async (v) => {
-    const json = toLetter(v);
-    if (!json.paragraphs.length) throw new Error('The letter is empty. Write one sentence, then it will save.');
-    await take(api.jobs[':id'].letter.$put({ param: { id }, json }));
-    client.setQueryData<MyLetter>(['letter', id], (was) =>
-      was?.letter ? { ...was, letter: { ...was.letter, ...json } } : was,
-    );
-    // The swap test reads the saved words again. The letter being typed in is never touched.
-    const mine = ++looked.current;
-    void take(api.jobs[':id'].letter.$get({ param: { id } })).then(
-      (now) =>
-        mine === looked.current &&
-        client.setQueryData<MyLetter>(['letter', id], (was) => (was ? { ...was, swap: now.swap } : was)),
-      () => {},
-    );
+  const {
+    value: s,
+    change,
+    undoable,
+    saving,
+  } = usePaper<Sheet>({
+    name: key,
+    first,
+    same: (a, b) => JSON.stringify(toLetter(a)) === JSON.stringify(toLetter(b)),
+    load: async () => {
+      const now = await take(api.jobs[':id'].letter.$get({ param: { id } }));
+      if (!now.letter || !now.version) throw new Error('There’s no letter for this job any more.');
+      return { value: toSheet(now.letter), version: now.version };
+    },
+    put: async (v, from) => {
+      const json = toLetter(v);
+      if (!json.paragraphs.length) throw new Error('The letter is empty. Write one sentence, then it will save.');
+      const said = await take(api.jobs[':id'].letter.$put({ param: { id }, json: { ...json, version: from } }));
+      client.setQueryData<MyLetter>(['letter', id], (was) =>
+        was?.letter ? { ...was, version: said.version, letter: { ...was.letter, ...json } } : was,
+      );
+      // The swap test reads the saved words again. The letter being typed in is never touched.
+      const mine = ++looked.current;
+      void take(api.jobs[':id'].letter.$get({ param: { id } })).then(
+        (now) =>
+          mine === looked.current &&
+          client.setQueryData<MyLetter>(['letter', id], (was) => (was ? { ...was, swap: now.swap } : was)),
+        () => {},
+      );
+      return said.version;
+    },
   });
-  const change = (f: (d: Sheet) => void) =>
-      set((was) => {
-        const n = structuredClone(was);
-        f(n);
-        return n;
-      }),
-    put = (k: string, text: string) =>
-      change((d) => {
-        const x = d.paragraphs.flat().find((y) => y.key === k);
-        if (x) x.text = text;
-      });
+  const put = (k: string, text: string) =>
+    change((d) => {
+      const x = d.paragraphs.flat().find((y) => y.key === k);
+      if (x) x.text = text;
+    });
   const settled = useSettled(s),
     check = (x: Sheet) => new Map(x.paragraphs.flat().map((y) => [y.key, backing(y, p, job)])),
     now = useMemo(() => check(s), [s, p, job]),
@@ -144,10 +154,13 @@ export function LetterPage({
   const takeOut = (x: Sentence, was = x.text) => {
     const i = s.paragraphs.findIndex((y) => y.some((z) => z.key === x.key)),
       j = s.paragraphs[i]!.findIndex((z) => z.key === x.key);
-    change((d) => {
-      d.paragraphs[i] = d.paragraphs[i]!.filter((z) => z.key !== x.key);
-    });
-    say('Sentence taken out', () => change((d) => void d.paragraphs[i]!.splice(j, 0, { ...x, text: was })));
+    undoable(
+      'Sentence taken out',
+      (d) => {
+        d.paragraphs[i] = d.paragraphs[i]!.filter((z) => z.key !== x.key);
+      },
+      (d) => void (d.paragraphs[i] ??= []).splice(j, 0, { ...x, text: was }),
+    );
   };
   /** When someone leaves a sentence: an empty one goes, and extra ones typed after it get their own place. */
   const done = (x: Sentence, was: string) => {
@@ -208,8 +221,11 @@ export function LetterPage({
               className="button slim"
               onClick={() => {
                 const was = x.text;
-                put(x.key, x.first);
-                say('Put back', () => put(x.key, was));
+                const to = (text: string) => (d: Sheet) => {
+                  const y = d.paragraphs.flat().find((z) => z.key === x.key);
+                  if (y) y.text = text;
+                };
+                undoable('Put back', to(x.first), to(was));
               }}
             >
               Put it back

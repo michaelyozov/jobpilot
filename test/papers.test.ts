@@ -50,22 +50,34 @@ test('invented claims never reach the resume', async (t) => {
 });
 test('my edits are kept, warned about when they go past my facts, and can’t take over other parts', async (t) => {
   const { a, desk } = await ready(t);
-  assert.equal((await a('PUT', '/jobs/1/resume', SAM_DRAFT)).status, 404);
+  assert.equal((await a('PUT', '/jobs/1/resume', { ...SAM_DRAFT, version: new Date().toISOString() })).status, 404);
   await a('POST', '/jobs/1/resume');
   await desk.idle();
   const mine = structuredClone(SAM_DRAFT);
   mine.projects[0]!.bullets[0]!.text = 'Built it with Kubernetes';
-  const r = await a('PUT', '/jobs/1/resume', mine);
+  const at = async () => (await a('GET', '/jobs/1/resume')).data.resume.version,
+    version = await at();
+  const r = await a('PUT', '/jobs/1/resume', { ...mine, version });
   assert.equal(r.status, 200);
   assert.equal(r.data.warnings[0].where, 'p1.0');
   assert.equal(
     (await a('GET', '/jobs/1/resume')).data.resume.draft.projects[0].bullets[0].text,
     'Built it with Kubernetes',
   );
-  assert.equal((await a('PUT', '/jobs/1/resume', { ...mine, projects: [{ id: 'p77', bullets: [] }] })).status, 400);
+  assert.equal(r.data.version, await at());
+  assert.equal((await a('PUT', '/jobs/1/resume', { ...SAM_DRAFT, version })).status, 409, 'a newer one is there');
+  assert.equal(
+    (await a('GET', '/jobs/1/resume')).data.resume.draft.projects[0].bullets[0].text,
+    'Built it with Kubernetes',
+    'and it is still there',
+  );
+  assert.equal(
+    (await a('PUT', '/jobs/1/resume', { ...mine, version: await at(), projects: [{ id: 'p77', bullets: [] }] })).status,
+    400,
+  );
   const html = structuredClone(SAM_DRAFT);
   html.projects[0]!.bullets[0]!.text = '<script>alert(1)</script>';
-  await a('PUT', '/jobs/1/resume', html);
+  await a('PUT', '/jobs/1/resume', { ...html, version: await at() });
   const page = await a('GET', '/jobs/1/resume/preview');
   assert.ok(!page.data.toString().includes('<script'));
   assert.match(page.headers.get('content-security-policy')!, /sandbox/);
@@ -90,13 +102,12 @@ test('a letter keeps only sentences it can back up', async (t) => {
   model.answers.letter = bad;
   await a('POST', '/jobs/1/letter');
   await desk.idle();
-  const { letter } = (await a('GET', '/jobs/1/letter')).data;
+  const { letter, version } = (await a('GET', '/jobs/1/letter')).data,
+    words = { greeting: 'Hello,', paragraphs: ['My own words.'], closing: 'Bye,', version };
   assert.ok(!JSON.stringify(letter.paragraphs).includes('Kubernetes'));
   assert.deepEqual(letter.proof[0].from, [SAM.projects[0]!.bullets[0]!.text]);
-  assert.equal(
-    (await a('PUT', '/jobs/1/letter', { greeting: 'Hello,', paragraphs: ['My own words.'], closing: 'Bye,' })).status,
-    200,
-  );
+  assert.equal((await a('PUT', '/jobs/1/letter', words)).status, 200);
+  assert.equal((await a('PUT', '/jobs/1/letter', { ...words, closing: 'Later,' })).status, 409);
   const text = await fileText(new Uint8Array((await a('GET', '/jobs/1/letter/pdf')).data));
   assert.match(text, /My own words/);
   const job = { company: 'Company 1', title: 'Kubernetes Intern', description: POST };

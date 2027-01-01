@@ -110,6 +110,7 @@ export function Write({
               <LetterPage
                 key={`l${d.work?.startedAt}`}
                 l={d.letter!}
+                version={d.version!}
                 swap={d.swap}
                 job={job}
                 who={who}

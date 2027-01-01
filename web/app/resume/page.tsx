@@ -17,7 +17,7 @@ export default async function ResumePage({ searchParams }: { searchParams: Promi
   const [saved, reading] = await Promise.all([take(api.profile.$get()), take(api.profile.reading.$get())]);
   return (
     <Page me={me} title={saved ? 'Your resume' : 'Add your resume'}>
-      <Resume saved={saved} reading={reading} next={to} />
+      <Resume who={me.email} saved={saved} reading={reading} next={to} />
     </Page>
   );
 }

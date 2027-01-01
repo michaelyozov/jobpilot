@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, take, type Me } from '../lib/api.ts';
 import { DESIGNS, MODES } from '../lib/brand.ts';
+import { forgetAll } from '../lib/kept.ts';
 import { ago } from '../lib/words.ts';
 
 const SAY: Record<string, string> = {
@@ -38,6 +39,7 @@ export function Settings({
   // The next person on this computer starts with no last visit.
   const leave = () => {
     document.cookie = 'seen=; path=/; max-age=0; samesite=lax';
+    forgetAll();
     location.assign('/');
   };
   const out = useMutation({ mutationFn: () => take(api.session.$delete()), onSuccess: leave }),

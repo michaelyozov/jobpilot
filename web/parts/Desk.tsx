@@ -15,73 +15,9 @@ import {
   type RefObject,
 } from 'react';
 import type { Job } from '../lib/api.ts';
+import type { Saving } from '../lib/saving.ts';
 import type { Ask } from './claims.ts';
 import { Threads, type Link as Thread } from './Thread.tsx';
-
-// ---------------------------------------------------------------- saving
-
-/** What couldn't be saved before someone left the page. It is there, and tried again, when they come back. */
-const unsaved = new Map<string, unknown>();
-export const leftBehind = <T,>(key: string): T | undefined => unsaved.get(key) as T | undefined;
-/** Saves a moment after typing stops. `flush` saves right now. Leaving the screen saves too. */
-export function useAutosave<T>(key: string, value: T, saved: T, put: (v: T) => Promise<unknown>) {
-  const [state, set] = useState<'saved' | 'waiting' | 'failed'>('saved'),
-    [problem, setProblem] = useState(''),
-    latest = useRef(value),
-    done = useRef(saved),
-    line = useRef<Promise<unknown>>(Promise.resolve()),
-    save = useRef(put);
-  latest.current = value;
-  save.current = put;
-  const flush = useCallback(() => {
-    const next = line.current
-      .catch(() => {})
-      .then(async () => {
-        if (done.current === latest.current) return;
-        const v = latest.current;
-        try {
-          await save.current(v);
-          done.current = v;
-          unsaved.delete(key);
-          if (latest.current === v) set('saved');
-        } catch (e) {
-          unsaved.set(key, v);
-          set('failed');
-          setProblem((e as Error).message);
-          throw e;
-        }
-      });
-    line.current = next;
-    return next;
-  }, [key]);
-  useEffect(() => {
-    if (value === done.current) return;
-    set('waiting');
-    const t = setTimeout(() => void flush().catch(() => {}), 800);
-    return () => clearTimeout(t);
-  }, [value, flush]);
-  useEffect(() => {
-    if (state === 'saved') return;
-    const stop = (e: BeforeUnloadEvent) => e.preventDefault();
-    addEventListener('beforeunload', stop);
-    return () => removeEventListener('beforeunload', stop);
-  }, [state]);
-  useEffect(
-    () => () => {
-      if (done.current === latest.current) return;
-      unsaved.set(key, latest.current);
-      void flush().catch(() => {});
-    },
-    [key, flush],
-  );
-  /** Forget what isn't saved, because a new version is about to replace it. */
-  const drop = useCallback(() => {
-    done.current = latest.current;
-    unsaved.delete(key);
-  }, [key]);
-  return { state, problem, flush, drop };
-}
-export type Saving = ReturnType<typeof useAutosave>;
 
 /** A value once it has stopped changing, so a half typed word isn't judged. */
 export function useSettled<T>(value: T, ms = 400): T {
@@ -438,6 +374,7 @@ export function Desk({
     <Where value={{ at, pick, go, phone, editing, edit, answers: narrow ? lit.map((a) => a.name) : [] }}>
       <div ref={box}>
         <Strip title={title} bad={bad} job={job} saving={saving} main={main(go)} again={again} go={go} />
+        {saving.state === 'clash' && <Clash job={job} letter={letter} saving={saving} />}
         {full && <p className="desk-full">{full}</p>}
         <Threads className="desk-grid" links={threads(at)} lit={at}>
           {!narrow && (
@@ -478,6 +415,33 @@ export function Desk({
     </Where>
   );
 }
+/** Another window saved since this page was opened. Both are safe until one is picked. */
+function Clash({ job, letter, saving }: { job: Job; letter: boolean; saving: Saving }) {
+  const what = letter ? 'letter' : 'resume',
+    [busy, set] = useState(false),
+    pick = (which: 'mine' | 'other') => {
+      set(true);
+      void saving.pick(which).finally(() => set(false));
+    };
+  return (
+    <div className="problem desk-clash" role="alert">
+      <p>
+        <b>You also changed this {what} in another window.</b> Nothing is lost. Which one do you want to keep?
+      </p>
+      <div className="line">
+        <button className="button slim" disabled={busy} onClick={() => pick('mine')}>
+          Keep this one
+        </button>
+        <button className="button slim" disabled={busy} onClick={() => pick('other')}>
+          Use the other one
+        </button>
+        <a href={`/api/jobs/${job.id}/${what}/preview`} target="_blank" rel="noopener noreferrer">
+          See the other one
+        </a>
+      </div>
+    </div>
+  );
+}
 function Strip({
   title,
   bad,
@@ -507,8 +471,17 @@ function Strip({
       </div>
       {again}
       <div className="desk-go">
-        <span role="status" className={saving.state === 'failed' ? 'alert small' : 'muted small'}>
-          {saving.state === 'saved' ? 'Saved' : saving.state === 'waiting' ? 'Saving' : `Not saved. ${saving.problem}`}
+        <span
+          role="status"
+          className={saving.state === 'failed' || saving.state === 'clash' ? 'alert small' : 'muted small'}
+        >
+          {saving.state === 'saved'
+            ? 'Saved'
+            : saving.state === 'waiting'
+              ? 'Saving'
+              : saving.state === 'clash'
+                ? 'Not saved'
+                : `Not saved. ${saving.problem}`}
           {saving.state === 'failed' && (
             <>
               {' '}

@@ -42,10 +42,20 @@ const Doing = z
     .object({ state: z.enum(['running', 'done', 'failed']), problem: z.string().nullable(), startedAt: z.string() })
     .nullable(),
   Warn = z.array(z.object({ where: z.string(), problem: z.string() }));
+/** Send back the one you started from. A save on top of a newer one is refused, so nobody's words are lost. */
+const Version = z.string().datetime();
+const CHANGED = { problem: 'This was changed in another window.' };
 const ResumeOut = z.object({
     work: Doing,
     resume: z
-      .object({ draft: DraftShape, profile: Profile, cut: z.number().int(), warnings: Warn, updatedAt: z.string() })
+      .object({
+        draft: DraftShape,
+        profile: Profile,
+        cut: z.number().int(),
+        warnings: Warn,
+        updatedAt: z.string(),
+        version: Version,
+      })
       .nullable(),
   }),
   Swap = z.object({
@@ -54,7 +64,12 @@ const ResumeOut = z.object({
     anyone: z.boolean(),
     because: z.array(z.string()),
   }),
-  LetterOut = z.object({ work: Doing, letter: LetterShape.nullable(), swap: z.array(Swap) });
+  LetterOut = z.object({
+    work: Doing,
+    letter: LetterShape.nullable(),
+    version: Version.nullable(),
+    swap: z.array(Swap),
+  });
 const Ok = z.object({ ok: z.literal(true) }),
   start = {
     202: json(Ok),
@@ -109,8 +124,8 @@ export const paperRoutes = ({ db, desk, now }: Parts) => {
   const letterOf = async (person: string, id: number) =>
     (
       await db.as(person, (q) =>
-        q<{ letter: Letter; profile: Resume; company: string }>(
-          'SELECT l.letter, l.profile, j.company FROM letters l JOIN jobs j ON j.id = l.job_id WHERE l.job_id = $1',
+        q<{ letter: Letter; profile: Resume; updated_at: string; company: string }>(
+          'SELECT l.letter, l.profile, l.updated_at, j.company FROM letters l JOIN jobs j ON j.id = l.job_id WHERE l.job_id = $1',
           [id],
         ),
       )
@@ -131,6 +146,25 @@ export const paperRoutes = ({ db, desk, now }: Parts) => {
       others.map((o) => o.description),
     );
   };
+  /** The time of a save is also its version, so two saves never share one. */
+  const LATER = (table: string) => `greatest($5::timestamptz, ${table}.updated_at + interval '1 millisecond')`;
+  /** Saves over the version someone started from. Null when there is a newer one. */
+  const edit = async (
+    person: string,
+    id: number,
+    table: 'resumes' | 'letters',
+    column: 'draft' | 'letter',
+    value: unknown,
+    from: string,
+  ) => {
+    const [r] = await db.as(person, (q) =>
+      q<{ updated_at: string }>(
+        `UPDATE ${table} SET ${column} = $3, updated_at = ${LATER(table)} WHERE user_id = $1 AND job_id = $2 AND date_trunc('milliseconds', updated_at) = $4::timestamptz RETURNING updated_at`,
+        [person, id, JSON.stringify(value), from, now()],
+      ),
+    );
+    return r?.updated_at ?? null;
+  };
   /** Writing something for a job also saves the job, so it can be found again. */
   const keep = (
     person: string,
@@ -142,7 +176,7 @@ export const paperRoutes = ({ db, desk, now }: Parts) => {
   ) =>
     db.as(person, async (q) => {
       await q(
-        `INSERT INTO ${table} (user_id, job_id, ${column}, profile, updated_at) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (user_id, job_id) DO UPDATE SET ${column} = $3, profile = $4, updated_at = $5`,
+        `INSERT INTO ${table} (user_id, job_id, ${column}, profile, updated_at) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (user_id, job_id) DO UPDATE SET ${column} = $3, profile = $4, updated_at = ${LATER(table)}`,
         [person, id, JSON.stringify(value), JSON.stringify(profile), now()],
       );
       await q("INSERT INTO applications (user_id, job_id, stage) VALUES ($1, $2, 'saved') ON CONFLICT DO NOTHING", [
@@ -215,6 +249,7 @@ export const paperRoutes = ({ db, desk, now }: Parts) => {
                   profile: r.profile,
                   warnings: validateDraft(r.draft.draft, r.profile),
                   updatedAt: r.updated_at,
+                  version: r.updated_at,
                 }
               : null,
           },
@@ -227,21 +262,23 @@ export const paperRoutes = ({ db, desk, now }: Parts) => {
         method: 'put',
         path: '/jobs/{id}/resume',
         summary: 'Save my edits',
-        request: { params: Id, body: body(DraftShape) },
+        request: { params: Id, body: body(DraftShape.extend({ version: Version })) },
         responses: {
-          200: json(z.object({ cut: z.number().int(), warnings: Warn })),
+          200: json(z.object({ cut: z.number().int(), warnings: Warn, version: Version })),
           400: problem('Not valid'),
           401: problem('Signed out'),
           404: problem('Nothing to edit'),
+          409: problem('Changed somewhere else'),
         },
       }),
       async (c) => {
         const p = c.var.person;
         if (!p) return c.json(SIGN_IN, 401);
         const { id } = c.req.valid('param'),
-          draft = c.req.valid('json'),
+          { version: from, ...draft } = c.req.valid('json'),
           r = await resumeOf(p.id, id);
         if (!r) return c.json({ problem: 'There’s no resume for this job yet.' }, 404);
+        if (r.updated_at !== new Date(from).toISOString()) return c.json(CHANGED, 409);
         for (const k of ['projects', 'experience'] as const) {
           const ids = draft[k].map((e) => e.id);
           if (new Set(ids).size !== ids.length || ids.some((x) => !r.profile[k].some((e) => e.id === x)))
@@ -254,8 +291,10 @@ export const paperRoutes = ({ db, desk, now }: Parts) => {
           if (!/one page/.test(String(e))) throw e;
           return c.json({ problem: 'That’s too much for one page. Take something out, then it will save.' }, 400);
         }
-        await keep(p.id, id, 'resumes', 'draft', { draft, cut }, r.profile);
-        return c.json({ cut, warnings: validateDraft(draft, r.profile) }, 200);
+        const version = await edit(p.id, id, 'resumes', 'draft', { draft, cut }, from);
+        return version
+          ? c.json({ cut, warnings: validateDraft(draft, r.profile), version }, 200)
+          : c.json(CHANGED, 409);
       },
     )
     .openapi(
@@ -297,9 +336,15 @@ export const paperRoutes = ({ db, desk, now }: Parts) => {
         const p = c.var.person;
         if (!p) return c.json(SIGN_IN, 401);
         const { id } = c.req.valid('param');
-        const letter = (await letterOf(p.id, id))?.letter ?? null;
+        const r = await letterOf(p.id, id),
+          letter = r?.letter ?? null;
         return c.json(
-          { work: await doing(p.id, 'letter', id), letter, swap: letter ? await swap(id, letter) : [] },
+          {
+            work: await doing(p.id, 'letter', id),
+            letter,
+            version: r?.updated_at ?? null,
+            swap: letter ? await swap(id, letter) : [],
+          },
           200,
         );
       },
@@ -309,22 +354,24 @@ export const paperRoutes = ({ db, desk, now }: Parts) => {
         method: 'put',
         path: '/jobs/{id}/letter',
         summary: 'Save my edits to the letter',
-        request: { params: Id, body: body(LetterEdit) },
+        request: { params: Id, body: body(LetterEdit.extend({ version: Version })) },
         responses: {
-          200: json(Ok),
+          200: json(z.object({ version: Version })),
           400: problem('Not valid'),
           401: problem('Signed out'),
           404: problem('Nothing to edit'),
+          409: problem('Changed somewhere else'),
         },
       }),
       async (c) => {
         const p = c.var.person;
         if (!p) return c.json(SIGN_IN, 401);
         const { id } = c.req.valid('param'),
+          { version: from, ...letter } = c.req.valid('json'),
           r = await letterOf(p.id, id);
         if (!r) return c.json({ problem: 'There’s no letter for this job yet.' }, 404);
-        await keep(p.id, id, 'letters', 'letter', { ...r.letter, ...c.req.valid('json') }, r.profile);
-        return c.json({ ok: true as const }, 200);
+        const version = await edit(p.id, id, 'letters', 'letter', { ...r.letter, ...letter }, from);
+        return version ? c.json({ version }, 200) : c.json(CHANGED, 409);
       },
     )
     .get('/jobs/:id/resume/:as{pdf|preview}', async (c) => {

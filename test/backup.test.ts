@@ -159,7 +159,7 @@ async function sam(t: test.TestContext) {
   await takeDetail(e.db, 1, POST, e.now());
   const a = await e.person('sam');
   await a('PUT', '/profile', { profile: SAM, version: 0 });
-  assert.equal((await a('PUT', '/jobs/1/resume', DRAFT)).status, 404);
+  assert.equal((await a('PUT', '/jobs/1/resume', { ...DRAFT, version: new Date().toISOString() })).status, 404);
   const [u] = await e.db.q<{ id: string }>('SELECT id FROM users');
   await e.db.q('INSERT INTO resumes (user_id, job_id, draft, profile, updated_at) VALUES ($1, 1, $2, $3, now())', [
     u!.id,
@@ -224,9 +224,9 @@ test('skipping is fine, a skip isn’t a note, and I can still download or put m
   assert.deepEqual([skipped.answer, skipped.skipped], [null, true]);
   assert.deepEqual((await a('GET', '/jobs/1/questions')).data.notes, []);
   assert.equal((await a('GET', '/jobs/1/resume/pdf')).status, 200, 'skipped');
-  const draft = (await a('GET', '/jobs/1/resume')).data.resume.draft;
+  const { draft, version } = (await a('GET', '/jobs/1/resume')).data.resume;
   draft.projects.find((e: any) => e.id === skipped.entry).bullets.splice(skipped.at, 1, ...skipped.back);
-  assert.deepEqual((await a('PUT', '/jobs/1/resume', draft)).data.warnings, []);
+  assert.deepEqual((await a('PUT', '/jobs/1/resume', { ...draft, version })).data.warnings, []);
   const [now] = (await a('GET', '/jobs/1/questions')).data.questions;
   assert.equal(now.line, own('f1'));
   assert.deepEqual([now.back, now.skipped], [null, false], 'my own line is a new line to talk about');
@@ -236,7 +236,8 @@ test('a note outlives the line it was about, but an answer can’t be given to a
     [q] = (await a('GET', '/jobs/1/questions')).data.questions;
   await a('PUT', '/jobs/1/questions', { key: q.key, answer: 'I counted them.' });
 
-  await a('PUT', '/jobs/1/resume', page([[own('f1'), ['f1']]], [[own('f4'), ['f4']]]));
+  const { version } = (await a('GET', '/jobs/1/resume')).data.resume;
+  await a('PUT', '/jobs/1/resume', { ...page([[own('f1'), ['f1']]], [[own('f4'), ['f4']]]), version });
 
   assert.equal((await a('GET', '/jobs/1/questions')).data.notes.length, 1);
   assert.equal((await a('PUT', '/jobs/1/questions', { key: q.key, answer: 'Again' })).status, 404);
