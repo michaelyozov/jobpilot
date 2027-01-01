@@ -20,7 +20,7 @@ interface Extra {
 }
 const post = (description: string, x: Extra = {}) => {
   const p = { title: 'Software Developer Intern', locations: [], ...x, description };
-  return { ...p, facts: readFacts(p) };
+  return { ...p, facts: readFacts(p, NOW) };
 };
 const take = (description: string, setup: Partial<Setup> = {}, who: Profile | null = null, x: Extra = {}) =>
   canTake(post(description, x), { ...NOTHING_SAID, ...setup }, who, NOW);
@@ -591,4 +591,25 @@ test('a term that is already over is a question, even for someone who skipped wh
   const v = at('May 2026');
   assert.deepEqual([v.answer, v.reasons.map((r) => r.name)], ['check', ['Summer 2026, which is over']]);
   for (const start of ['January 2027', 'May 2027']) assert.equal(at(start).answer, 'can', start);
+});
+
+test('after New Year, last year’s term still counts as over, unless the post names a newer one', () => {
+  const january = new Date(2027, 0, 1),
+    at = (description: string, title = 'Software Tester', terms?: string[]) => {
+      const p = { title, description, locations: ['Toronto, ON'], ...(terms && { terms }) };
+      return readFacts(p, january).term?.value ?? null;
+    };
+  assert.equal(at('Start date: May 2026'), 'Summer 2026');
+  assert.equal(at('This is for Fall 2026.'), 'Fall 2026');
+  assert.equal(at('This is for Summer 2026.', 'Software Tester, Summer 2027'), 'Summer 2027');
+  assert.equal(at('This is for Summer 2026. Start date: May 2027'), 'Summer 2027');
+  assert.equal(
+    at('This is for Summer 2026.', 'Software Tester', ['Summer 2027']),
+    'Summer 2027',
+    'the job list knows better',
+  );
+  assert.equal(at('This is for Summer 2025.'), null, 'two years old says nothing');
+  const p = post('Start date: May 2026', {});
+  const v = canTake({ ...p, facts: readFacts(p, january) }, NOTHING_SAID, SAM, january);
+  assert.deepEqual([v.answer, v.reasons.map((r) => r.name)], ['check', ['Summer 2026, which is over']]);
 });

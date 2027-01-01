@@ -139,8 +139,6 @@ const A_YEAR = String.raw`(?:\s+\d{1,2}(?:st|nd|rd|th)?,?)?,?\s+(20\d\d)\b`,
   ENDS =
     /\b(?:to|until|till|through|by|end(?:s|ing)?(?: in| on| date:?)?|before)\s*(?:\w+\s*(?:\/|or)\s*)?$|[-–—]\s*$/i;
 const SAISON = /(?<!\p{L})(hiver|printemps|été|automne)\s+(20\d\d)\b/iu;
-/** Last year's term left in a reused post is a mistake, not a fact. */
-const current = (year: string | number) => Number(year) >= new Date().getFullYear();
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1).toLowerCase();
 const MONTH_NAMES = 'january february march april may june july august september october november december'.split(' ');
 /** The term a job belongs to by its first month. A job that starts late in April is a summer job. */
@@ -148,7 +146,7 @@ const termFrom = (month: number) => termAt(month % 4 === 3 ? month + 1 : month);
 const termNamed = (month: string, year: string) =>
   termFrom(Number(year) * 12 + MONTH_NAMES.indexOf(month.toLowerCase()));
 /** Every season a sentence names with a year. "Summer 2027 or Fall 2027" is two choices. */
-function seasonsIn(s: string): { terms: string[]; at: number } | null {
+function seasonsIn(s: string, current: Current): { terms: string[]; at: number } | null {
   const all = [...s.matchAll(SEASON)]
     .map((m) => {
       const year = m[3] ?? m[4]!;
@@ -169,8 +167,17 @@ function seasonsIn(s: string): { terms: string[]; at: number } | null {
   return { terms: [...new Set(terms)], at: first.at };
 }
 const NOT_THIS_JOB = /graduat|founded|since|convocat|return(?:ing)? to|back to school|following/i;
-function termIn(p: Post, all: string[]): Fact | null {
-  const inTitle = seasonsIn(p.title);
+type Current = (year: string | number) => boolean;
+/**
+ * Last year's term is often left in a reused post, so a newer date anywhere wins. When last year's is the only one,
+ * the job may be over, and the student has to hear that.
+ */
+function termIn(p: Post, all: string[], now: Date): Fact | null {
+  const since = (first: number) => termFromYear(p, all, (year) => Number(year) >= first);
+  return since(now.getFullYear()) ?? since(now.getFullYear() - 1);
+}
+function termFromYear(p: Post, all: string[], current: Current): Fact | null {
+  const inTitle = seasonsIn(p.title, current);
   if (inTitle) return { value: inTitle.terms.join(', '), quote: p.title };
   const enTitre = SAISON.exec(p.title);
   if (enTitre && current(enTitre[2]!))
@@ -183,7 +190,7 @@ function termIn(p: Post, all: string[]): Fact | null {
   const long = dated(p.title);
   if (long) return { value: termFrom(long.from!), quote: p.title };
   for (const s of all) {
-    const m = NOT_THIS_JOB.test(s) ? null : seasonsIn(s);
+    const m = NOT_THIS_JOB.test(s) ? null : seasonsIn(s, current);
     if (m) return { value: m.terms.join(', '), quote: around(s, m.at) };
   }
   for (const s of all) {
@@ -434,7 +441,7 @@ export function requirementsIn(description: string): Requirement[] {
   }
   return out.slice(0, 40);
 }
-export function readFacts(p: Post): Facts {
+export function readFacts(p: Post, now: Date = new Date()): Facts {
   const all = sentences(p.description);
   const work = workIn(p.locations, p.title, p.description),
     says = {
@@ -472,7 +479,7 @@ export function readFacts(p: Post): Facts {
   );
   return {
     pay: payIn(all),
-    term: termIn(p, all),
+    term: termIn(p, all, now),
     length: lengthIn(p, all),
     deadline,
     work:
