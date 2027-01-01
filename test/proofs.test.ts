@@ -125,3 +125,63 @@ test('a link that is gone twice is marked, and a site that keeps apps out is not
   assert.deepEqual(await broken(), [false, false]);
   await w.stop();
 });
+
+test('proof stays with its words: a new resume never puts it under another line', async (t) => {
+  const { e, a, code } = await sam(t),
+    one = (await a('POST', '/proofs', code)).data,
+    { token } = (await a('PUT', '/jobs/1/share', { on: true, proofs: [one.id] })).data,
+    open = () => e.browser()('GET', `/shared/${token}`);
+  assert.equal((await open()).status, 200);
+
+  // A new file is read in. Its first line gets the same id, and the job's resume is written again from it.
+  const next = structuredClone(SAM);
+  next.projects[0]!.bullets[0]!.text = 'Organized a bake sale';
+  await a('PUT', '/profile', { profile: next, version: 1 });
+  await e.db.q('UPDATE resumes SET profile = $1', [JSON.stringify(next)]);
+  assert.equal((await open()).status, 404, 'the code does not show a bake sale');
+  assert.equal((await a('GET', '/proofs')).data[0].moved, true);
+
+  // Only the student can say that it still shows it.
+  assert.equal((await a('PUT', `/proofs/${one.id}`, { fact: 'f99' })).status, 400);
+  assert.equal((await a('PUT', `/proofs/${one.id}`, { fact: 'f1' })).status, 200);
+  assert.equal((await a('GET', '/proofs')).data[0].moved, false);
+  assert.equal((await open()).status, 200);
+
+  // The same words under a new id are still the same line.
+  const moved = structuredClone(next);
+  moved.projects[0]!.bullets.reverse();
+  moved.projects[0]!.bullets.forEach((b, i) => (b.id = `f${20 + i}`));
+  await a('PUT', '/profile', { profile: moved, version: 2 });
+  const now = (await a('GET', '/proofs')).data[0];
+  assert.equal(now.moved, false);
+});
+test('contact details are caught in links, in other countries’ numbers and in street addresses', async (t) => {
+  const { a, code } = await sam(t);
+  for (const url of [
+    'https://example.com/?to=sam.rivera@example.com',
+    'https://example.com/?to=sam%40example.com',
+    'https://wa.me/14165550142',
+    'https://example.com/call/416-555-0142',
+  ])
+    assert.match((await a('POST', '/proofs', { ...code, url })).data.problem, /email or phone/, url);
+  for (const url of [
+    'https://github.com/example-sam/bus/commit/0123456789abcdef',
+    'https://example.com/p/7012345678901234567',
+  ])
+    assert.equal((await a('POST', '/proofs', { ...code, url })).status, 200, url);
+  for (const text of [
+    '+44 20 7946 0958',
+    '12 King Street',
+    '482B Queen Mary Rd.',
+    '12 elm street',
+    'sam (at) example.com',
+  ])
+    assert.ok(!hide(`Ask at ${text} today`).includes(text), text);
+  for (const text of [
+    'Helped 100 customers a day',
+    'Built 3 apps in 12 weeks',
+    'Drove 40 Ontario students',
+    'Raised $2,500 in 2026',
+  ])
+    assert.equal(hide(text), text);
+});

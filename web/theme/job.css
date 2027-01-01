@@ -737,3 +737,7 @@ kbd {
     min-height: 44px;
   }
 }
+.list-more {
+  font-size: var(--t2);
+  color: var(--ink2);
+}

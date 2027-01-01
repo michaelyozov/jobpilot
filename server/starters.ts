@@ -313,7 +313,7 @@ export function trimmed(own: string): string | null {
 
 /** Words that make a claim smaller. If theirs has one, the line needs it too. */
 const SMALLER =
-    /\b(?:tried|trying|attempted|wanted|planned|hoped|almost|nearly|mostly|partly|half|sometimes|occasionally|only|once|maybe|probably|roughly|approximately|supposed|would|could|might|will|think|guess|(?:about|around) (?=\d)|(?:most|parts?|some|half|one|bits?|pieces?) of|kit|tutorials?|templates?|copied)\b/gi,
+    /\b(?:tried|trying|attempted|wanted|planned|hoped|dream\w*|wish\w*|imagin\w*|pretend\w*|hope|want|plan to|almost|nearly|mostly|partly|half|sometimes|occasionally|only|once|maybe|probably|roughly|approximately|supposed|would|could|might|will|think|guess|(?:about|around) (?=\d)|(?:most|parts?|some|half|one|bits?|pieces?) of|kit|tutorials?|templates?|copied)\b/gi,
   NOT =
     /\b(?:not|never|no|none|nobody|nothing|without|cannot|\w+n['’]t|(?:do|does|did|was|were|is|has|had|ca|wo|could|would|should)nt|failed|hardly|barely)\b/i,
   GROUP = /\b(?:we|us|together|team|teams|group|others|classmates?|teammates?|partners?)\b/i,

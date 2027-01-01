@@ -124,7 +124,7 @@ test('only a real interview starts the 45 days', async (t) => {
   assert.deepEqual(await accessible(p), []);
   await question.getByRole('button', { name: 'Undo the move' }).click();
   await question.waitFor({ state: 'detached' });
-  assert.equal(await p.getByLabel(/^Stage for/).inputValue(), 'applied');
+  await p.waitForFunction(() => document.querySelector<HTMLSelectElement>('#job-1 select')?.value === 'applied');
   await p.getByLabel(/^Stage for/).selectOption('interview');
   await question.getByRole('button', { name: 'A screening call' }).click();
   await question.waitFor({ state: 'detached' });

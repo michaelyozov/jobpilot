@@ -256,7 +256,7 @@ export async function listJobs(
   db: Db,
   f: Query,
   v: Viewer,
-): Promise<{ jobs: CardOut[]; total: number; checkedAt: string | null }> {
+): Promise<{ jobs: CardOut[]; total: number; stated: number; checkedAt: string | null }> {
   const { where, p, arg } = asked(f);
   const from = `FROM jobs j JOIN companies c ON c.id = j.company_id WHERE ${where.join(' AND ')}`,
     [n] = await db.q<{ n: number }>(`SELECT count(*)::int AS n ${from}`, p),
@@ -298,9 +298,15 @@ export async function listJobs(
     cards.sort((a, b) => a.unsure.length - b.unsure.length || worth.get(b.id)! - worth.get(a.id)!);
   }
   if (onlyMine) cards = cards.filter((c) => c.verdict?.answer !== 'cannot');
-  const total = onlyMine ? cards.length : n!.n;
+  const total = onlyMine ? cards.length : n!.n,
+    // How many of them really say what was asked for. The menus count these.
+    stated = onlyMine
+      ? cards.filter((c) => !c.unsure.length).length
+      : sure
+        ? (await db.q<{ n: number }>(`SELECT count(*)::int AS n ${from} AND ${sure} = 0`, p))[0]!.n
+        : n!.n;
   if (whole) cards = cards.slice(f.from, f.from + f.count);
-  return { jobs: cards, total, checkedAt: s?.at ?? null };
+  return { jobs: cards, total, stated, checkedAt: s?.at ?? null };
 }
 export async function getJob(db: Db, id: number, v: Viewer, now: Date): Promise<JobOut | null> {
   const [l] = await db.q<Line & { url: string; first_seen: string; skills: string[] }>(

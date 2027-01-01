@@ -13,17 +13,21 @@ export default function PrivacyPage() {
         <li>Your resume lines, and the answers you gave in setup. Every answer is optional.</li>
         <li>The resumes and letters you made, the jobs you saved, your notes, and the posts you applied to.</li>
         <li>Proof you attached, and which of it you chose to show.</li>
+        <li>Searches you saved, and your answers to interview questions about your resume.</li>
       </ul>
       <h2>What goes to the AI</h2>
       <p>
         When you add a resume, its text goes to Claude, an AI made by Anthropic, to be sorted into lines. That includes
-        anything written on it. When you ask for a resume or letter, your lines and the job post go to Claude. Your
-        name, email, phone and address are left out of that. Your citizenship or permit answer never goes to it.
+        anything written on it. When you ask for a resume or letter, your lines and the job post go to Claude. The name,
+        email, phone and place at the top of your resume are left out of that. If you start from questions instead of a
+        resume, your answers go to Claude to be shortened, without sentences that hold contact details. Your citizenship
+        or permit answer never goes to it.
       </p>
       <h2>What others can see</h2>
       <p>
-        Nothing, unless you turn on a proof page. That page shows your name and only the lines you picked. It hides
-        emails, phone numbers and postal codes, asks search engines to stay away, and doesn’t record who opened it.
+        Nothing, unless you turn on a proof page. That page shows your name and only the lines you picked. It looks for
+        emails, phone numbers, street addresses and postal codes and hides them. It can miss one, so read the page
+        before you share it. It asks search engines to stay away, and doesn’t record who opened it.
       </p>
       <h2>Cookies</h2>
       <p>
