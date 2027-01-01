@@ -636,3 +636,51 @@ test('a closed job no list has is not looked at any more', async (t) => {
 
   assert.equal(asked.filter((u) => u === listing(1).url).length, 1);
 });
+test('posts on Oracle, UKG and Dayforce pages are read, which have no schema.org data', async () => {
+  const read = (url: string, body: unknown) => {
+    const asked: string[] = [],
+      give = (u: string) => (asked.push(u), body);
+    return detailAdapterFor(new URL(url))
+      .fetch(new URL(url), web(give, give as (u: string) => string))
+      .then((d) => ({ ...d, asked }));
+  };
+  const o = await read('https://acme.fa.ca2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_3/job/24', {
+    items: [
+      {
+        Title: 'Student',
+        ExternalDescriptionStr: '<p>Count boxes.</p>',
+        ExternalQualificationsStr: '<ul><li>Excel</li></ul>',
+      },
+    ],
+  });
+  assert.match(o.asked[0]!, /^https:\/\/acme\.fa\.ca2\.oraclecloud\.com\/hcmRestApi\/.*Id=%2224%22,siteNumber=CX_3$/);
+  assert.match(o.description, /^Count boxes\.\n\n## Qualifications\n+• Excel$/);
+
+  const u = await read(
+    'https://recruiting.ultipro.ca/ACM1/JobBoard/a-b/OpportunityDetail?opportunityId=c-d',
+    `<script>var x = new US.Opportunity.CandidateOpportunityDetail({"Title":"Tester","Description":"\\u003cp\\u003eFind {bugs} and \\"odd\\" things.\\u003c/p\\u003e"}); go({});</script>`,
+  );
+  assert.deepEqual([u.title, u.description], ['Tester', 'Find {bugs} and "odd" things.']);
+
+  const content = {
+      jobTitle: 'Analyst',
+      jobDescriptionHeader: null,
+      jobDescription: '<p>Read charts.</p>',
+      jobDescriptionFooter: '<p>Thanks.</p>',
+    },
+    data = {
+      props: { pageProps: { dehydratedState: { queries: [{}, { state: { data: { jobPostingContent: content } } }] } } },
+    };
+  const d = await read(
+    'https://jobs.dayforcehcm.com/en-US/acme/CANDIDATEPORTAL/jobs/7',
+    `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify(data)}</script>`,
+  );
+  assert.deepEqual([d.title, d.description], ['Analyst', 'Read charts.\n\nThanks.']);
+
+  for (const url of [
+    'https://acme.fa.ca2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_3/job/24',
+    'https://recruiting.ultipro.ca/ACM1/JobBoard/a-b/OpportunityDetail?opportunityId=c-d',
+    'https://jobs.dayforcehcm.com/en-US/acme/CANDIDATEPORTAL/jobs/7',
+  ])
+    await assert.rejects(read(url, url.includes('oracle') ? { items: [] } : '<p>Gone</p>'), /no description/);
+});

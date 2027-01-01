@@ -144,4 +144,10 @@ ALTER TABLE work ADD CONSTRAINT work_kind_check CHECK (kind IN ('upload', 'resum
 -- The words a proof was attached to. Ids of lines start again with a new resume, so an id alone could put it under the wrong line.
 ALTER TABLE proofs ADD COLUMN said text NOT NULL DEFAULT '';
 `,
+  `
+-- Workterm can read three more kinds of career sites now, so the posts it couldn't read there are tried again once.
+UPDATE tasks t SET run_at = now(), tries = 0 FROM jobs j
+WHERE t.kind = 'detail' AND t.ref = j.id::text AND j.detail = 'failed' AND j.closed_at IS NULL
+  AND j.url ~* '^https://([^/]+[.]oraclecloud[.]com|recruiting[0-9]*[.]ultipro[.](com|ca)|jobs[.]dayforcehcm[.]com)/';
+`,
 ];
