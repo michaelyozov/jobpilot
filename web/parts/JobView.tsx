@@ -398,7 +398,9 @@ export function JobView({
         )}
         <section aria-labelledby="full">
           <Beside className="title">
-            <h2 id="full">{j.post.length ? 'The full post' : 'We couldn’t read this one'}</h2>
+            <h2 id="full">
+              {j.post.length ? 'The full post' : j.detail === 'waiting' ? 'Not read yet' : 'We couldn’t read this one'}
+            </h2>
           </Beside>
           <Beside>
             {j.post.length ? (
