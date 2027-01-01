@@ -283,6 +283,7 @@ textarea::placeholder {
   pointer-events: none;
 }
 .search input {
+  text-overflow: ellipsis;
   padding-left: 40px;
   border-color: transparent;
   background: color-mix(in oklab, var(--ink3) 9%, var(--page));

@@ -75,6 +75,10 @@ You were away, so I picked. Each one says what it would take to change it. The o
 | ★ | Privacy, terms and the report policy are drafts, and each page says so | They only claim what the code does. I'm not a lawyer | `web/app/{privacy,terms,reports}` |
 | | An empty job list from an employer never closes its jobs | It's more often a broken list than a real one | `server/store.ts` |
 | ★ | A post with no readable list of requirements says "check", not "You can apply" | Finding nothing against you isn't the same as reading that you fit | `server/eligible.ts` |
+| ★ | Proof belongs to the words it was attached to, not to a line's number. Change the line and the proof hides until you say it still fits | The independent check found old proof showing under a new, unrelated line | `server/proofs.ts` |
+| | One independent check covered Stages B, C and D together, not one for each | Your usage was running low | |
+| | Setup asks nine short questions, all skippable. The plan hoped for two minutes, and nobody has timed it | Each one changes a real answer on a job | `web/parts/Setup.tsx` |
+| | Your plan file still names a method for "What should I learn next" | It's your file, so I left it. `server/learn.ts` warns you to skip that part if you want to find it yourself | `prompts/workterm-plan.md` |
 
 New packages in Stage A: Prettier, to format code. In Stage B: `@base-ui/react` (MIT), for menus that work with a keyboard, a screen reader and a phone. Nothing else.
 
