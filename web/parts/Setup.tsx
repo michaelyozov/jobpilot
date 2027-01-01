@@ -185,6 +185,7 @@ export function FirstRun({
   terms,
   profile,
   reading: started,
+  later,
   next,
 }: {
   first: Answers;
@@ -192,6 +193,8 @@ export function FirstRun({
   terms: string[];
   profile: SavedProfile;
   reading: Reading;
+  /** They have been asked about a resume already, and have none yet. */
+  later: boolean;
   next: string;
 }) {
   const all = questions(places, terms),
@@ -202,7 +205,7 @@ export function FirstRun({
       0,
       all.findIndex((q) => !answered(first, q.key)),
     ),
-    [at, setAt] = useState(profile || started ? begin : -1),
+    [at, setAt] = useState(profile || started || later ? begin : -1),
     head = useRef<HTMLHeadingElement>(null),
     moved = useRef(false);
   const reading = useQuery({
@@ -286,9 +289,9 @@ export function FirstRun({
                 <Link className="button big main-action" href="/resume?next=/setup%3Fnew=1">
                   Add my resume
                 </Link>
-                <button className="button big" onClick={() => go(begin)}>
+                <Link className="button big" href={`/start?next=${encodeURIComponent('/setup?new=1&resume=later')}`}>
                   I don’t have one yet
-                </button>
+                </Link>
               </div>
             </>
           ) : (
