@@ -116,4 +116,7 @@ Branch `next-level`, not pushed. The plan is `prompts/workterm-plan.md`. Stages 
 | Stage C | Done, except `learnNext()`, which Michael is writing. The app says "Coming soon" |
 | Stage D | Prepared: report button, draft privacy, terms and report pages, `docs/HOSTING.md`. Nothing deployed |
 | Stage E | Skipped on purpose |
-| Independent check of B, C and D | Running |
+| Independent check of B, C and D | Done: "pass with problems". The ones that lose work or leak something are fixed, and not checked a second time by someone separate |
+| Tests | 520 pass in one full run. 7 more in `npm run learn` fail on purpose until `learnNext()` is written |
+
+Known and left: nine setup questions with nobody timing them, a mostly empty Today page on a laptop, and a long form at `/resume`. "You can apply" needs measuring on posts nobody used to write the rules.

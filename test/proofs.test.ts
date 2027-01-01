@@ -137,6 +137,7 @@ test('proof stays with its words: a new resume never puts it under another line'
   const next = structuredClone(SAM);
   next.projects[0]!.bullets[0]!.text = 'Organized a bake sale';
   await a('PUT', '/profile', { profile: next, version: 1 });
+  assert.equal((await open()).status, 404, 'even while this job’s resume still has the old line');
   await e.db.q('UPDATE resumes SET profile = $1', [JSON.stringify(next)]);
   assert.equal((await open()).status, 404, 'the code does not show a bake sale');
   assert.equal((await a('GET', '/proofs')).data[0].moved, true);

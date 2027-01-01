@@ -231,12 +231,15 @@ export const proofRoutes = ({ db, now }: Parts) =>
           [c.req.valid('param').token],
         );
         const proofs = s
-            ? await db.as(s.user_id, (q) =>
-                q<Row>(
-                  'SELECT id, fact, said, kind, label, url, misses FROM proofs WHERE id = ANY($1::int[]) AND misses < 2 ORDER BY id',
-                  [s.proofs],
-                ),
-              )
+            ? await db.as(s.user_id, async (q) => {
+                const all = await q<Row>(
+                    'SELECT id, fact, said, kind, label, url, misses FROM proofs WHERE id = ANY($1::int[]) AND misses < 2 ORDER BY id',
+                    [s.proofs],
+                  ),
+                  [mine] = await q<{ profile: Profile }>('SELECT profile FROM profiles');
+                // This resume may be older than their facts. Proof of a line they have since changed waits for them to look.
+                return all.filter((x) => mine && belongs(mine.profile, x));
+              })
             : [],
           lines = s ? shown(s.draft.draft, s.profile, proofs) : [];
         return s && lines.length
