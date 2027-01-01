@@ -1,6 +1,7 @@
 'use client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileUp, Plus, X } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type DragEvent, type ReactNode } from 'react';
 import { api, take, type Profile, type Reading, type SavedProfile } from '../lib/api.ts';
@@ -192,6 +193,11 @@ function Upload({
             </button>
           )}
         </div>
+      )}
+      {!cancel && (
+        <p>
+          No resume yet? <Link href="/start">Start with something you’ve done</Link>
+        </p>
       )}
       <p className="small muted">The words go to Claude, an AI, to be sorted. The file isn’t kept.</p>
     </div>

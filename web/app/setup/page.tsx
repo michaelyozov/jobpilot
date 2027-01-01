@@ -9,10 +9,14 @@ import { NAME } from '../../lib/brand.ts';
 import { inside, nextTerms } from '../../lib/words.ts';
 
 export const metadata: Metadata = { title: `About you · ${NAME}` };
-export default async function SetupPage({ searchParams }: { searchParams: Promise<{ next?: string; new?: string }> }) {
+export default async function SetupPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string; new?: string; resume?: string }>;
+}) {
   const api = await engine(),
     me = await take(api.me.$get()),
-    { next, new: fresh } = await searchParams,
+    { next, new: fresh, resume } = await searchParams,
     back = inside(next ?? '');
   if (!me) redirect('/sign-in?next=/setup');
   const { setup: first } = await take(api.setup.$get()),
@@ -38,6 +42,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
           terms={terms}
           profile={profile}
           reading={reading}
+          later={resume === 'later'}
           next={back ?? '/jobs?take=yes'}
         />
       </main>

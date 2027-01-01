@@ -176,6 +176,44 @@
   gap: var(--s4);
 }
 
+/* No experience? Start here */
+.start-pick > * + *,
+.start-done > * + * {
+  margin-top: var(--s5);
+}
+.start-kinds {
+  display: grid;
+  gap: var(--s2);
+  justify-items: start;
+}
+.start-said {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.start-said .muted {
+  font-size: var(--t2);
+}
+.start-said:hover .muted {
+  text-decoration: underline;
+}
+.start-dropped {
+  color: var(--ink2);
+  text-decoration: line-through;
+}
+.start-left {
+  display: grid;
+  gap: var(--s3);
+  margin-top: var(--s3);
+}
+.start-left li {
+  display: grid;
+}
+
 /* Questions, all of them or one at a time */
 .answers .ask {
   align-items: baseline;
@@ -432,6 +470,9 @@
   .letter-top {
     padding-top: var(--s6);
     padding-bottom: var(--s5);
+  }
+  .start-kinds {
+    justify-items: stretch;
   }
   .leaf-edge {
     margin-right: 0;

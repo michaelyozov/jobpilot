@@ -104,7 +104,8 @@ test('no resume and nothing answered still leads to jobs, and answers can be cha
     p = await s.open('/', { width: 390, height: 844 });
   await s.signUp(p, 'bo', '/setup');
   await p.goto(`${s.url}/setup?new=1`);
-  await p.getByRole('button', { name: 'I don’t have one yet' }).click();
+  await p.getByRole('link', { name: 'I don’t have one yet' }).click();
+  await p.getByRole('link', { name: 'Skip this for now' }).click();
   const jobs = await p.getByRole('link', { name: 'Show me jobs now' }).getAttribute('href');
   assert.equal(jobs, '/jobs?take=yes');
   for (let i = 0; i < 8; i++) await p.getByRole('button', { name: 'Skip' }).click();
@@ -126,7 +127,8 @@ test('an answer that can’t be saved comes back with the reason', async (t) => 
     p = await s.open();
   await s.signUp(p, 'bo', '/setup');
   await p.goto(`${s.url}/setup?new=1`);
-  await p.getByRole('button', { name: 'I don’t have one yet' }).click();
+  await p.getByRole('link', { name: 'I don’t have one yet' }).click();
+  await p.getByRole('link', { name: 'Skip this for now' }).click();
   await p.getByRole('button', { name: 'Skip' }).click();
   await p.getByRole('button', { name: 'Skip' }).click();
   await p.route('**/api/setup', (r) => r.fulfill({ status: 500, json: { problem: 'It broke.' } }));
