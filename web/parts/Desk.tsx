@@ -470,14 +470,7 @@ export function Desk({
             </section>
           )}
           <div className="desk-page">
-            <nav className="sheet-tabs" aria-label="What to write">
-              <Link href={`/write/${job.id}`} aria-current={letter ? undefined : 'page'}>
-                Resume
-              </Link>
-              <Link href={`/write/${job.id}?letter=1`} aria-current={letter ? 'page' : undefined}>
-                Cover letter
-              </Link>
-            </nav>
+            <Tabs id={job.id} on={letter ? 'letter' : 'resume'} />
             <div className="sheet-box">{children}</div>
           </div>
         </Threads>
@@ -535,6 +528,20 @@ function Strip({
     </div>
   );
 }
+export type View = 'resume' | 'letter' | 'proof';
+export const Tabs = ({ id, on }: { id: number; on: View }) => (
+  <nav className="sheet-tabs" aria-label="What to write">
+    <Link href={`/write/${id}`} aria-current={on === 'resume' ? 'page' : undefined}>
+      Resume
+    </Link>
+    <Link href={`/write/${id}?letter=1`} aria-current={on === 'letter' ? 'page' : undefined}>
+      Cover letter
+    </Link>
+    <Link href={`/write/${id}?proof=1`} aria-current={on === 'proof' ? 'page' : undefined}>
+      Proof page
+    </Link>
+  </nav>
+);
 export const BackTo = ({ job }: { job: Job }) => (
   <Link className="desk-back" href={`/jobs/${job.id}`} title="Back to the job">
     <ArrowLeft size={15} aria-hidden />

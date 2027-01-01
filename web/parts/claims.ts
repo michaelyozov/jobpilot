@@ -212,6 +212,27 @@ export function backing(s: Sentence, p: Profile, job: About): { from: string[]; 
     ? { from: [best.text], past: null }
     : { from: [], past: { words: [], say: 'This is about you, and no line on your resume backs it up' } };
 }
+/**
+ * Whether a sentence would still work with another company's name in it, and the words that tie it to this one.
+ * Null while the engine hasn't seen these exact words.
+ */
+export function fitsAnyone(
+  text: string,
+  swap: { text: string; anyone: boolean; because: string[] }[],
+): { anyone: boolean; because: string[] } | null {
+  const seen = new Map(swap.map((x) => [x.text.trim(), x])),
+    parts = text
+      .trim()
+      .split(/(?<=[.!?])\s+/)
+      .map((t) => seen.get(t)),
+    words = text.match(/[\p{L}\p{N}][\p{L}\p{N}+#.-]*/gu) ?? [];
+  if (parts.some((x) => !x)) return null;
+  // The engine keeps the start of each word, like "sensor". People see the word they wrote.
+  const because = parts
+    .flatMap((x) => x!.because)
+    .map((b) => (words.find((w) => w.toLowerCase().startsWith(b)) ?? b).replace(/[.-]+$/, ''));
+  return { anyone: parts.every((x) => x!.anyone), because: [...new Set(because)] };
+}
 /** New sentences typed at the end of one become their own, so each can have its own proof. */
 export const sentences = (text: string): string[] =>
   text

@@ -11,10 +11,12 @@ export default async function WritePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ letter?: string }>;
+  searchParams: Promise<{ letter?: string; proof?: string }>;
 }) {
   const { id } = await params,
-    letter = !!(await searchParams).letter,
+    want = await searchParams,
+    view = want.letter ? 'letter' : want.proof ? 'proof' : 'resume',
+    letter = view === 'letter',
     api = await engine(),
     param = { id };
   if (!/^\d{1,9}$/.test(id)) notFound();
@@ -26,16 +28,21 @@ export default async function WritePage({
   const job = await take(Promise.resolve(r)),
     saved = await take(api.profile.$get());
   if (!saved) redirect(`/resume?next=/write/${id}`);
+  // The page can still ask for these itself, so it opens without them.
+  const proofs = letter ? undefined : await take(api.proofs.$get()).catch(() => undefined),
+    share = view === 'proof' ? await take(api.jobs[':id'].share.$get({ param })).catch(() => undefined) : undefined;
   return (
     <Write
-      key={letter ? 'letter' : 'resume'}
+      key={view}
       job={job}
       me={me}
-      letter={letter}
+      view={view}
       resume={letter ? null : await take(api.jobs[':id'].resume.$get({ param }))}
       first={letter ? await take(api.jobs[':id'].letter.$get({ param })) : null}
       profile={saved.profile}
       today={new Date().toLocaleDateString('en-CA', { timeZone: 'America/Toronto', dateStyle: 'long' })}
+      proofs={proofs}
+      share={share}
     />
   );
 }

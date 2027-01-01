@@ -1,8 +1,18 @@
 'use client';
 import { useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, take, type Job, type MyLetter, type Profile } from '../lib/api.ts';
-import { asksFor, backing, findProof, readParagraph, sentences, whereFrom, type Sentence } from './claims.ts';
+import {
+  asksFor,
+  backing,
+  findProof,
+  fitsAnyone,
+  readParagraph,
+  sentences,
+  whereFrom,
+  type Sentence,
+} from './claims.ts';
 import { ChangeIt, Desk, leftBehind, onPaper, Spot, useAutosave, useSettled, Words } from './Desk.tsx';
 import { useSay } from './Providers.tsx';
 import { GetPdf } from './ResumePage.tsx';
@@ -37,6 +47,7 @@ const toLetter = (s: Sheet) => ({
 
 export function LetterPage({
   l,
+  swap,
   job,
   who,
   profile: p,
@@ -44,6 +55,7 @@ export function LetterPage({
   again,
 }: {
   l: Letter;
+  swap: MyLetter['swap'];
   job: Job;
   who: string;
   profile: Profile;
@@ -58,6 +70,8 @@ export function LetterPage({
     [s, set] = useState<Sheet>(() => leftBehind<Sheet>(key) ?? saved),
     page = useRef<HTMLDivElement>(null),
     made = useRef(0),
+    looked = useRef(0),
+    goRef = useRef<(id: string) => void>(() => {}),
     c = p.contact;
   const saving = useAutosave(key, s, saved, async (v) => {
     const json = toLetter(v);
@@ -65,6 +79,14 @@ export function LetterPage({
     await take(api.jobs[':id'].letter.$put({ param: { id }, json }));
     client.setQueryData<MyLetter>(['letter', id], (was) =>
       was?.letter ? { ...was, letter: { ...was.letter, ...json } } : was,
+    );
+    // The swap test reads the saved words again. The letter being typed in is never touched.
+    const mine = ++looked.current;
+    void take(api.jobs[':id'].letter.$get({ param: { id } })).then(
+      (now) =>
+        mine === looked.current &&
+        client.setQueryData<MyLetter>(['letter', id], (was) => (was ? { ...was, swap: now.swap } : was)),
+      () => {},
     );
   });
   const change = (f: (d: Sheet) => void) =>
@@ -145,7 +167,9 @@ export function LetterPage({
   };
   const note = (x: Sentence): ReactNode => {
     const bad = past.get(x.key),
-      from = fromOf(x.key);
+      from = fromOf(x.key),
+      fits = bad ? null : fitsAnyone(x.text, swap),
+      answers = asks.find((a) => a.spots.includes(x.key));
     return (
       <>
         {bad && <p className="said no">{bad.say}.</p>}
@@ -160,6 +184,24 @@ export function LetterPage({
           </div>
         ))}
         {!from.length && !bad && <p className="said">This makes no claim about you, so it needs no proof.</p>}
+        {fits?.anyone && (
+          <div className="fits-any">
+            <p>
+              {answers
+                ? `You could send this to any company that asks for ${answers.name}.`
+                : `You could send this to any company. Nothing in it is only about ${job.company} or this job.`}
+            </p>
+            <p className="said">
+              {from.length > 0
+                ? 'Try adding which part of this job it helps with.'
+                : 'Try naming one thing from their post that you want to work on.'}{' '}
+              <Link href={`/jobs/${id}`}>Read the post</Link>
+            </p>
+          </div>
+        )}
+        {fits && !fits.anyone && (
+          <p className="said">Only fits this job, because of {fits.because.slice(0, 3).join(', ')}.</p>
+        )}
         <div className="line">
           {x.text !== x.first && (
             <button
@@ -186,7 +228,13 @@ export function LetterPage({
       <Words id={k} label={label} value={s[k]} set={(t) => change((d) => void (d[k] = t))} hint={label} />
     </Spot>
   );
-  const n = past.size;
+  const n = past.size,
+    any = all.filter((x) => !past.has(x.key) && fitsAnyone(x.text, swap)?.anyone).map((x) => x.key),
+    /** The next one after the line someone is on, so pressing it again goes through them all. */
+    nextAny = () => {
+      const at = document.querySelector('.spot.on')?.getAttribute('data-spot') ?? '';
+      goRef.current(any[(any.indexOf(at) + 1) % any.length]!);
+    };
   return (
     <Desk
       job={job}
@@ -210,8 +258,20 @@ export function LetterPage({
       threads={threads}
       past={new Map([...past].map(([k, v]) => [k, v.words]))}
       saving={saving}
-      again={again(saving)}
-      main={() => <GetPdf flush={saving.flush} href={`/api/jobs/${id}/letter/pdf`} />}
+      again={
+        <>
+          {any.length > 0 && (
+            <button className="button plain any-company" onClick={nextAny}>
+              {any.length === 1 ? 'One sentence fits' : `${any.length} sentences fit`} any company
+            </button>
+          )}
+          {again(saving)}
+        </>
+      }
+      main={(go) => {
+        goRef.current = go;
+        return <GetPdf flush={saving.flush} href={`/api/jobs/${id}/letter/pdf`} />;
+      }}
     >
       <div
         className="cv letter-paper"
@@ -236,7 +296,13 @@ export function LetterPage({
                     key={y.key}
                     id={y.key}
                     as="span"
-                    mark={past.has(y.key) ? { text: 'No proof', kind: 'no' } : null}
+                    mark={
+                      past.has(y.key)
+                        ? { text: 'No proof', kind: 'no' }
+                        : fitsAnyone(y.text, swap)?.anyone
+                          ? { text: 'Fits any company' }
+                          : null
+                    }
                     note={note(y)}
                   >
                     <Words

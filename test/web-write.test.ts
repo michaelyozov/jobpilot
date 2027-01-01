@@ -40,7 +40,11 @@ async function ready(t: TestContext, profile: Profile = SAM, size = { width: 144
 const words = (p: Page, name: string | RegExp) => p.getByRole('textbox', { name });
 const saves = (p: Page) => p.getByRole('status').getByText('Saved', { exact: true }).waitFor();
 const download = async (p: Page) => {
-  const [f] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Download PDF' }).click()]);
+  // The engine starts a browser to print the PDF, which is slow when every test runs at once.
+  const [f] = await Promise.all([
+    p.waitForEvent('download', { timeout: 25_000 }),
+    p.getByRole('button', { name: 'Download PDF' }).click(),
+  ]);
   return { name: f.suggestedFilename(), text: await fileText(new Uint8Array(readFileSync((await f.path())!))) };
 };
 const fits = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
@@ -263,6 +267,27 @@ test('in a letter each claim is joined to its line, and a made up one has no pro
   await last.click();
   await note.getByRole('button', { name: 'Put it back' }).click();
   assert.equal(await last.textContent(), 'At Corner Grocer I helped 100 customers a day.');
+  assert.deepEqual(s.problems, []);
+});
+
+test('a sentence that fits any company says so, and stops when it names something from the post', async (t) => {
+  const s = await ready(t),
+    { p } = s;
+  await s.write('cover letter');
+  const first = words(p, 'Paragraph 1, sentence 1'),
+    note = p.getByRole('group', { name: 'About this line' });
+  await p.getByRole('button', { name: /fits? any company$/ }).waitFor();
+  await first.click();
+  await note.getByText('You could send this to any company').waitFor();
+  await note.getByText('Try naming one thing from their post').waitFor();
+  assert.deepEqual(await accessible(p), []);
+  await p.getByRole('button', { name: 'Download PDF' }).waitFor();
+
+  await first.fill('I would like to write software that talks to sensors.');
+  await note.getByText(/Only fits this job, because of .*sensors/).waitFor();
+  assert.equal(await note.getByText('You could send this').count(), 0);
+  assert.ok(await first.evaluate((e) => e === document.activeElement), 'the check never moves the person');
+  await saves(p);
   assert.deepEqual(s.problems, []);
 });
 

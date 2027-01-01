@@ -1,0 +1,237 @@
+/* The proof page: what someone did, joined to what shows it. */
+.shared-page {
+  min-height: 100dvh;
+  padding: var(--s7) var(--s4) var(--s8);
+}
+.shared-sheet {
+  min-width: 0;
+  max-width: 816px;
+  margin: 0 auto;
+  padding: var(--s7);
+  border: 1px solid var(--edge, var(--line));
+  border-radius: 2px;
+  background: var(--surface);
+}
+.shared-name {
+  font-size: var(--t6);
+  overflow-wrap: anywhere;
+}
+.shared-about {
+  margin: var(--s1) 0 var(--s6);
+  color: var(--ink2);
+}
+.shared-item {
+  padding: var(--s5) 0;
+  border-top: 1px solid var(--line);
+}
+.shared-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 260px);
+  gap: var(--s7);
+  align-items: start;
+}
+.shared-did,
+.shared-what {
+  overflow-wrap: anywhere;
+}
+.shared-proof {
+  display: grid;
+  gap: var(--s4);
+}
+.shared-what {
+  font-weight: 600;
+}
+.shared-what a {
+  text-decoration: none;
+}
+.shared-what a:hover {
+  text-decoration: underline;
+}
+.shared-where {
+  margin-top: var(--s2);
+  font-size: var(--t2);
+  color: var(--ink2);
+}
+.shared-end {
+  padding-top: var(--s5);
+  border-top: 1px solid var(--line);
+  font-size: var(--t2);
+  color: var(--ink2);
+}
+.shared-none {
+  max-width: 36ch;
+  font-size: var(--t4);
+  color: var(--ink2);
+}
+
+/* Choosing what shows, beside the page itself */
+.share-grid > .sheet-tabs {
+  grid-column: 3;
+}
+.share-grid > .shared-sheet {
+  grid-area: 2 / 3;
+  width: 100%;
+  min-height: 560px;
+}
+.share-side {
+  display: grid;
+  grid-area: 2 / 5;
+  gap: var(--s5);
+  min-width: 0;
+}
+.share-side > div {
+  display: grid;
+  justify-items: start;
+  gap: var(--s2);
+  color: var(--ink2);
+}
+.share-side .field {
+  width: 100%;
+  color: var(--ink);
+}
+.share-side h2,
+.share-side legend {
+  padding: 0;
+  color: var(--ink);
+  font-size: var(--t3);
+  font-weight: var(--bold);
+  letter-spacing: 0;
+}
+.share-side fieldset {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.share-side legend {
+  margin-bottom: var(--s3);
+}
+.share-pick {
+  display: flex;
+  align-items: start;
+  gap: var(--s2);
+}
+.share-pick > span {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.share-pick small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: var(--ink2);
+  font-size: var(--t2);
+  font-weight: 400;
+}
+.share-pick small.alert {
+  color: var(--alert);
+}
+.writing > .share-wrong {
+  margin-bottom: var(--s3);
+}
+@media (max-width: 1039px) {
+  .share-grid > .sheet-tabs {
+    grid-column: 1;
+  }
+  .share-grid > .shared-sheet {
+    grid-area: 2 / 1;
+  }
+  .share-side {
+    grid-area: 2 / 3;
+  }
+}
+@media (max-width: 820px) {
+  .share-side {
+    padding: var(--s5) var(--s4);
+    border-top: 1px solid var(--edge, var(--line));
+    background: var(--surface);
+  }
+  .share-pick {
+    min-height: 44px;
+  }
+  .share-side .line > * {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .share-grid > .shared-sheet {
+    min-height: 0;
+    margin-top: var(--s4);
+  }
+}
+/* The thread runs down the left edge, from the line to what shows it. */
+@media (max-width: 640px) {
+  .shared-page {
+    padding: 0;
+  }
+  .shared-sheet {
+    padding: var(--s6) var(--s4) var(--s6) 30px;
+    border-width: 1px 0;
+    border-radius: 0;
+  }
+  .shared-page .shared-sheet {
+    border: 0;
+  }
+  .shared-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s4);
+    margin-left: -30px;
+    padding-left: 30px;
+  }
+}
+
+/* On paper the thread is a plain rule, because the lines on screen were measured for the screen. */
+@page proof {
+  margin: 0.7in;
+}
+@media print {
+  /* Dark colors would print as pale words on white paper. */
+  :root:has(.shared-page) {
+    color-scheme: light !important;
+  }
+  .shared-page {
+    page: proof;
+  }
+  .shared-page,
+  .shared-page .shared-sheet {
+    max-width: none;
+    padding: 0;
+    border: 0;
+  }
+  .shared-page .threads {
+    display: none;
+  }
+  .shared-page .shared-row {
+    display: block;
+  }
+  .shared-page .shared-item {
+    break-inside: avoid;
+  }
+  .shared-page .shared-proof {
+    margin: var(--s3) 0 0 2px;
+    padding-left: 0;
+  }
+  .shared-page .shared-proof > li {
+    position: relative;
+    padding-left: 26px;
+  }
+  .shared-page .shared-proof > li::before {
+    content: '';
+    position: absolute;
+    top: calc(-1 * var(--s4));
+    left: 0;
+    width: 18px;
+    height: calc(var(--s4) + 0.75em);
+    border: solid var(--accent);
+    border-width: 0 0 1px 1px;
+  }
+  .shared-page .shared-what a::after {
+    content: ' ' attr(href);
+    font-weight: 400;
+    font-size: var(--t2);
+  }
+}
