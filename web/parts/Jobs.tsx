@@ -141,7 +141,8 @@ export function Jobs({
     hidden = new Set(showSkipped ? [] : skipped),
     rows = all.filter((j) => !hidden.has(j.id)),
     gone = all.filter((j) => skipped.includes(j.id)).length,
-    total = list.data?.pages[0]?.total ?? 0;
+    total = list.data?.pages[0]?.total ?? 0,
+    stated = list.data?.pages[0]?.stated ?? total;
   // Before anything is picked the first job is open. It stays open when a newer one arrives above it.
   const held = useRef<{ of: string; id: number | null }>({ of: '', id: null }),
     of = JSON.stringify(later);
@@ -407,8 +408,11 @@ export function Jobs({
         <section className="list" aria-label="Job list">
           <div className="list-top">
             <b aria-live="polite">
-              {total.toLocaleString('en-CA')} {total === 1 ? 'job' : 'jobs'}
+              {(stated || total).toLocaleString('en-CA')} {(stated || total) === 1 ? 'job' : 'jobs'}
             </b>
+            {stated > 0 && stated < total && (
+              <span className="list-more">and {(total - stated).toLocaleString('en-CA')} that don’t say</span>
+            )}
             {gone > 0 && (
               <button className="link" aria-pressed={showSkipped} onClick={() => setShowSkipped(!showSkipped)}>
                 {showSkipped ? 'Hide' : 'Show'} {gone} skipped

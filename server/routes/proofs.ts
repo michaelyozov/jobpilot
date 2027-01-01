@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { createRoute, z } from '@hono/zod-openapi';
 import type { Draft, Profile } from '../../src/resume/profile.ts';
 import { body, json, problem, router, SIGN_IN, type Parts } from '../http.ts';
-import { hide, KINDS, publicUrl, shown, type Proof } from '../proofs.ts';
+import { belongs, hide, KINDS, publicUrl, saidBy, shown, telling, type Proof } from '../proofs.ts';
 import { Id } from './jobs.ts';
 
 const ProofOut = z
@@ -14,6 +14,10 @@ const ProofOut = z
     url: z.string().nullable(),
     /** The link stopped working. */
     broken: z.boolean(),
+    /** What the line said when it was attached. */
+    said: z.string(),
+    /** The line it was attached to says something else now, so it isn't shown to anyone. */
+    moved: z.boolean(),
   })
   .openapi('Proof');
 const Share = z.object({
@@ -53,13 +57,17 @@ export const proofRoutes = ({ db, now }: Parts) =>
       async (c) => {
         const p = c.var.person;
         if (!p) return c.json(SIGN_IN, 401);
-        const all = await db.as(p.id, (q) =>
-          q<Row>('SELECT id, fact, kind, label, url, misses FROM proofs ORDER BY id'),
-        );
-        return c.json(
-          all.map(({ misses, ...x }) => ({ ...x, broken: misses >= 2 })),
-          200,
-        );
+        return db.as(p.id, async (q) => {
+          const all = await q<Row>('SELECT id, fact, said, kind, label, url, misses FROM proofs ORDER BY id'),
+            [mine] = await q<{ profile: Profile }>('SELECT profile FROM profiles');
+          return c.json(
+            all.map(({ misses, said, ...x }) => {
+              const fact = mine ? belongs(mine.profile, { ...x, said }) : null;
+              return { ...x, said, fact: fact ?? x.fact, broken: misses >= 2, moved: !fact };
+            }),
+            200,
+          );
+        });
       },
     )
     .openapi(
@@ -90,17 +98,47 @@ export const proofRoutes = ({ db, now }: Parts) =>
         if (x.kind === 'person' && !x.agreed) return c.json({ problem: 'Ask them first, then add them.' }, 400);
         if (x.kind !== 'person' && !url)
           return c.json({ problem: 'That isn’t a link other people can open. Paste the whole address.' }, 400);
+        if (url && telling(url))
+          return c.json({ problem: 'That link has an email or phone number in it. Use one that doesn’t.' }, 400);
         return db.as(p.id, async (q) => {
           const [mine] = await q<{ profile: Profile }>('SELECT profile FROM profiles');
-          if (!JSON.stringify(mine?.profile ?? {}).includes(`"id":"${x.fact}"`))
-            return c.json({ problem: 'That line isn’t on your resume any more.' }, 400);
+          const said = mine && saidBy(mine.profile, x.fact);
+          if (!said) return c.json({ problem: 'That line isn’t on your resume any more.' }, 400);
           const [n] = await q<{ n: number }>('SELECT count(*)::int AS n FROM proofs');
           if (n!.n >= MOST) return c.json({ problem: `You can attach ${MOST}. Remove one first.` }, 400);
           const [r] = await q<{ id: number }>(
-            'INSERT INTO proofs (user_id, fact, kind, label, url, created_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
-            [p.id, x.fact, x.kind, x.label, url, now()],
+            'INSERT INTO proofs (user_id, fact, kind, label, url, created_at, said) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id',
+            [p.id, x.fact, x.kind, x.label, url, now(), said],
           );
-          return c.json({ id: r!.id, fact: x.fact, kind: x.kind, label: x.label, url, broken: false }, 200);
+          return c.json(
+            { id: r!.id, fact: x.fact, kind: x.kind, label: x.label, url, said, broken: false, moved: false },
+            200,
+          );
+        });
+      },
+    )
+    .openapi(
+      createRoute({
+        method: 'put',
+        path: '/proofs/{id}',
+        summary: 'Say that proof still shows a line, after the line changed',
+        request: { params: Id, body: body(z.object({ fact: z.string().regex(/^[a-z]+\d+$/) })) },
+        responses: {
+          200: json(z.object({ ok: z.literal(true) })),
+          400: problem('Not valid'),
+          401: problem('Signed out'),
+        },
+      }),
+      async (c) => {
+        const p = c.var.person;
+        if (!p) return c.json(SIGN_IN, 401);
+        const { fact } = c.req.valid('json');
+        return db.as(p.id, async (q) => {
+          const [mine] = await q<{ profile: Profile }>('SELECT profile FROM profiles'),
+            said = mine && saidBy(mine.profile, fact);
+          if (!said) return c.json({ problem: 'That line isn’t on your resume any more.' }, 400);
+          await q('UPDATE proofs SET fact = $2, said = $3 WHERE id = $1', [c.req.valid('param').id, fact, said]);
+          return c.json({ ok: true as const }, 200);
         });
       },
     )
@@ -195,7 +233,7 @@ export const proofRoutes = ({ db, now }: Parts) =>
         const proofs = s
             ? await db.as(s.user_id, (q) =>
                 q<Row>(
-                  'SELECT id, fact, kind, label, url, misses FROM proofs WHERE id = ANY($1::int[]) AND misses < 2 ORDER BY id',
+                  'SELECT id, fact, said, kind, label, url, misses FROM proofs WHERE id = ANY($1::int[]) AND misses < 2 ORDER BY id',
                   [s.proofs],
                 ),
               )

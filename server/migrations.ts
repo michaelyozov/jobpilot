@@ -140,4 +140,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON notes TO person;
 ALTER TABLE work DROP CONSTRAINT work_kind_check;
 ALTER TABLE work ADD CONSTRAINT work_kind_check CHECK (kind IN ('upload', 'resume', 'letter', 'starter'));
 `,
+  `
+-- The words a proof was attached to. Ids of lines start again with a new resume, so an id alone could put it under the wrong line.
+ALTER TABLE proofs ADD COLUMN said text NOT NULL DEFAULT '';
+`,
 ];

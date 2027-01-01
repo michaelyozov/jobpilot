@@ -1,7 +1,7 @@
 /**
  * What should I learn next? MICHAEL WRITES THIS ONE. It is empty on purpose, and the app says "Coming soon".
  *
- * Section 3, feature 4 of prompts/workterm-plan.md describes it. `npm run learn` runs its tests, which fail until it's
+ * Section 3, feature 4 of prompts/workterm-plan.md describes it, and names a method. Skip that part to find it yourself. `npm run learn` runs its tests, which fail until it's
  * written. When they pass, set READY to true and the screen shows real numbers.
  */
 export const READY = false;

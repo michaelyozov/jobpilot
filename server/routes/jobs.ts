@@ -30,7 +30,14 @@ export const jobRoutes = ({ db, logos, now }: Parts) =>
         summary: 'Open jobs, filtered and sorted',
         request: { query: JobQuery },
         responses: {
-          200: json(z.object({ jobs: z.array(Card), total: z.number().int(), checkedAt: z.string().nullable() })),
+          200: json(
+            z.object({
+              jobs: z.array(Card),
+              total: z.number().int(),
+              stated: z.number().int(),
+              checkedAt: z.string().nullable(),
+            }),
+          ),
           400: problem('A filter is not valid'),
         },
       }),

@@ -48,13 +48,13 @@ Each sentence about you is joined to the resume line it came from. If it can't b
 
 ### 5. Lets you show your proof
 
-Attach a link, or a person who agreed to be asked, to any line of your resume. Turn on a short page that shows only the lines you picked. It's off until you say so, hides your email, phone and address, and doesn't track who opens it. It says "Sam attached this", never "verified".
+Attach a link, or a person who agreed to be asked, to any line of your resume. Turn on a short page that shows only the lines you picked. It's off until you say so, leaves out your contact details, hides any it spots inside a line, and doesn't track who opens it. It says "Sam attached this", never "verified".
 
 ### 6. Keeps track, and keeps the post
 
 ![The applications list, with what comes next](docs/images/workterm/applications.png)
 
-**Today** shows at most three things to do. Applications keeps the stage, your next step, and a copy of the post as it was when you applied, because posts often disappear before the interview. For Ontario interviews it counts the 45 days many employers have to reply in, and has a polite message ready to copy. It never sends anything.
+**Today** shows at most three things to do. Applications keeps the stage, your next step, and a copy of the post as it was when you applied, because posts often disappear before the interview. For Ontario interviews it counts the 45 days many employers have to tell you if a decision was made, and has a polite message ready to copy. It never sends anything.
 
 <details>
 <summary><b>See the board view</b></summary>

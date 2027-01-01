@@ -5,7 +5,7 @@ import { config } from '../config.ts';
 import type { Q } from '../db.ts';
 import type { Facts } from '../facts.ts';
 import { body, json, problem, router, SIGN_IN, type Parts } from '../http.ts';
-import { KINDS, linesFrom, sendable, sentencesOf, shorten, STARTERS, within } from '../starters.ts';
+import { KINDS, linesFrom, sendable, sentencesOf, shorten, STARTERS, trimmed, within } from '../starters.ts';
 import { Id } from './jobs.ts';
 
 const Question = z
@@ -223,7 +223,16 @@ export const practiceRoutes = ({ db, desk, now }: Parts) => {
           });
           if (!no) ai = await within(said, PATIENCE);
         }
-        const lines = linesFrom(use, ai ?? []);
+        const lines = linesFrom(use, ai ?? []),
+          used = new Set(lines.flatMap((l) => l.from)),
+          // Nothing they typed disappears without a word about it.
+          rest = [...new Map(use.filter((s) => !used.has(s.said)).map((s) => [s.said, s])).values()].map((s) => ({
+            text: s.said,
+            why:
+              lines.length === 3 && s.alone && trimmed(s.text)
+                ? 'There’s room for three lines at a time. Use “Add another” for this one.'
+                : 'This doesn’t say what you did yet. Start it with “I made” or “I fixed”.',
+          }));
         return c.json(
           {
             lines,
@@ -234,7 +243,7 @@ export const practiceRoutes = ({ db, desk, now }: Parts) => {
               : asked && !ai
                 ? 'The AI is resting, so these are your own words, just shorter.'
                 : null,
-            left,
+            left: [...left, ...rest],
           },
           200,
         );
