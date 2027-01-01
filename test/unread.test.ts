@@ -168,9 +168,11 @@ test('a post that was saved as read with no words in it, before this was fixed, 
   await me('PUT', '/setup', ME);
   await e.scan([listing(1, { url: EMPTY.urls[0]! })]);
   await e.db.q("UPDATE jobs SET detail = 'read'");
-  assert.equal(await told(me, 1), 'can', 'what it used to say');
+  const detail = async () => (await me('GET', '/jobs/1')).data.detail;
+  assert.equal(await detail(), 'read', 'what it used to say');
 
   await reader(t, { http: EMPTY.http, sources: [] }, e);
 
+  assert.notEqual(await detail(), 'read', 'an empty post is not one that was read');
   assert.equal(await told(me, 1), 'check');
 });

@@ -36,7 +36,10 @@ test('Today shows three things at most, and doing one brings the next with a way
     p = await s.open();
   await busy(s, p);
   await s.db.q("UPDATE jobs SET detail = 'read', deadline = $1 WHERE id = 2", [day(5)]);
-  await s.db.q("UPDATE jobs SET detail = 'read' WHERE id IN (3, 4, 5, 6)");
+  // Only a post with requirements to read can say "You can apply".
+  await s.db.q(
+    "UPDATE jobs j SET detail = 'read', description = a.description, facts = a.facts FROM jobs a WHERE a.id = 1 AND j.id IN (3, 4, 5, 6)",
+  );
   await put(s, p, '/applications/8', { stage: 'applied', appliedOn: day(-20) });
   await p.goto(`${s.url}/`);
   await p.waitForURL(/\/today$/);
