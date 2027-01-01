@@ -330,6 +330,7 @@ function Edit({
       latest.current = was;
       set(was);
       setDirty(true);
+      setBack(true);
     });
   };
   useEffect(() => {
