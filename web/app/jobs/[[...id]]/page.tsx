@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { Jobs } from '../../../parts/Jobs.tsx';
 import { take, type Trouble } from '../../../lib/api.ts';
+import { opening } from '../../../lib/opening.ts';
 import { engine } from '../../../lib/server.ts';
 import { NAME, PAGE } from '../../../lib/brand.ts';
 
@@ -46,7 +47,8 @@ export default async function Page({ params, searchParams }: Props) {
     }),
     api.me.$get().then((r) => r.json()),
   ]);
-  const want = id?.[0] ?? (list.jobs[0] ? String(list.jobs[0].id) : null),
+  const first = opening(list.jobs),
+    want = id?.[0] ?? (first ? String(first.id) : null),
     job = want ? await load(want) : null;
   if (id && !job) notFound();
   // What they said about themselves and their resume sit next to the post, so both come with the page.

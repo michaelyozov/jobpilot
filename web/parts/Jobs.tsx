@@ -13,6 +13,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, take, type Job, type JobCard, type JobList, type Me, type SavedProfile, type Setup } from '../lib/api.ts';
+import { opening } from '../lib/opening.ts';
 import { PAGE } from '../lib/brand.ts';
 import { STAGE } from '../lib/tracking.ts';
 import { day, daysTo } from '../lib/words.ts';
@@ -143,11 +144,11 @@ export function Jobs({
     gone = all.filter((j) => skipped.includes(j.id)).length,
     total = list.data?.pages[0]?.total ?? 0,
     stated = list.data?.pages[0]?.stated ?? total;
-  // Before anything is picked the first job is open. It stays open when a newer one arrives above it.
+  // Before anything is picked, a job near the top is open. It stays open when a newer one arrives above it.
   const held = useRef<{ of: string; id: number | null }>({ of: '', id: null }),
     of = JSON.stringify(later);
   if (held.current.of !== of || held.current.id === null || (!chosen && hidden.has(held.current.id)))
-    held.current = { of, id: rows[0]?.id ?? null };
+    held.current = { of, id: opening(rows)?.id ?? null };
   const id = chosen ?? held.current.id,
     card = all.find((j) => j.id === id);
   const job = useQuery({

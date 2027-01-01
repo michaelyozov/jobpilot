@@ -6,6 +6,7 @@ import { skillsAt } from '../../server/skills.ts';
 import { api, take, type Job, type Me } from '../lib/api.ts';
 import type { Link } from './Thread.tsx';
 import { useSay } from './Providers.tsx';
+import { toCheck } from '../lib/checks.ts';
 
 export type Row = NonNullable<Job['rows']>[number];
 export type Reason = NonNullable<Job['verdict']>['reasons'][number];
@@ -269,12 +270,6 @@ export const Shape = ({ of }: { of: keyof typeof SHAPE }) => (
 const lacking = (r: Row) => r.missing.filter((m) => r.skills.includes(m));
 const few = (names: string[], join: string) =>
   names.length > 4 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(join);
-/** Leaves out half words, which would only confuse. */
-const whole = (r: Row) =>
-  r.check.filter((c) => {
-    const at = r.text.indexOf(c);
-    return at < 1 || !/[\p{L}\p{N}]/u.test(r.text[at - 1]!);
-  });
 /** The lines worth showing. With a question about the same sentence, what the setup said would only be in the way. */
 const proofs = (r: Row, asked: boolean) => {
   const seen = r.proof.some((p) => p.where !== FROM_SETUP && /20\d\d/.test(p.text));
@@ -315,7 +310,7 @@ export function RowNote({
     [adding, setAdding] = useState(() => !!drafts.get(key)),
     mine = proofs(r, asked),
     can = lacking(r).length > 0 && r.state !== 'have',
-    check = whole(r),
+    check = toCheck(r),
     where = (p: Row['proof'][number]) => (p.where === FROM_SETUP ? 'You told us' : p.where);
   const have = can && !adding && (
     <button className="link" onClick={() => setAdding(true)}>

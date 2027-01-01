@@ -1,5 +1,5 @@
 import { blocks } from '../src/core/blocks.ts';
-import { closesIn } from '../src/core/closes.ts';
+import { closesIn, fromLead } from '../src/core/closes.ts';
 import { workIn } from '../src/core/work.ts';
 import { stretchesIn, termAt, type Stretch } from './parts.ts';
 import { skillsIn } from './skills.ts';
@@ -464,7 +464,7 @@ export function readFacts(p: Post, now: Date = new Date()): Facts {
       const d = new Date(at);
       deadline = {
         value: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
-        quote: short(closesIn(s) ? s : joined),
+        quote: short(fromLead(closesIn(s) ? s : joined)),
       };
       break;
     }

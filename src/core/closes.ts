@@ -20,6 +20,11 @@ const FIND = new RegExp(
 );
 const month = (s: string) => MONTHS.findIndex((m) => s.length >= 3 && m.startsWith(s.toLowerCase())) + 1;
 
+/** A line from where it starts to talk about closing. Some sites run two facts together, like "Hours: 37.5 Application Deadline: 01/15/2027". */
+export function fromLead(text: string): string {
+  const m = FIND.exec(text);
+  return m && /:\s*\S+\s*$/.test(text.slice(0, m.index)) ? text.slice(m.index) : text;
+}
 /** The end of the closing day, when a post states one with no doubt. "02/03/2027" could be two days, so it counts as unknown. */
 export function closesIn(text: string): number | null {
   const m = FIND.exec(text.replace(/\s+/g, ' '));

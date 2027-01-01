@@ -453,6 +453,9 @@
   .writing {
     padding: 0 0 150px;
   }
+  .desk-start > .desk-back {
+    padding: 0 var(--s4);
+  }
   .desk-strip {
     position: static;
     display: grid;

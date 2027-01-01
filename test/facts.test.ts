@@ -294,3 +294,12 @@ test('a list is found when each bullet sits on its own line, or its heading is w
   // What someone will do is still not asked of them.
   assert.deepEqual(texts('## RESPONSIBILITIES:\n\n•\nDraw maps in Python\n\n•\nTalk to people'), []);
 });
+test('the words shown for a deadline start at the deadline when a site ran two facts together', () => {
+  const said = (s: string) => readFacts({ title: 'Intern', locations: [], description: s }).deadline;
+  assert.deepEqual(said('Work Hours/Week: 37.5 Application Deadline: 01/15/2027'), {
+    value: '2027-01-15',
+    quote: 'Application Deadline: 01/15/2027',
+  });
+  const whole = 'Please send your transcript, and apply by January 15, 2027.';
+  assert.equal(said(whole)?.quote, whole);
+});
