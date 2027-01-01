@@ -353,7 +353,7 @@ function Edit({
         setDirty(false);
         setBack(false);
       } else keep(name, latest.current, String(now));
-      for (const k of ['me', 'job', 'jobs']) void client.invalidateQueries({ queryKey: [k] });
+      for (const k of ['me', 'job', 'jobs', 'proofs']) void client.invalidateQueries({ queryKey: [k] });
       say(fresh ? 'Saved. Jobs now show how you match' : 'Saved');
       await client.invalidateQueries({ queryKey: ['profile'] });
       await client.invalidateQueries({ queryKey: ['reading'] });

@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Download } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { belongs } from '../../server/proofs.ts';
 import { api, take, type Job, type MyResume, type Profile } from '../lib/api.ts';
 import { Explain, useBackUp, type Question } from './BackUp.tsx';
 import {
@@ -124,7 +125,12 @@ export function ResumePage({
     asIs = (b: Line) => fromOf(b).join('. ') === b.text,
     proofOf = (k: string) => {
       const b = lines.find((l) => l.key === k);
-      return b ? mine.all.filter((x) => b.sources.includes(x.fact)) : [];
+      return b ? mine.all.filter((x) => !x.moved && b.sources.includes(belongs(p, x) ?? '')) : [];
+    },
+    /** Attached when the line said something else, so it doesn't count for what it says now. */
+    changedOf = (b: Line) => {
+      const here = proofOf(b.key);
+      return mine.all.filter((x) => !here.includes(x) && b.sources.includes(x.fact));
     };
   const settled = useSettled(s),
     now = useMemo(() => pastFacts(s, p), [s, p]),
@@ -382,7 +388,7 @@ export function ResumePage({
           </button>
         </div>
         {q && <Explain key={b.key} k={`${id}:${b.key}`} x={q} mine={backUp} profile={latest} />}
-        <LineProof facts={b.sources} mine={mine} />
+        <LineProof facts={b.sources} mine={mine} here={proofOf(b.key)} changed={changedOf(b)} />
       </>
     );
   };
@@ -400,11 +406,13 @@ export function ResumePage({
           ? { text: 'Reworded', kind: 'open' }
           : proofOf(b.key).some((x) => x.broken)
             ? { text: 'A link stopped working', kind: 'no' }
-            : waiting.includes(b.key)
-              ? { text: 'You may be asked about this' }
-              : proofOf(b.key)[0]
-                ? { text: proofOf(b.key)[0]!.label }
-                : null;
+            : changedOf(b).some((x) => x.moved)
+              ? { text: 'You changed this line since', kind: 'open' }
+              : waiting.includes(b.key)
+                ? { text: 'You may be asked about this' }
+                : proofOf(b.key)[0]
+                  ? { text: proofOf(b.key)[0]!.label }
+                  : null;
     return (
       <Spot
         key={b.key}

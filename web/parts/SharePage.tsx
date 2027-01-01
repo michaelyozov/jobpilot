@@ -3,10 +3,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import type { InferResponseType } from 'hono/client';
-import { hide, shown } from '../../server/proofs.ts';
-import { api, take, type Job, type MyResume } from '../lib/api.ts';
+import { belongs, hide, saidBy, shown } from '../../server/proofs.ts';
+import { api, take, type Job, type MyResume, type Profile } from '../lib/api.ts';
 import { BackTo, Tabs } from './Desk.tsx';
-import { useProofs, type MyProof } from './MyProof.tsx';
+import { Moved, useProofs, type MyProof } from './MyProof.tsx';
 import { useSay } from './Providers.tsx';
 import { Shared } from './Shared.tsx';
 
@@ -72,11 +72,14 @@ const useOrigin = () =>
 export function SharePage({
   r,
   job,
+  latest,
   proofs: p0,
   share: s0,
 }: {
   r: Resume;
   job: Job;
+  /** Their resume as it is now, which may say more than the one for this job. */
+  latest: Profile;
   proofs?: MyProof[] | undefined;
   share?: MyShare | undefined;
 }) {
@@ -90,7 +93,7 @@ export function SharePage({
     { on, token, proofs } = share.now;
   const { draft, profile } = r,
     bullets = [...draft.projects, ...draft.experience].flatMap((e) => e.bullets),
-    lineOf = (x: MyProof) => bullets.find((b) => b.sources.includes(x.fact))?.text,
+    lineOf = (x: MyProof) => bullets.find((b) => b.sources.includes(belongs(profile, x) ?? ''))?.text,
     lines = shown(
       draft,
       profile,
@@ -98,6 +101,9 @@ export function SharePage({
     ),
     link = `${origin}/p/${token}`,
     here = /^https?:\/\/(localhost|127\.)/.test(origin),
+    /** Proof whose line changed has to be looked at again before it can be picked. */
+    moved = mine.all.filter((x) => x.moved),
+    still = mine.all.filter((x) => !x.moved),
     ready = !share.q.isPending && !mine.loading,
     trouble = share.q.isError && !share.q.data ? share.q.error.message : mine.problem;
   const pick = (x: MyProof, yes: boolean) => {
@@ -193,7 +199,7 @@ export function SharePage({
               {mine.all.length > 0 ? (
                 <fieldset ref={choices}>
                   <legend>Choose what shows</legend>
-                  {mine.all.map((x) => {
+                  {still.map((x) => {
                     const text = lineOf(x),
                       no = x.broken
                         ? 'The link stopped working, so nobody is shown it'
@@ -214,6 +220,15 @@ export function SharePage({
                     );
                   })}
                   {mine.all.some((x) => x.broken) && <Link href={`/write/${id}`}>Replace a link on your resume</Link>}
+                  {moved.length > 0 && (
+                    <ul className="share-moved">
+                      {moved.map((x) => (
+                        <li key={x.id}>
+                          <Moved x={x} mine={mine} gone={!saidBy(latest, x.fact)} />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </fieldset>
               ) : (
                 <div>

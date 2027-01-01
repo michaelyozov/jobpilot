@@ -95,7 +95,7 @@ export function Write({
           <>
             {problem}
             {view === 'proof' && 'resume' in d ? (
-              <SharePage r={d.resume!} job={job} proofs={proofs} share={share} />
+              <SharePage r={d.resume!} job={job} latest={profile} proofs={proofs} share={share} />
             ) : 'resume' in d ? (
               <ResumePage
                 key={`r${d.work?.startedAt}`}

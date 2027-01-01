@@ -113,7 +113,20 @@ export function useProofs(job: string, first?: MyProof[]) {
       void q.refetch();
     }
   };
+  /** They read the new words, and it still shows them. */
+  const stillShows = async (x: MyProof) => {
+    await change((all) => all.map((y) => (y.id === x.id ? { ...y, moved: false } : y)));
+    try {
+      await take(api.proofs[':id'].$put({ param: { id: String(x.id) }, json: { fact: x.fact } }));
+    } catch (e) {
+      await change((all) => all.map((y) => (y.id === x.id ? x : y)));
+      return say(`That didn’t save. ${(e as Error).message}`);
+    }
+    void q.refetch();
+  };
   const takeOff = async (x: MyProof) => {
+    // Putting it back would tie it to words it was never attached to.
+    if (x.moved && !confirm(`Remove “${x.label}”? Its line has changed, so it can’t be put back.`)) return;
     const at = (q.data ?? []).findIndex((y) => y.id === x.id),
       put = (y: MyProof) => change((all) => all.toSpliced(at, 0, y));
     await change((all) => all.filter((y) => y.id !== x.id));
@@ -123,6 +136,7 @@ export function useProofs(job: string, first?: MyProof[]) {
       await put(x);
       return say(`“${x.label}” is still attached. ${(e as Error).message}`);
     }
+    if (x.moved) return say('Removed');
     say(
       'Removed, here and on any page that showed it',
       () =>
@@ -153,6 +167,7 @@ export function useProofs(job: string, first?: MyProof[]) {
     },
     attach,
     takeOff,
+    stillShows,
   };
 }
 export type MyProofs = ReturnType<typeof useProofs>;
@@ -165,8 +180,40 @@ export const Out = ({ href, end, children }: { href: string; end?: string; child
   </a>
 );
 
+/** Proof whose line says something else now. Only the person can say whether it still fits. */
+export const Moved = ({ x, mine, gone = false }: { x: MyProof; mine: MyProofs; gone?: boolean }) => (
+  <>
+    <p>{x.label}</p>
+    <p className="said moved-says">
+      <b>{gone ? 'That line isn’t on your resume now' : 'You changed this line since'}.</b> It was attached to “{x.said}
+      ”.
+    </p>
+    <div className="line">
+      {!gone && (
+        <button type="button" className="button slim" onClick={() => void mine.stillShows(x)}>
+          It still shows this
+        </button>
+      )}
+      <button type="button" className="button slim plain" onClick={() => void mine.takeOff(x)}>
+        Remove<span className="sr"> {x.label}</span>
+      </button>
+    </div>
+  </>
+);
+
 /** In the margin of one line: what the person attached to it, and a way to attach more. */
-export function LineProof({ facts, mine }: { facts: string[]; mine: MyProofs }) {
+export function LineProof({
+  facts,
+  mine,
+  here: shown,
+  changed,
+}: {
+  facts: string[];
+  mine: MyProofs;
+  here: MyProof[];
+  /** Attached to this line when it said something else. They don't back up what it says now. */
+  changed: MyProof[];
+}) {
   const fact = facts[0],
     form = fact ? mine.forms[fact] : undefined,
     button = useRef<HTMLButtonElement>(null),
@@ -181,11 +228,10 @@ export function LineProof({ facts, mine }: { facts: string[]; mine: MyProofs }) 
     (e?.closest('form') ?? e)?.scrollIntoView({ block: 'nearest' });
   }, [isOpen]);
   if (!fact) return null;
-  const shown = mine.all.filter((x) => facts.includes(x.fact)),
-    ask = (f: () => void) => {
-      asked.current = true;
-      f();
-    };
+  const ask = (f: () => void) => {
+    asked.current = true;
+    f();
+  };
   return (
     <>
       {mine.problem && (
@@ -236,6 +282,27 @@ export function LineProof({ facts, mine }: { facts: string[]; mine: MyProofs }) 
               </p>
             </li>
           )}
+        </ul>
+      )}
+      {changed.length > 0 && (
+        <ul className="left attached">
+          {changed.map((x) => (
+            <li key={x.id}>
+              {x.moved ? (
+                <Moved x={x} mine={mine} />
+              ) : (
+                <>
+                  <p>{x.label}</p>
+                  <p className="said">
+                    It’s attached to “{x.said}” on your resume. This page has other words, so it isn’t shown with them.
+                  </p>
+                  <button className="button slim plain" onClick={() => void mine.takeOff(x)}>
+                    Remove<span className="sr"> {x.label}</span>
+                  </button>
+                </>
+              )}
+            </li>
+          ))}
         </ul>
       )}
       {isOpen ? (

@@ -133,6 +133,23 @@
 .writing > .share-wrong {
   margin-bottom: var(--s3);
 }
+.share-moved {
+  display: grid;
+  gap: var(--s4);
+  color: var(--ink2);
+}
+.share-moved li {
+  display: grid;
+  justify-items: start;
+  gap: var(--s2);
+}
+.share-moved li > p:first-child {
+  color: var(--ink);
+  font-weight: 600;
+}
+.moved-says {
+  overflow-wrap: anywhere;
+}
 @media (max-width: 1039px) {
   .share-grid > .sheet-tabs {
     grid-column: 1;
@@ -150,7 +167,8 @@
     border-top: 1px solid var(--edge, var(--line));
     background: var(--surface);
   }
-  .share-pick {
+  .share-pick,
+  .share-moved .button {
     min-height: 44px;
   }
   .share-side .line > * {
